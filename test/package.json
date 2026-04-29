@@ -1,0 +1,22 @@
+{
+  "name": "blockpass-tests",
+  "version": "1.0.0",
+  "description": "BlockPass NFT Ticketing Platform — Full-System Automated Test Suite",
+  "type": "commonjs",
+  "scripts": {
+    "test": "node blockpass.test.js",
+    "test:bail": "node blockpass.test.js --bail",
+    "test:verbose": "node blockpass.test.js --verbose",
+    "test:auth": "node blockpass.test.js --filter auth",
+    "test:backend": "node blockpass.test.js --filter BACKEND",
+    "test:blockchain": "node blockpass.test.js --filter BLOCKCHAIN",
+    "test:integration": "node blockpass.test.js --filter INTEGRATION",
+    "test:security": "node blockpass.test.js --filter SECURITY",
+    "test:e2e": "npx cypress run",
+    "test:e2e:open": "npx cypress open",
+    "test:all": "node blockpass.test.js && npx cypress run",
+    "test:ci": "node blockpass.test.js --bail && npx cypress run"
+  },
+  "engines": { "node": ">=15.0.0" },
+  "devDependencies": { "cypress": "^13.0.0" }
+}

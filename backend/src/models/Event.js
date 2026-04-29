@@ -1,0 +1,171 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Event.js — UPDATED
+// Added: status (pending/approved/rejected), rejectedReason, approvedAt,
+//        approvedBy — for the admin approval workflow.
+// ─────────────────────────────────────────────────────────────────────────────
+import mongoose from 'mongoose';
+
+const eventSchema = new mongoose.Schema({
+  eventId: {
+    type:     Number,
+    required: true,
+    unique:   true,
+  },
+  name: {
+    type:     String,
+    required: true,
+    trim:     true,
+  },
+  description: {
+    type:     String,
+    required: true,
+  },
+  organizer: {
+    type:      String,
+    required:  true,
+    lowercase: true,
+  },
+  date: {
+    type:     Date,
+    required: true,
+  },
+  venue: {
+    type:     String,
+    required: true,
+  },
+  maxTickets: {
+    type:     Number,
+    required: true,
+  },
+  ticketPrice: {
+    type:     String,
+    required: true,
+  },
+  maxResalePrice: {
+    type:    String,
+    default: '0',
+  },
+  royaltyBps: {
+    type:    Number,
+    default: 500,
+  },
+  maxResales: {
+    type:    Number,
+    default: 3,
+  },
+  isActive: {
+    type:    Boolean,
+    default: true,
+  },
+
+  // ── NEW: Approval workflow ────────────────────────────────────────────────
+  // pending  → event submitted by organizer, waiting admin review
+  // approved → admin approved, visible to all users, can be minted on-chain
+  // rejected → admin rejected, not visible, organizer sees reason
+  status: {
+    type:    String,
+    enum:    ['pending', 'approved', 'rejected'],
+    default: 'pending',
+  },
+  rejectedReason: {
+    type:    String,
+    default: '',
+  },
+  approvedAt: {
+    type: Date,
+  },
+  approvedBy: {
+    type:      String,
+    lowercase: true,
+  },
+  // ── END NEW ───────────────────────────────────────────────────────────────
+
+  createdBlockNumber: {
+    type:    Number,
+    default: 0,
+  },
+}, {
+  timestamps: true,
+});
+
+eventSchema.index({ organizer: 1, isActive: 1 });
+eventSchema.index({ date: 1 });
+eventSchema.index({ status: 1 });
+
+export default mongoose.model('Event', eventSchema);
+
+
+
+
+
+
+
+
+
+// import mongoose from 'mongoose';
+
+// const eventSchema = new mongoose.Schema({
+//   eventId: {
+//     type: Number,
+//     required: true,
+//     unique: true
+//   },
+//   name: {
+//     type: String,
+//     required: true,
+//     trim: true
+//   },
+//   description: {
+//     type: String,
+//     required: true
+//   },
+//   organizer: {
+//     type: String,
+//     required: true,
+//     lowercase: true
+//   },
+//   date: {
+//     type: Date,
+//     required: true
+//   },
+//   venue: {
+//     type: String,
+//     required: true
+//   },
+//   maxTickets: {
+//     type: Number,
+//     required: true
+//   },
+//   ticketPrice: {
+//     type: String, // Store as string to handle large numbers
+//     required: true
+//   },
+//   maxResalePrice: { // ✅ NEW: Maximum allowed resale price
+//     type: String,
+//     default: '0' // 0 means no limit
+//   },
+//   royaltyBps: {
+//     type: Number,
+//     default: 500 // 5%
+//   },
+//   maxResales: {
+//     type: Number,
+//     default: 3
+//   },
+//   isActive: {
+//     type: Boolean,
+//     default: true
+//   },
+//   createdBlockNumber: {
+//     type: Number,
+//     default: 0
+//   }
+// }, {
+//   timestamps: true
+// });
+
+// // Index for efficient queries
+// eventSchema.index({ organizer: 1, isActive: 1 });
+// eventSchema.index({ date: 1 });
+
+// export default mongoose.model('Event', eventSchema);

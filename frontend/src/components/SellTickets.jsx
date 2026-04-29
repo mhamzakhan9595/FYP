@@ -1,0 +1,720 @@
+import React, { useState, useEffect } from 'react';
+import { useAuth } from '../contexts/AuthContext';
+import { useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import { ticketsAPI } from '../services/api.js';
+import blockchainService from '../services/blockchain.js';
+import "../AvailableEvents.css";
+import "../Common.css";
+const SellTickets = () => {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [tickets, setTickets] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [selling, setSelling] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [realBalance, setRealBalance] = useState('');
+  const [filter, setFilter] = useState('available'); // 'available', 'listed', 'all'
+  const [selectedTicket, setSelectedTicket] = useState(null);
+  const [priceInputs, setPriceInputs] = useState({});
+
+  useEffect(() => {
+    if (user?.wallet) {
+      fetchTickets();
+      checkBalance();
+    } else {
+      navigate('/connect');
+    }
+  }, [user?.wallet]);
+
+  const checkBalance = async () => {
+    try {
+      const balance = await blockchainService.getRealBalance();
+      setRealBalance(balance);
+    } catch (error) {
+      console.error('Error checking balance:', error);
+    }
+  };
+
+  const fetchTickets = async () => {
+    try {
+      setLoading(true);
+      const ticketsResponse = await ticketsAPI.getOwnedTickets(user.wallet);
+      const userTickets = ticketsResponse.tickets || [];
+      
+      // Check which tickets are already listed
+      const ticketsWithListingStatus = await Promise.all(
+        userTickets.map(async (ticket) => {
+          try {
+            const isListed = await blockchainService.isListed(ticket.tokenId);
+            const listing = isListed ? await blockchainService.getListing(ticket.tokenId) : null;
+            
+            return {
+              ...ticket,
+              isListed,
+              currentListing: listing
+            };
+          } catch (error) {
+            console.error(`Error checking listing for ticket ${ticket.tokenId}:`, error);
+            return {
+              ...ticket,
+              isListed: false,
+              currentListing: null
+            };
+          }
+        })
+      );
+      
+      setTickets(ticketsWithListingStatus);
+      
+      // Initialize price inputs
+      const initialPrices = {};
+      ticketsWithListingStatus.forEach(ticket => {
+        if (ticket.currentListing?.price) {
+          initialPrices[ticket.tokenId] = ticket.currentListing.price;
+        } else {
+          initialPrices[ticket.tokenId] = '';
+        }
+      });
+      setPriceInputs(initialPrices);
+      
+    } catch (error) {
+      console.error('Error fetching tickets:', error);
+      setError('Failed to load your tickets. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleListTicket = async (ticket, price) => {
+    try {
+      setSelling(true);
+      setError('');
+      setSuccess('');
+      
+      // Check if already listed
+      if (ticket.isListed) {
+        alert('❌ Ticket already listed! Cancel the existing listing first.');
+        setSelling(false);
+        return;
+      }
+      
+      // Check resale limits on-chain
+      const currentResaleCount = await blockchainService.getResaleCount(ticket.tokenId);
+      const maxResales = await blockchainService.getMaxResales(ticket.tokenId);
+      
+      if (currentResaleCount >= maxResales) {
+        alert(`❌ Cannot list ticket! Maximum resales reached (${maxResales})`);
+        setSelling(false);
+        return;
+      }
+      
+      // Check price validity
+      const isValidPrice = await blockchainService.isPriceValid(ticket.tokenId, price);
+      if (!isValidPrice) {
+        alert('❌ Invalid price! Price exceeds maximum allowed resale price.');
+        setSelling(false);
+        return;
+      }
+      
+      // REAL BLOCKCHAIN LISTING
+      const result = await blockchainService.listTicket(ticket.tokenId, price);
+
+      if (result.success) {
+        setSuccess(`🎉 Ticket listed on blockchain!\nTransaction: ${result.transactionHash}`);
+        
+        // Refresh data
+        setTimeout(() => {
+          fetchTickets();
+          checkBalance();
+        }, 3000);
+      } else {
+        setError(`❌ Listing failed: ${result.error}`);
+      }
+    } catch (error) {
+      console.error('Error listing ticket:', error);
+      setError('Failed to list ticket. Please try again.');
+    } finally {
+      setSelling(false);
+    }
+  };
+
+  const handleCancelListing = async (ticket) => {
+    try {
+      setSelling(true);
+      setError('');
+      
+      const result = await blockchainService.cancelListing(ticket.tokenId);
+      
+      if (result.success) {
+        setSuccess(`✅ Listing cancelled!\nTransaction: ${result.transactionHash}`);
+        setTimeout(() => fetchTickets(), 3000);
+      } else {
+        setError(`❌ Failed to cancel: ${result.error}`);
+      }
+    } catch (error) {
+      console.error('Cancel error:', error);
+      setError('Failed to cancel listing');
+    } finally {
+      setSelling(false);
+    }
+  };
+
+  const handleUpdatePrice = async (ticket, newPrice) => {
+    try {
+      setSelling(true);
+      setError('');
+      
+      // First cancel existing listing
+      await blockchainService.cancelListing(ticket.tokenId);
+      
+      // Then create new listing with updated price
+      const result = await blockchainService.listTicket(ticket.tokenId, newPrice);
+
+      if (result.success) {
+        setSuccess(`✅ Price updated!\nTransaction: ${result.transactionHash}`);
+        setTimeout(() => fetchTickets(), 3000);
+      } else {
+        setError(`❌ Update failed: ${result.error}`);
+      }
+    } catch (error) {
+      console.error('Update price error:', error);
+      setError('Failed to update price');
+    } finally {
+      setSelling(false);
+    }
+  };
+
+  const formatAddress = (address) => {
+    if (!address) return '';
+    return `${address.slice(0, 6)}...${address.slice(-4)}`;
+  };
+
+  const formatDate = (dateString) => {
+    return new Date(dateString).toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric'
+    });
+  };
+
+  const handlePriceChange = (tokenId, value) => {
+    setPriceInputs({
+      ...priceInputs,
+      [tokenId]: value
+    });
+  };
+
+  const getSuggestedPrice = (ticket) => {
+    // Simple price suggestion based on resale count
+    const basePrice = 0.1; // Base price in ETH
+    const resaleMultiplier = Math.max(1 - (ticket.resaleCount / ticket.maxResales), 0.5);
+    return (basePrice * resaleMultiplier).toFixed(4);
+  };
+
+  const filteredTickets = tickets.filter(ticket => {
+    if (filter === 'available') return !ticket.isUsed && !ticket.isListed;
+    if (filter === 'listed') return ticket.isListed;
+    if (filter === 'used') return ticket.isUsed;
+    return true; // 'all'
+  });
+
+  const stats = {
+    total: tickets.length,
+    available: tickets.filter(t => !t.isUsed && !t.isListed).length,
+    listed: tickets.filter(t => t.isListed).length,
+    used: tickets.filter(t => t.isUsed).length
+  };
+
+  if (loading && tickets.length === 0) {
+    return (
+      <div className="loading-container">
+        <div className="loading-spinner-large">
+          <div className="spinner"></div>
+          <p>Loading your tickets...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <motion.div 
+      className="sell-tickets-page"
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.5 }}
+    >
+      <div className="page-header">
+        <div>
+          <h2>Sell Tickets</h2>
+          <p className="page-subtitle">List your tickets on the marketplace</p>
+          <div className="seller-info">
+            <div className="status-dot connected" />
+            <span className="seller-address">Seller: {formatAddress(user?.wallet)}</span>
+          </div>
+        </div>
+        <div className="header-actions">
+          {realBalance && (
+            <div className="balance-display">
+              <span className="balance-icon">💰</span>
+              Balance: {realBalance} ETH
+            </div>
+          )}
+          <button 
+            className="btn btn-primary"
+            onClick={() => navigate('/marketplace/browse')}
+          >
+            <span className="btn-icon">🛒</span>
+            Browse Market
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <div className="error-message">
+          <div className="error-content">
+            <span className="error-icon">❌</span>
+            {error}
+          </div>
+          <button 
+            className="error-close"
+            onClick={() => setError('')}
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {success && (
+        <div className="success-message">
+          <div className="success-content">
+            <span className="success-icon">✅</span>
+            {success}
+          </div>
+          <button 
+            className="success-close"
+            onClick={() => setSuccess('')}
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {/* Selling Stats */}
+      <div className="selling-stats card">
+        <h3>Selling Dashboard</h3>
+        <div className="stats-grid">
+          <div className="stat-card" onClick={() => setFilter('available')}>
+            <div className="stat-icon">🎫</div>
+            <div className="stat-content">
+              <div className="stat-value">{stats.available}</div>
+              <div className="stat-label">Available to Sell</div>
+            </div>
+          </div>
+          <div className="stat-card" onClick={() => setFilter('listed')}>
+            <div className="stat-icon">💰</div>
+            <div className="stat-content">
+              <div className="stat-value">{stats.listed}</div>
+              <div className="stat-label">Currently Listed</div>
+            </div>
+          </div>
+          <div className="stat-card" onClick={() => setFilter('used')}>
+            <div className="stat-icon">✅</div>
+            <div className="stat-content">
+              <div className="stat-value">{stats.used}</div>
+              <div className="stat-label">Used Tickets</div>
+            </div>
+          </div>
+          <div className="stat-card" onClick={fetchTickets}>
+            <div className="stat-icon">🔄</div>
+            <div className="stat-content">
+              <div className="stat-value">Refresh</div>
+              <div className="stat-label">Update Data</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Filter Tabs */}
+      <div className="filter-tabs card">
+        <div className="tabs">
+          <button 
+            className={`tab-btn ${filter === 'available' ? 'active' : ''}`}
+            onClick={() => setFilter('available')}
+          >
+            <span className="tab-icon">🎫</span>
+            Available ({stats.available})
+          </button>
+          <button 
+            className={`tab-btn ${filter === 'listed' ? 'active' : ''}`}
+            onClick={() => setFilter('listed')}
+          >
+            <span className="tab-icon">💰</span>
+            Listed ({stats.listed})
+          </button>
+          <button 
+            className={`tab-btn ${filter === 'used' ? 'active' : ''}`}
+            onClick={() => setFilter('used')}
+          >
+            <span className="tab-icon">✅</span>
+            Used ({stats.used})
+          </button>
+          <button 
+            className={`tab-btn ${filter === 'all' ? 'active' : ''}`}
+            onClick={() => setFilter('all')}
+          >
+            <span className="tab-icon">📋</span>
+            All ({stats.total})
+          </button>
+        </div>
+      </div>
+
+      {/* Tickets Grid */}
+      <div className="sell-tickets-section">
+        <div className="section-header">
+          <h3>
+            {filter === 'available' && 'Tickets Available for Sale'}
+            {filter === 'listed' && 'Your Active Listings'}
+            {filter === 'used' && 'Used Tickets'}
+            {filter === 'all' && 'All Your Tickets'}
+            <span className="badge">{filteredTickets.length}</span>
+          </h3>
+          <div className="section-actions">
+            <button 
+              className="btn btn-outline"
+              onClick={fetchTickets}
+              disabled={selling}
+            >
+              {selling ? (
+                <>
+                  <span className="loading-spinner" />
+                  Updating...
+                </>
+              ) : (
+                <>
+                  <span className="btn-icon">🔄</span>
+                  Refresh
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+        
+        {filteredTickets.length === 0 ? (
+          <div className="empty-state card">
+            <div className="empty-icon">
+              {filter === 'available' ? '🎫' : 
+               filter === 'listed' ? '💰' : 
+               filter === 'used' ? '✅' : '📋'}
+            </div>
+            <p className="empty-title">
+              {filter === 'available' ? 'No tickets available for sale' :
+               filter === 'listed' ? 'No active listings' :
+               filter === 'used' ? 'No used tickets' : 'No tickets found'}
+            </p>
+            <p className="empty-description">
+              {filter === 'available' ? 'Purchase tickets from events to list them here' :
+               filter === 'listed' ? 'List some tickets to see them here' :
+               filter === 'used' ? 'Your used tickets will appear here' : 'Your tickets will appear here'}
+            </p>
+            {filter === 'available' && stats.total > 0 && (
+              <button 
+                className="btn btn-secondary"
+                onClick={() => setFilter('all')}
+              >
+                View All Tickets
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="sell-tickets-grid">
+            {filteredTickets.map(ticket => (
+              <div key={ticket.tokenId} className="card sell-ticket-card">
+                <div className="ticket-header">
+                  <div className="ticket-title-row">
+                    <h4>Ticket #{ticket.tokenId}</h4>
+                    <div className="ticket-status">
+                      {ticket.isListed ? (
+                        <span className="status-badge listed">
+                          <span className="badge-icon">💰</span>
+                          Listed
+                        </span>
+                      ) : ticket.isUsed ? (
+                        <span className="status-badge used">
+                          <span className="badge-icon">✅</span>
+                          Used
+                        </span>
+                      ) : (
+                        <span className="status-badge available">
+                          <span className="badge-icon">🎫</span>
+                          Available
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  
+                  <div className="ticket-meta">
+                    <div className="meta-item">
+                      <span className="meta-label">Event ID</span>
+                      <span className="meta-value">#{ticket.eventId}</span>
+                    </div>
+                    <div className="meta-item">
+                      <span className="meta-label">Created</span>
+                      <span className="meta-value">{formatDate(ticket.createdAt)}</span>
+                    </div>
+                    {ticket.isUsed && ticket.usedAt && (
+                      <div className="meta-item">
+                        <span className="meta-label">Used</span>
+                        <span className="meta-value">{formatDate(ticket.usedAt)}</span>
+                      </div>
+                    )}
+                  </div>
+                  
+                  <div className="ticket-stats">
+                    <div className="stat-item">
+                      <span className="stat-label">Resales</span>
+                      <div className="stat-value">
+                        <span className={`resale-count ${
+                          ticket.resaleCount >= ticket.maxResales ? 'error' : 'success'
+                        }`}>
+                          {ticket.resaleCount}/{ticket.maxResales}
+                        </span>
+                        {ticket.resaleCount >= ticket.maxResales && (
+                          <span className="resale-warning">(Max reached)</span>
+                        )}
+                      </div>
+                    </div>
+                    {ticket.isListed && ticket.currentListing && (
+                      <div className="stat-item">
+                        <span className="stat-label">Listed Price</span>
+                        <div className="stat-value price">
+                          {ticket.currentListing.price} ETH
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+                
+                {!ticket.isUsed && (
+                  <div className="selling-interface">
+                    {ticket.isListed ? (
+                      <div className="listed-controls">
+                        <div className="current-listing">
+                          <div className="listing-info">
+                            <span className="info-label">Current Price:</span>
+                            <span className="info-value">{ticket.currentListing.price} ETH</span>
+                          </div>
+                          <div className="listing-info">
+                            <span className="info-label">Max Allowed:</span>
+                            <span className="info-value">
+                              {ticket.currentListing.maxPrice === '0' ? 'No limit' : `${ticket.currentListing.maxPrice} ETH`}
+                            </span>
+                          </div>
+                        </div>
+                        
+                        <div className="listing-actions">
+                          <div className="price-update">
+                            <label>Update Price (ETH)</label>
+                            <div className="input-with-symbol">
+                              <input
+                                type="number"
+                                placeholder="New price"
+                                value={priceInputs[ticket.tokenId] || ''}
+                                onChange={(e) => handlePriceChange(ticket.tokenId, e.target.value)}
+                                min="0"
+                                step="0.0001"
+                                disabled={selling}
+                              />
+                              <span className="input-symbol">ETH</span>
+                            </div>
+                          </div>
+                          
+                          <div className="action-buttons">
+                            <button
+                              className="btn btn-primary"
+                              onClick={() => {
+                                const newPrice = priceInputs[ticket.tokenId];
+                                if (newPrice && !isNaN(newPrice) && Number(newPrice) > 0) {
+                                  handleUpdatePrice(ticket, newPrice);
+                                } else {
+                                  alert('Please enter a valid price.');
+                                }
+                              }}
+                              disabled={selling || !priceInputs[ticket.tokenId]}
+                            >
+                              {selling ? (
+                                <>
+                                  <span className="loading-spinner" />
+                                  Updating...
+                                </>
+                              ) : (
+                                <>
+                                  <span className="btn-icon">📈</span>
+                                  Update Price
+                                </>
+                              )}
+                            </button>
+                            
+                            <button
+                              className="btn btn-warning"
+                              onClick={() => handleCancelListing(ticket)}
+                              disabled={selling}
+                            >
+                              <span className="btn-icon">🗑️</span>
+                              Cancel Listing
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="list-controls">
+                        <div className="price-suggestion">
+                          <span className="suggestion-label">Suggested Price:</span>
+                          <span className="suggestion-value">{getSuggestedPrice(ticket)} ETH</span>
+                          <button 
+                            className="btn btn-sm btn-outline"
+                            onClick={() => handlePriceChange(ticket.tokenId, getSuggestedPrice(ticket))}
+                          >
+                            Use
+                          </button>
+                        </div>
+                        
+                        <div className="price-input">
+                          <label>Listing Price (ETH)</label>
+                          <div className="input-with-symbol">
+                            <input
+                              type="number"
+                              placeholder="Enter price"
+                              value={priceInputs[ticket.tokenId] || ''}
+                              onChange={(e) => handlePriceChange(ticket.tokenId, e.target.value)}
+                              min="0"
+                              step="0.0001"
+                              disabled={selling || ticket.resaleCount >= ticket.maxResales}
+                            />
+                            <span className="input-symbol">ETH</span>
+                          </div>
+                        </div>
+                        
+                        <button
+                          className="btn btn-primary"
+                          onClick={() => {
+                            const price = priceInputs[ticket.tokenId];
+                            if (price && !isNaN(price) && Number(price) > 0) {
+                              handleListTicket(ticket, price);
+                            } else {
+                              alert('Please enter a valid price.');
+                            }
+                          }}
+                          disabled={selling || ticket.resaleCount >= ticket.maxResales || !priceInputs[ticket.tokenId]}
+                        >
+                          {ticket.resaleCount >= ticket.maxResales ? (
+                            'Resale Limit Reached'
+                          ) : selling ? (
+                            <>
+                              <span className="loading-spinner" />
+                              Listing...
+                            </>
+                          ) : (
+                            <>
+                              <span className="btn-icon">💰</span>
+                              List for Sale
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+                
+                {ticket.isUsed && (
+                  <div className="used-notice">
+                    <div className="notice-content">
+                      <span className="notice-icon">✅</span>
+                      <div className="notice-text">
+                        <strong>Ticket Already Used</strong>
+                        <p>This ticket cannot be listed as it has already been used for entry.</p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Selling Tips */}
+      <div className="selling-tips card">
+        <h4>💡 Selling Tips</h4>
+        <div className="tips-grid">
+          <div className="tip-item">
+            <div className="tip-icon">💰</div>
+            <div className="tip-content">
+              <strong>Price Competitively</strong>
+              <p>Check similar tickets to set competitive prices</p>
+            </div>
+          </div>
+          <div className="tip-item">
+            <div className="tip-icon">⏰</div>
+            <div className="tip-content">
+              <strong>Timing Matters</strong>
+              <p>List closer to event date for better prices</p>
+            </div>
+          </div>
+          <div className="tip-item">
+            <div className="tip-icon">🔄</div>
+            <div className="tip-content">
+              <strong>Resale Limits</strong>
+              <p>Each ticket has a maximum resale limit</p>
+            </div>
+          </div>
+          <div className="tip-item">
+            <div className="tip-icon">📈</div>
+            <div className="tip-content">
+              <strong>Price Updates</strong>
+              <p>Adjust prices based on demand and time</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Quick Actions */}
+      <div className="quick-actions card">
+        <h4>Quick Actions</h4>
+        <div className="actions-grid">
+          <button 
+            className="btn btn-secondary"
+            onClick={() => navigate('/marketplace/browse')}
+          >
+            <span className="action-icon">🛒</span>
+            Browse Market
+          </button>
+          <button 
+            className="btn btn-secondary"
+            onClick={() => navigate('/dashboard')}
+          >
+            <span className="action-icon">📊</span>
+            Dashboard
+          </button>
+          <button 
+            className="btn btn-secondary"
+            onClick={() => navigate('/events')}
+          >
+            <span className="action-icon">📅</span>
+            Buy More Tickets
+          </button>
+          <button 
+            className="btn btn-secondary"
+            onClick={() => navigate('/tickets')}
+          >
+            <span className="action-icon">🎫</span>
+            View All Tickets
+          </button>
+        </div>
+      </div>
+    </motion.div>
+  );
+};
+
+export default SellTickets;
