@@ -23,6 +23,7 @@ const ProfessionalSidebar = ({ isCollapsed = false, onToggleCollapse }) => {
     { id: 'events',            icon: '📅', label: 'Browse Events',    path: '/events',             roles: ['user', 'organizer', 'admin'] },
     { id: 'tickets',           icon: '🎫', label: 'My Tickets',       path: '/tickets',            roles: ['user', 'organizer', 'admin'] },
     { id: 'marketplace',       icon: '🛒', label: 'Marketplace',      path: '/marketplace/browse', roles: ['user', 'organizer', 'admin'] },
+    { id: 'apply-organizer', icon: '📝', label: 'Become Organizer', path: '/apply-organizer', roles: ['user'] },
     // Organizer+ only
     { id: 'organizer',         icon: '🏢', label: 'Organizer Hub',    path: '/organizer',          roles: ['organizer', 'admin'] },
     { id: 'organizer-events',  icon: '📋', label: 'My Events',        path: '/organizer/events',   roles: ['organizer', 'admin'] },

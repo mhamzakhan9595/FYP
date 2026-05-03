@@ -22,6 +22,11 @@ const userSchema = new mongoose.Schema({
     type:    Boolean,
     default: false,
   },
+  // AFTER isBlocked field, ADD:
+  isSuperAdmin: {
+    type: Boolean,
+    default: false,
+  },
   displayName: {
     type:    String,
     default: '',

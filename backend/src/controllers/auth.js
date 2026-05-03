@@ -79,7 +79,12 @@ export const verifyAuthSignature = async (req, res) => {
 
 // NEW: Live role refresh endpoint
 export const me = async (req, res) => {
-    res.json({ wallet: req.wallet, role: req.role, isBlocked: req.user.isBlocked });
+    res.json({ 
+        wallet: req.wallet, 
+        role: req.role, 
+        isBlocked: req.user.isBlocked,
+        isSuperAdmin: req.user.isSuperAdmin || false  // ← ADD THIS
+    });
 };
 
 

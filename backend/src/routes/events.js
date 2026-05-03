@@ -9,6 +9,7 @@ import {
   approveEvent,
   rejectEvent,
   getPendingEvents,
+  updateOnChainTxHash,
 } from '../controllers/events.js';
 import { requireAuth, requireOrganizer, requireAdmin } from '../middleware/authMiddleware.js';
 
@@ -20,7 +21,8 @@ router.get('/:eventId',    getEventById);
 
 // Organizer+ — create events
 router.post('/create',     requireOrganizer, createEvent);
-
+// Update on-chain tx hash (organizer only)
+router.patch('/:eventId/onchain-tx', requireAuth, updateOnChainTxHash);
 // Admin only — approval workflow
 router.get('/admin/pending',          requireAdmin, getPendingEvents);
 router.patch('/:eventId/approve',     requireAdmin, approveEvent);

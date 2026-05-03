@@ -3,6 +3,7 @@ import Event from '../models/Event.js';
 import Ticket from '../models/Ticket.js';
 import Listing from '../models/Listing.js';
 import blockchainService from '../services/blockchainService.js';
+import OrganizerApplication from '../models/OrganizerApplication.js'; // ← MUST HAVE THIS
 
 const ETH = /^0x[a-f0-9]{40}$/i;
 
@@ -278,4 +279,226 @@ export const getAllEventsAdmin = async (req, res) => {
         console.error('Admin get all events error:', error);
         res.status(500).json({ error: 'Internal server error' });
     }
+};
+
+
+// ==================== ORGANIZER APPLICATIONS ====================
+
+// Submit application (any authenticated user)
+export const submitApplication = async (req, res) => {
+  try {
+    const { fullName, organization, reason, experience, website } = req.body;
+
+    if (!fullName || !organization || !reason) {
+      return res.status(400).json({ error: 'fullName, organization, and reason are required' });
+    }
+
+    // Check existing pending application
+    const existing = await OrganizerApplication.findOne({
+      wallet: req.wallet,
+      status: 'pending'
+    });
+
+    if (existing) {
+      return res.status(400).json({ error: 'You already have a pending application' });
+    }
+
+    // Check if already organizer
+    const user = await User.findOne({ wallet: req.wallet });
+    if (user?.role === 'organizer' || user?.role === 'admin') {
+      return res.status(400).json({ error: 'You already have organizer privileges' });
+    }
+
+    const application = await OrganizerApplication.create({
+      wallet: req.wallet,
+      fullName: String(fullName).slice(0, 100),
+      organization: String(organization).slice(0, 200),
+      reason: String(reason).slice(0, 1000),
+      experience: String(experience || '').slice(0, 500),
+      website: String(website || '').slice(0, 200),
+      status: 'pending'
+    });
+
+    console.log(`📝 Organizer application submitted by ${req.wallet}: ${fullName}`);
+
+    res.status(201).json({
+      success: true,
+      application: {
+        id: application._id,
+        fullName: application.fullName,
+        organization: application.organization,
+        status: application.status,
+        createdAt: application.createdAt
+      },
+      message: 'Application submitted successfully. Admin will review it.'
+    });
+  } catch (e) {
+    console.error('Submit application error:', e);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+// Get my application status
+export const getMyApplication = async (req, res) => {
+  try {
+    const application = await OrganizerApplication.findOne({
+      wallet: req.wallet
+    }).sort({ createdAt: -1 });
+
+    if (!application) {
+      return res.json({ success: true, application: null });
+    }
+
+    res.json({
+      success: true,
+      application: {
+        id: application._id,
+        fullName: application.fullName,
+        organization: application.organization,
+        reason: application.reason,
+        status: application.status,
+        reviewNotes: application.reviewNotes,
+        createdAt: application.createdAt,
+        reviewedAt: application.reviewedAt
+      }
+    });
+  } catch (e) {
+    console.error('Get application error:', e);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+// Admin: Get all applications
+export const getApplications = async (req, res) => {
+  try {
+    const { status } = req.query;
+    const filter = {};
+    if (status && status !== 'all') filter.status = status;
+
+    const applications = await OrganizerApplication.find(filter)
+      .sort({ createdAt: -1 })
+      .limit(200);
+
+    res.json({
+      success: true,
+      applications: applications.map(app => ({
+        id: app._id,
+        wallet: app.wallet,
+        fullName: app.fullName,
+        organization: app.organization,
+        reason: app.reason,
+        experience: app.experience,
+        website: app.website,
+        status: app.status,
+        reviewNotes: app.reviewNotes,
+        reviewedBy: app.reviewedBy,
+        createdAt: app.createdAt,
+        reviewedAt: app.reviewedAt
+      })),
+      total: applications.length
+    });
+  } catch (e) {
+    console.error('Get applications error:', e);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+// Admin: Approve application
+export const approveApplication = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { notes } = req.body;
+
+    const application = await OrganizerApplication.findById(id);
+    if (!application) {
+      return res.status(404).json({ error: 'Application not found' });
+    }
+
+    if (application.status !== 'pending') {
+      return res.status(400).json({ error: `Application is already ${application.status}` });
+    }
+
+    // Grant organizer role (DB + Blockchain)
+    const user = await User.findOne({ wallet: application.wallet });
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    // Grant on-chain role
+    try {
+      await blockchainService.grantOrganizerRole(application.wallet);
+      console.log(`✅ On-chain ORGANIZER_ROLE granted to ${application.wallet}`);
+    } catch (e) {
+      console.error('grantOrganizerRole failed:', e.message);
+    }
+
+    // Update user role
+    user.role = 'organizer';
+    user.roleChangedAt = new Date();
+    user.roleChangedBy = req.wallet;
+    await user.save();
+
+    // Update application
+    application.status = 'approved';
+    application.reviewedBy = req.wallet;
+    application.reviewedAt = new Date();
+    application.reviewNotes = String(notes || '').slice(0, 500);
+    await application.save();
+
+    console.log(`✅ Application approved for ${application.wallet}`);
+
+    res.json({
+      success: true,
+      application: {
+        id: application._id,
+        wallet: application.wallet,
+        status: application.status,
+        reviewedAt: application.reviewedAt
+      },
+      message: 'Application approved. User is now an organizer.'
+    });
+  } catch (e) {
+    console.error('Approve application error:', e);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+// Admin: Reject application
+export const rejectApplication = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { notes } = req.body;
+
+    const application = await OrganizerApplication.findById(id);
+    if (!application) {
+      return res.status(404).json({ error: 'Application not found' });
+    }
+
+    if (application.status !== 'pending') {
+      return res.status(400).json({ error: `Application is already ${application.status}` });
+    }
+
+    application.status = 'rejected';
+    application.reviewedBy = req.wallet;
+    application.reviewedAt = new Date();
+    application.reviewNotes = String(notes || 'No reason provided').slice(0, 500);
+    await application.save();
+
+    console.log(`❌ Application rejected for ${application.wallet}`);
+
+    res.json({
+      success: true,
+      application: {
+        id: application._id,
+        wallet: application.wallet,
+        status: application.status,
+        reviewedAt: application.reviewedAt,
+        reviewNotes: application.reviewNotes
+      },
+      message: 'Application rejected.'
+    });
+  } catch (e) {
+    console.error('Reject application error:', e);
+    res.status(500).json({ error: 'Internal server error' });
+  }
 };

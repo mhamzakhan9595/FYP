@@ -20,7 +20,7 @@ import BrowseListings        from './components/BrowseListings';
 import SellTickets           from './components/SellTickets';
 import AdminDashboard        from './components/AdminDashboard';     // NEW
 import './App.css';
-
+import OrganizerApplication from './components/OrganizerApplication';
 function App() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
@@ -89,7 +89,11 @@ function App() {
                   <BrowseListings />
                 </MainLayout>
               } />
-
+<Route path="/apply-organizer" element={
+  <MainLayout isSidebarCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar}>
+    <OrganizerApplication />
+  </MainLayout>
+} />
               {/* ── Organizer+ only ─────────────────────────────── */}
               <Route path="/organizer" element={
                 <MainLayout isSidebarCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar}>

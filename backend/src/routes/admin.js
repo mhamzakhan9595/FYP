@@ -5,27 +5,76 @@ import {
     blockUser,
     getAnalytics,
     getAllEventsAdmin,
+    submitApplication,
+    getMyApplication,
+    getApplications,
+    approveApplication,
+    rejectApplication,
 } from '../controllers/admin.js';
 import { approveEvent, rejectEvent, getPendingEvents } from '../controllers/events.js';
-import { requireAdmin } from '../middleware/authMiddleware.js';
+import { requireAdmin, requireAuth, requireSuperAdmin } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
 
-// All admin routes require admin role
+// ==================== PUBLIC (authenticated users) ====================
+router.post('/apply-organizer', requireAuth, submitApplication);
+router.get('/my-application', requireAuth, getMyApplication);
+
+// ==================== ADMIN ONLY ====================
 router.use(requireAdmin);
 
-// ==================== USERS ====================
+// Users
 router.get('/users', getAllUsers);
-router.patch('/users/:wallet/role', updateUserRole);
+router.patch('/users/:wallet/role', requireSuperAdmin, updateUserRole); // Only super admin can change roles
 router.patch('/users/:wallet/block', blockUser);
 
-// ==================== EVENTS ====================
+// Events
 router.get('/events', getAllEventsAdmin);
 router.get('/events/pending', getPendingEvents);
 router.patch('/events/:eventId/approve', approveEvent);
 router.patch('/events/:eventId/reject', rejectEvent);
 
-// ==================== ANALYTICS ====================
+// Applications
+router.get('/applications', getApplications);
+router.patch('/applications/:id/approve', approveApplication);
+router.patch('/applications/:id/reject', rejectApplication);
+
+// Analytics
 router.get('/analytics', getAnalytics);
 
 export default router;
+
+
+
+
+// import express from 'express';
+// import {
+//     getAllUsers,
+//     updateUserRole,
+//     blockUser,
+//     getAnalytics,
+//     getAllEventsAdmin,
+// } from '../controllers/admin.js';
+// import { approveEvent, rejectEvent, getPendingEvents } from '../controllers/events.js';
+// import { requireAdmin } from '../middleware/authMiddleware.js';
+
+// const router = express.Router();
+
+// // All admin routes require admin role
+// router.use(requireAdmin);
+
+// // ==================== USERS ====================
+// router.get('/users', getAllUsers);
+// router.patch('/users/:wallet/role', updateUserRole);
+// router.patch('/users/:wallet/block', blockUser);
+
+// // ==================== EVENTS ====================
+// router.get('/events', getAllEventsAdmin);
+// router.get('/events/pending', getPendingEvents);
+// router.patch('/events/:eventId/approve', approveEvent);
+// router.patch('/events/:eventId/reject', rejectEvent);
+
+// // ==================== ANALYTICS ====================
+// router.get('/analytics', getAnalytics);
+
+// export default router;

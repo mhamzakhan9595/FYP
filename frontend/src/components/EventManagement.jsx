@@ -147,10 +147,18 @@ const handleRegisterOnChain = async (event) => {
     
     console.log('📥 createEvent result:', result);
     
- if (result.success) {
-    setMessage(`✅ Event ${event.eventId} registered on blockchain! Tx: ${result.transactionHash?.slice(0, 15)}...`);
+if (result.success) {
+    setMessage(`✅ Event ${event.eventId} registered on blockchain!`);
     
-    // IMMEDIATELY refresh events from backend
+    // Update backend with the transaction hash
+    try {
+        await eventsAPI.updateOnChainTxHash(event.eventId, result.transactionHash);
+        console.log('✅ Backend updated with tx hash');
+    } catch (err) {
+        console.warn('⚠️ Could not update backend:', err.message);
+    }
+    
+    // Refresh events from backend
     await loadMyEvents();
     
     // After refresh, switch to mint tab

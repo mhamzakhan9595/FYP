@@ -47,6 +47,8 @@ export const eventsAPI = {
   createEvent:  (eventData)  => apiClient.post(CONFIG.api.events.create, eventData),
   getEvents:    (params = {}) => apiClient.get(CONFIG.api.events.list, { params }),
   getEventById: (eventId)    => apiClient.get(CONFIG.api.events.get.replace(':id', eventId)),
+  updateOnChainTxHash: (eventId, txHash) => 
+    apiClient.patch(`/events/${eventId}/onchain-tx`, { txHash }),
 };
 
 // ── Tickets ───────────────────────────────────────────────────────────────────
@@ -87,6 +89,13 @@ export const adminAPI = {
 
   // Analytics
   getAnalytics:    ()                       => apiClient.get('/admin/analytics'),
+  // Organizer Applications
+  submitApplication: (data) => apiClient.post('/admin/apply-organizer', data),
+  getMyApplication: () => apiClient.get('/admin/my-application'),
+  getApplications: (params = {}) => apiClient.get('/admin/applications', { params }),
+  approveApplication: (id, notes) => apiClient.patch(`/admin/applications/${id}/approve`, { notes }),
+  rejectApplication: (id, notes) => apiClient.patch(`/admin/applications/${id}/reject`, { notes }),
+
 };
 
 // ── Health ────────────────────────────────────────────────────────────────────

@@ -119,7 +119,35 @@ export const approveEvent = async (req, res) => {
     res.status(500).json({ error: 'Internal server error' }); 
   }
 };
+// Update onChainTxHash after organizer registers on-chain from frontend
+export const updateOnChainTxHash = async (req, res) => {
+  try {
+    const eventId = parseInt(req.params.eventId, 10);
+    const { txHash } = req.body;
 
+    if (!txHash) {
+      return res.status(400).json({ error: 'txHash is required' });
+    }
+
+    const ev = await Event.findOne({ eventId });
+    if (!ev) return res.status(404).json({ error: 'Event not found' });
+
+    // Only the event organizer can update this
+    if (ev.organizer !== req.wallet.toLowerCase()) {
+      return res.status(403).json({ error: 'Only the event organizer can update this' });
+    }
+
+    ev.onChainTxHash = txHash;
+    await ev.save();
+
+    console.log(`✅ Event ${eventId} onChainTxHash updated: ${txHash}`);
+
+    res.json({ success: true, event: formatEvent(ev) });
+  } catch (e) {
+    console.error('Update onChainTxHash error:', e);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
 export const rejectEvent = async (req, res) => {
     try {
         const eventId = parseInt(req.params.eventId, 10);

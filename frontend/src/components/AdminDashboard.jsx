@@ -62,6 +62,8 @@ const AdminDashboard = () => {
         {[
           { id: 'analytics', label: '📊 Analytics' },
           { id: 'events',    label: '📅 Event Approvals' },
+              { id: 'applications', label: '📝 Organizer Applications' },
+
           { id: 'users',     label: '👥 Users' },
         ].map(tab => (
           <button
@@ -81,9 +83,10 @@ const AdminDashboard = () => {
       </div>
 
       {/* Tab Content */}
-      {activeTab === 'analytics' && <AnalyticsTab />}
-      {activeTab === 'events'    && <EventsTab    showToast={showToast} />}
-      {activeTab === 'users'     && <UsersTab     showToast={showToast} currentAdmin={user?.wallet} />}
+      {activeTab === 'analytics'    && <AnalyticsTab />}
+{activeTab === 'events'       && <EventsTab       showToast={showToast} />}
+{activeTab === 'applications' && <ApplicationsTab showToast={showToast} />}
+{activeTab === 'users'        && <UsersTab        showToast={showToast} currentAdmin={user?.wallet} />}
     </div>
   );
 };
@@ -376,6 +379,20 @@ const UsersTab = ({ showToast, currentAdmin }) => {
   const [actionLoading,setActionLoading]= useState(null);
   const [search,       setSearch]       = useState('');
   const [filterRole,   setFilterRole]   = useState('all');
+  const { isSuperAdmin: currentUserIsSuperAdmin } = useAuth();  // ← USE THIS
+    console.log('🔍 UsersTab - currentUserIsSuperAdmin:', currentUserIsSuperAdmin);
+  console.log('🔍 UsersTab - full user object:', useAuth().user);
+  
+  // ADD THIS to check if current user is super admin
+ useEffect(() => {
+    const checkSuperAdmin = async () => {
+        try {
+            // Import apiClient if not already available
+            const me = await adminAPI.getAnalytics(); // This won't work - use proper endpoint
+        } catch {}
+    };
+    checkSuperAdmin();
+}, []);
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
@@ -496,58 +513,286 @@ const UsersTab = ({ showToast, currentAdmin }) => {
 
           {/* Actions */}
          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-  {u.role === 'admin' ? (
+ {/* Actions */}
+<div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+  {/* Super Admin - always protected */}
+  {/* Actions */}
+{/* Actions */}
+<div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+  {/* Condition 1: User is Super Admin (the logged-in user viewing another Super Admin) */}
+  {u.isSuperAdmin && u.wallet.toLowerCase() !== currentAdmin?.toLowerCase() ? (
     <span style={{
       padding: '6px 12px',
-      background: 'rgba(245,158,11,0.12)',
-      border: '1px solid rgba(245,158,11,0.35)',
+      background: 'rgba(245,158,11,0.15)',
+      border: '1px solid rgba(245,158,11,0.4)',
       borderRadius: '8px',
       color: '#f59e0b',
       fontSize: '12px',
       fontWeight: 600,
     }}>
-      🔒 Protected Admin
+      👑 Super Admin
     </span>
-  ) : (
+  ) : currentUserIsSuperAdmin && u.wallet.toLowerCase() !== currentAdmin?.toLowerCase() ? (
+    /* Condition 2: Logged in user IS Super Admin - can change OTHERS (not self) */
     <>
-      {/* Role selector */}
       <select
         value={u.role}
         onChange={e => handleRoleChange(u.wallet, e.target.value)}
         disabled={actionLoading === u.wallet + '-role'}
         style={{
           padding: '6px 10px',
-          background: 'rgba(255,255,255,0.08)',
+          background: 'rgba(73, 238, 64, 0.08)',
           border: '1px solid rgba(255,255,255,0.15)',
           borderRadius: '8px',
-          color: 'green',
+          color: '#080808',
           fontSize: '13px',
           cursor: 'pointer',
-        }}
-      >
+        }}>
         <option value="user">User</option>
         <option value="organizer">Organizer</option>
         <option value="admin">Admin</option>
       </select>
-
-      {/* Block/Unblock */}
       <button
         onClick={() => handleBlock(u.wallet, u.isBlocked)}
         disabled={actionLoading === u.wallet + '-block'}
-        style={btnStyle(u.isBlocked ? '#10b981' : '#ef4444', true)}
-      >
-        {actionLoading === u.wallet + '-block'
-          ? '...'
-          : u.isBlocked ? '🔓 Unblock' : '🚫 Block'}
+        style={btnStyle(u.isBlocked ? '#10b981' : '#ef4444', true)}>
+        {actionLoading === u.wallet + '-block' ? '...' : u.isBlocked ? '🔓 Unblock' : '🚫 Block'}
+      </button>
+    </>
+  ) : currentUserIsSuperAdmin && u.wallet.toLowerCase() === currentAdmin?.toLowerCase() ? (
+    /* Condition 3: Super Admin viewing THEMSELVES - protected */
+    <span style={{
+      padding: '6px 12px',
+      background: 'rgba(245,158,11,0.15)',
+      border: '1px solid rgba(245,158,11,0.4)',
+      borderRadius: '8px',
+      color: '#f59e0b',
+      fontSize: '12px',
+      fontWeight: 600,
+    }}>
+      👑 Super Admin (You)
+    </span>
+  ) : u.role === 'admin' ? (
+    /* Condition 4: Logged in user is NOT Super Admin, and this user is Admin */
+    <span style={{
+      padding: '6px 12px',
+      background: 'rgba(99,102,241,0.12)',
+      border: '1px solid rgba(99,102,241,0.35)',
+      borderRadius: '8px',
+      color: '#6366f1',
+      fontSize: '12px',
+      fontWeight: 600,
+    }}>
+      🔒 Admin (Only Super Admin can change)
+    </span>
+  ) : (
+    /* Condition 5: Regular user or organizer - logged in user is NOT Super Admin */
+    <>
+      <span style={{ fontSize: '13px', color: '#94a3b8', padding: '6px 0' }}>
+        {u.role === 'organizer' ? '🏢 Organizer' : '👤 User'}
+      </span>
+      <button
+        onClick={() => handleBlock(u.wallet, u.isBlocked)}
+        disabled={actionLoading === u.wallet + '-block'}
+        style={btnStyle(u.isBlocked ? '#10b981' : '#ef4444', true)}>
+        {actionLoading === u.wallet + '-block' ? '...' : u.isBlocked ? '🔓 Unblock' : '🚫 Block'}
       </button>
     </>
   )}
+</div>
+</div>
 </div>
         </motion.div>
       ))}
     </div>
   );
 };
+
+// ══════════════════════════════════════════════════════════════════════════════
+// ORGANIZER APPLICATIONS TAB
+// ══════════════════════════════════════════════════════════════════════════════
+const ApplicationsTab = ({ showToast }) => {
+  const [applications, setApplications] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [actionLoading, setActionLoading] = useState(null);
+  const [filterStatus, setFilterStatus] = useState('pending');
+  const [rejectModal, setRejectModal] = useState(null);
+  const [rejectNotes, setRejectNotes] = useState('');
+
+  const loadApplications = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params = filterStatus !== 'all' ? { status: filterStatus } : {};
+      const r = await adminAPI.getApplications(params);
+      setApplications(r.applications || []);
+    } catch (e) {
+      console.error('Load applications error:', e);
+    } finally {
+      setLoading(false);
+    }
+  }, [filterStatus]);
+
+  useEffect(() => { loadApplications(); }, [loadApplications]);
+
+  const handleApprove = async (app) => {
+    setActionLoading(app.id);
+    try {
+      await adminAPI.approveApplication(app.id, 'Approved');
+      showToast(`✅ ${app.fullName} approved as organizer`);
+      loadApplications();
+    } catch (e) {
+      alert(`Approve failed: ${e.error || e.message}`);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleReject = async () => {
+    if (!rejectModal) return;
+    setActionLoading(rejectModal.id);
+    try {
+      await adminAPI.rejectApplication(rejectModal.id, rejectNotes || 'No reason provided');
+      showToast(`❌ ${rejectModal.fullName} rejected`);
+      setRejectModal(null);
+      setRejectNotes('');
+      loadApplications();
+    } catch (e) {
+      alert(`Reject failed: ${e.error || e.message}`);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const formatAddr = (addr) => addr ? `${addr.slice(0, 8)}...${addr.slice(-6)}` : '';
+  const statusColors = { pending: '#f59e0b', approved: '#10b981', rejected: '#ef4444' };
+
+  return (
+    <div>
+      {/* Reject Modal */}
+      {rejectModal && (
+        <div style={{
+          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)',
+          zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center',
+        }}>
+          <div style={{
+            background: '#1e1b4b', border: '1px solid rgba(255,255,255,0.1)',
+            borderRadius: '16px', padding: '28px', width: '420px', maxWidth: '90vw',
+          }}>
+            <h3 style={{ margin: '0 0 12px', color: '#ef4444' }}>❌ Reject Application</h3>
+            <p style={{ color: '#94a3b8', margin: '0 0 16px', fontSize: '14px' }}>
+              Rejecting: <strong style={{ color: '#e2e8f0' }}>{rejectModal.fullName}</strong>
+            </p>
+            <textarea
+              value={rejectNotes}
+              onChange={e => setRejectNotes(e.target.value)}
+              placeholder="Reason for rejection..."
+              rows={3}
+              style={{
+                width: '100%', background: 'rgba(255,255,255,0.06)',
+                border: '1px solid rgba(255,255,255,0.15)', borderRadius: '8px',
+                padding: '10px', color: '#e2e8f0', fontSize: '14px',
+                resize: 'vertical', boxSizing: 'border-box',
+              }}
+            />
+            <div style={{ display: 'flex', gap: '10px', marginTop: '16px', justifyContent: 'flex-end' }}>
+              <button onClick={() => { setRejectModal(null); setRejectNotes(''); }}
+                style={btnStyle('#94a3b8')}>Cancel</button>
+              <button onClick={handleReject} disabled={!!actionLoading}
+                style={btnStyle('#ef4444')}>
+                {actionLoading ? 'Rejecting...' : 'Confirm Reject'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Filter */}
+      <div style={{ display: 'flex', gap: '8px', marginBottom: '20px', flexWrap: 'wrap' }}>
+        {['pending', 'approved', 'rejected', 'all'].map(s => (
+          <button key={s} onClick={() => setFilterStatus(s)}
+            style={{
+              padding: '6px 16px', border: 'none', borderRadius: '8px',
+              cursor: 'pointer', fontSize: '13px', fontWeight: 600,
+              background: filterStatus === s ? (statusColors[s] || '#6366f1') : 'rgba(255,255,255,0.08)',
+              color: filterStatus === s ? '#fff' : '#94a3b8',
+            }}>
+            {s.charAt(0).toUpperCase() + s.slice(1)}
+          </button>
+        ))}
+        <span style={{ marginLeft: 'auto', color: '#94a3b8', fontSize: '13px', padding: '6px 0' }}>
+          Total: {applications.length}
+        </span>
+      </div>
+
+      {loading && <LoadingSpinner label="Loading applications..." />}
+      {!loading && applications.length === 0 && (
+        <EmptyState icon="📝" msg={`No ${filterStatus === 'all' ? '' : filterStatus + ' '}applications found.`} />
+      )}
+
+      {!loading && applications.map(app => (
+        <div key={app.id} style={{
+          background: 'rgba(255,255,255,0.04)',
+          border: `1px solid ${statusColors[app.status]}44`,
+          borderRadius: '12px', padding: '20px',
+          marginBottom: '12px',
+        }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
+            <div style={{ flex: 1 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
+                <span style={{ fontWeight: 700, fontSize: '1rem' }}>{app.fullName}</span>
+                <span style={{
+                  padding: '3px 10px', borderRadius: '999px', fontSize: '11px', fontWeight: 700,
+                  background: `${statusColors[app.status]}22`, color: statusColors[app.status],
+                }}>
+                  {app.status.toUpperCase()}
+                </span>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '13px', color: '#94a3b8' }}>
+                <div>🏢 <strong style={{ color: '#e2e8f0' }}>{app.organization}</strong></div>
+                <div>👛 <span style={{ fontFamily: 'monospace' }}>{formatAddr(app.wallet)}</span></div>
+                {app.website && <div>🔗 <a href={app.website} target="_blank" style={{ color: '#6366f1' }}>{app.website}</a></div>}
+                {app.experience && <div>📋 Exp: {app.experience.slice(0, 80)}{app.experience.length > 80 ? '...' : ''}</div>}
+              </div>
+
+              <div style={{ marginTop: '10px', padding: '10px', background: 'rgba(255,255,255,0.03)', borderRadius: '8px', fontSize: '13px', color: '#e2e8f0' }}>
+                <strong>Reason:</strong> {app.reason}
+              </div>
+
+              {app.reviewNotes && (
+                <div style={{ marginTop: '8px', fontSize: '13px', color: app.status === 'rejected' ? '#ef4444' : '#10b981' }}>
+                  <strong>Review Notes:</strong> {app.reviewNotes}
+                </div>
+              )}
+
+              <div style={{ marginTop: '8px', fontSize: '11px', color: '#64748b' }}>
+                Submitted: {new Date(app.createdAt).toLocaleDateString()}
+                {app.reviewedAt && ` · Reviewed: ${new Date(app.reviewedAt).toLocaleDateString()}`}
+              </div>
+            </div>
+
+            {/* Action buttons */}
+            {app.status === 'pending' && (
+              <div style={{ display: 'flex', gap: '8px', flexShrink: 0 }}>
+                <button onClick={() => handleApprove(app)}
+                  disabled={actionLoading === app.id}
+                  style={btnStyle('#10b981')}>
+                  {actionLoading === app.id ? '...' : '✅ Approve'}
+                </button>
+                <button onClick={() => setRejectModal(app)}
+                  disabled={actionLoading === app.id}
+                  style={btnStyle('#ef4444')}>
+                  ❌ Reject
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+};
+
 
 // ── Shared UI atoms ───────────────────────────────────────────────────────────
 const LoadingSpinner = ({ label }) => (
