@@ -27,6 +27,7 @@ export interface BlockPassNFTInterface extends Interface {
   getFunction(
     nameOrSignature:
       | "DEFAULT_ADMIN_ROLE"
+      | "MAX_ROYALTY_BPS"
       | "ORGANIZER_ROLE"
       | "VALIDATOR_ROLE"
       | "adminTransfer"
@@ -37,16 +38,16 @@ export interface BlockPassNFTInterface extends Interface {
       | "defaultRoyaltyBps"
       | "eventIdForToken"
       | "eventInfo"
+      | "eventValidators"
       | "getApproved"
       | "getEffectiveMaxResalePrice"
       | "getEventId"
-      | "getLatestTokenId"
       | "getMaxResales"
       | "getResaleCount"
       | "getRoleAdmin"
+      | "grantEventValidator"
       | "grantOrganizerRole"
       | "grantRole"
-      | "grantValidatorRole"
       | "hasRole"
       | "isApprovedForAll"
       | "isEventActive"
@@ -65,13 +66,14 @@ export interface BlockPassNFTInterface extends Interface {
       | "renounceRole"
       | "resaleCount"
       | "returnFromEscrow"
+      | "revokeEventValidator"
       | "revokeOrganizerRole"
       | "revokeRole"
-      | "revokeValidatorRole"
       | "royaltyInfo"
       | "safeTransferFrom(address,address,uint256)"
       | "safeTransferFrom(address,address,uint256,bytes)"
       | "setApprovalForAll"
+      | "setBaseURI"
       | "setDefaultRoyalty"
       | "setMarketplaceAddress"
       | "setMaxResalePrice"
@@ -81,6 +83,7 @@ export interface BlockPassNFTInterface extends Interface {
       | "ticketUsed"
       | "ticketValidator"
       | "tokenURI"
+      | "totalMinted"
       | "transferFrom"
       | "unpause"
       | "userSetMaxResalePrice"
@@ -90,9 +93,12 @@ export interface BlockPassNFTInterface extends Interface {
     nameOrSignatureOrTopic:
       | "Approval"
       | "ApprovalForAll"
+      | "BaseURIUpdated"
       | "BatchMetadataUpdate"
       | "EventCancelled"
       | "EventCreated"
+      | "EventValidatorGranted"
+      | "EventValidatorRevoked"
       | "MarketplaceAddressUpdated"
       | "MarketplaceTransfer"
       | "MaxResalePriceSet"
@@ -110,6 +116,10 @@ export interface BlockPassNFTInterface extends Interface {
 
   encodeFunctionData(
     functionFragment: "DEFAULT_ADMIN_ROLE",
+    values?: undefined
+  ): string;
+  encodeFunctionData(
+    functionFragment: "MAX_ROYALTY_BPS",
     values?: undefined
   ): string;
   encodeFunctionData(
@@ -153,6 +163,10 @@ export interface BlockPassNFTInterface extends Interface {
     values: [BigNumberish]
   ): string;
   encodeFunctionData(
+    functionFragment: "eventValidators",
+    values: [BigNumberish, AddressLike]
+  ): string;
+  encodeFunctionData(
     functionFragment: "getApproved",
     values: [BigNumberish]
   ): string;
@@ -163,10 +177,6 @@ export interface BlockPassNFTInterface extends Interface {
   encodeFunctionData(
     functionFragment: "getEventId",
     values: [BigNumberish]
-  ): string;
-  encodeFunctionData(
-    functionFragment: "getLatestTokenId",
-    values?: undefined
   ): string;
   encodeFunctionData(
     functionFragment: "getMaxResales",
@@ -181,16 +191,16 @@ export interface BlockPassNFTInterface extends Interface {
     values: [BytesLike]
   ): string;
   encodeFunctionData(
+    functionFragment: "grantEventValidator",
+    values: [BigNumberish, AddressLike]
+  ): string;
+  encodeFunctionData(
     functionFragment: "grantOrganizerRole",
     values: [AddressLike]
   ): string;
   encodeFunctionData(
     functionFragment: "grantRole",
     values: [BytesLike, AddressLike]
-  ): string;
-  encodeFunctionData(
-    functionFragment: "grantValidatorRole",
-    values: [AddressLike]
   ): string;
   encodeFunctionData(
     functionFragment: "hasRole",
@@ -262,16 +272,16 @@ export interface BlockPassNFTInterface extends Interface {
     values: [BigNumberish, AddressLike]
   ): string;
   encodeFunctionData(
+    functionFragment: "revokeEventValidator",
+    values: [BigNumberish, AddressLike]
+  ): string;
+  encodeFunctionData(
     functionFragment: "revokeOrganizerRole",
     values: [AddressLike]
   ): string;
   encodeFunctionData(
     functionFragment: "revokeRole",
     values: [BytesLike, AddressLike]
-  ): string;
-  encodeFunctionData(
-    functionFragment: "revokeValidatorRole",
-    values: [AddressLike]
   ): string;
   encodeFunctionData(
     functionFragment: "royaltyInfo",
@@ -289,6 +299,7 @@ export interface BlockPassNFTInterface extends Interface {
     functionFragment: "setApprovalForAll",
     values: [AddressLike, boolean]
   ): string;
+  encodeFunctionData(functionFragment: "setBaseURI", values: [string]): string;
   encodeFunctionData(
     functionFragment: "setDefaultRoyalty",
     values: [AddressLike, BigNumberish]
@@ -323,6 +334,10 @@ export interface BlockPassNFTInterface extends Interface {
     values: [BigNumberish]
   ): string;
   encodeFunctionData(
+    functionFragment: "totalMinted",
+    values?: undefined
+  ): string;
+  encodeFunctionData(
     functionFragment: "transferFrom",
     values: [AddressLike, AddressLike, BigNumberish]
   ): string;
@@ -334,6 +349,10 @@ export interface BlockPassNFTInterface extends Interface {
 
   decodeFunctionResult(
     functionFragment: "DEFAULT_ADMIN_ROLE",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "MAX_ROYALTY_BPS",
     data: BytesLike
   ): Result;
   decodeFunctionResult(
@@ -368,6 +387,10 @@ export interface BlockPassNFTInterface extends Interface {
   ): Result;
   decodeFunctionResult(functionFragment: "eventInfo", data: BytesLike): Result;
   decodeFunctionResult(
+    functionFragment: "eventValidators",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
     functionFragment: "getApproved",
     data: BytesLike
   ): Result;
@@ -376,10 +399,6 @@ export interface BlockPassNFTInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(functionFragment: "getEventId", data: BytesLike): Result;
-  decodeFunctionResult(
-    functionFragment: "getLatestTokenId",
-    data: BytesLike
-  ): Result;
   decodeFunctionResult(
     functionFragment: "getMaxResales",
     data: BytesLike
@@ -393,14 +412,14 @@ export interface BlockPassNFTInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(
+    functionFragment: "grantEventValidator",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
     functionFragment: "grantOrganizerRole",
     data: BytesLike
   ): Result;
   decodeFunctionResult(functionFragment: "grantRole", data: BytesLike): Result;
-  decodeFunctionResult(
-    functionFragment: "grantValidatorRole",
-    data: BytesLike
-  ): Result;
   decodeFunctionResult(functionFragment: "hasRole", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "isApprovedForAll",
@@ -459,14 +478,14 @@ export interface BlockPassNFTInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(
+    functionFragment: "revokeEventValidator",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
     functionFragment: "revokeOrganizerRole",
     data: BytesLike
   ): Result;
   decodeFunctionResult(functionFragment: "revokeRole", data: BytesLike): Result;
-  decodeFunctionResult(
-    functionFragment: "revokeValidatorRole",
-    data: BytesLike
-  ): Result;
   decodeFunctionResult(
     functionFragment: "royaltyInfo",
     data: BytesLike
@@ -483,6 +502,7 @@ export interface BlockPassNFTInterface extends Interface {
     functionFragment: "setApprovalForAll",
     data: BytesLike
   ): Result;
+  decodeFunctionResult(functionFragment: "setBaseURI", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "setDefaultRoyalty",
     data: BytesLike
@@ -510,6 +530,10 @@ export interface BlockPassNFTInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(functionFragment: "tokenURI", data: BytesLike): Result;
+  decodeFunctionResult(
+    functionFragment: "totalMinted",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(
     functionFragment: "transferFrom",
     data: BytesLike
@@ -554,6 +578,18 @@ export namespace ApprovalForAllEvent {
     owner: string;
     operator: string;
     approved: boolean;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace BaseURIUpdatedEvent {
+  export type InputTuple = [newBaseURI: string];
+  export type OutputTuple = [newBaseURI: string];
+  export interface OutputObject {
+    newBaseURI: string;
   }
   export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
   export type Filter = TypedDeferredTopicFilter<Event>;
@@ -614,6 +650,32 @@ export namespace EventCreatedEvent {
     maxResales: bigint;
     endTime: bigint;
     timestamp: bigint;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace EventValidatorGrantedEvent {
+  export type InputTuple = [eventId: BigNumberish, validator: AddressLike];
+  export type OutputTuple = [eventId: bigint, validator: string];
+  export interface OutputObject {
+    eventId: bigint;
+    validator: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace EventValidatorRevokedEvent {
+  export type InputTuple = [eventId: BigNumberish, validator: AddressLike];
+  export type OutputTuple = [eventId: bigint, validator: string];
+  export interface OutputObject {
+    eventId: bigint;
+    validator: string;
   }
   export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
   export type Filter = TypedDeferredTopicFilter<Event>;
@@ -909,6 +971,8 @@ export interface BlockPassNFT extends BaseContract {
 
   DEFAULT_ADMIN_ROLE: TypedContractMethod<[], [string], "view">;
 
+  MAX_ROYALTY_BPS: TypedContractMethod<[], [bigint], "view">;
+
   ORGANIZER_ROLE: TypedContractMethod<[], [string], "view">;
 
   VALIDATOR_ROLE: TypedContractMethod<[], [string], "view">;
@@ -962,6 +1026,12 @@ export interface BlockPassNFT extends BaseContract {
     "view"
   >;
 
+  eventValidators: TypedContractMethod<
+    [arg0: BigNumberish, arg1: AddressLike],
+    [boolean],
+    "view"
+  >;
+
   getApproved: TypedContractMethod<[tokenId: BigNumberish], [string], "view">;
 
   getEffectiveMaxResalePrice: TypedContractMethod<
@@ -971,8 +1041,6 @@ export interface BlockPassNFT extends BaseContract {
   >;
 
   getEventId: TypedContractMethod<[tokenId: BigNumberish], [bigint], "view">;
-
-  getLatestTokenId: TypedContractMethod<[], [bigint], "view">;
 
   getMaxResales: TypedContractMethod<[tokenId: BigNumberish], [bigint], "view">;
 
@@ -984,6 +1052,12 @@ export interface BlockPassNFT extends BaseContract {
 
   getRoleAdmin: TypedContractMethod<[role: BytesLike], [string], "view">;
 
+  grantEventValidator: TypedContractMethod<
+    [eventId: BigNumberish, validator: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+
   grantOrganizerRole: TypedContractMethod<
     [account: AddressLike],
     [void],
@@ -992,12 +1066,6 @@ export interface BlockPassNFT extends BaseContract {
 
   grantRole: TypedContractMethod<
     [role: BytesLike, account: AddressLike],
-    [void],
-    "nonpayable"
-  >;
-
-  grantValidatorRole: TypedContractMethod<
-    [account: AddressLike],
     [void],
     "nonpayable"
   >;
@@ -1092,6 +1160,12 @@ export interface BlockPassNFT extends BaseContract {
     "nonpayable"
   >;
 
+  revokeEventValidator: TypedContractMethod<
+    [eventId: BigNumberish, validator: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+
   revokeOrganizerRole: TypedContractMethod<
     [account: AddressLike],
     [void],
@@ -1100,12 +1174,6 @@ export interface BlockPassNFT extends BaseContract {
 
   revokeRole: TypedContractMethod<
     [role: BytesLike, account: AddressLike],
-    [void],
-    "nonpayable"
-  >;
-
-  revokeValidatorRole: TypedContractMethod<
-    [account: AddressLike],
     [void],
     "nonpayable"
   >;
@@ -1139,6 +1207,8 @@ export interface BlockPassNFT extends BaseContract {
     "nonpayable"
   >;
 
+  setBaseURI: TypedContractMethod<[baseURI_: string], [void], "nonpayable">;
+
   setDefaultRoyalty: TypedContractMethod<
     [receiver: AddressLike, feeNumerator: BigNumberish],
     [void],
@@ -1146,7 +1216,7 @@ export interface BlockPassNFT extends BaseContract {
   >;
 
   setMarketplaceAddress: TypedContractMethod<
-    [_marketplace: AddressLike],
+    [_m: AddressLike],
     [void],
     "nonpayable"
   >;
@@ -1163,11 +1233,7 @@ export interface BlockPassNFT extends BaseContract {
     "nonpayable"
   >;
 
-  supportsInterface: TypedContractMethod<
-    [interfaceId: BytesLike],
-    [boolean],
-    "view"
-  >;
+  supportsInterface: TypedContractMethod<[id: BytesLike], [boolean], "view">;
 
   symbol: TypedContractMethod<[], [string], "view">;
 
@@ -1176,6 +1242,8 @@ export interface BlockPassNFT extends BaseContract {
   ticketValidator: TypedContractMethod<[arg0: BigNumberish], [string], "view">;
 
   tokenURI: TypedContractMethod<[tokenId: BigNumberish], [string], "view">;
+
+  totalMinted: TypedContractMethod<[], [bigint], "view">;
 
   transferFrom: TypedContractMethod<
     [from: AddressLike, to: AddressLike, tokenId: BigNumberish],
@@ -1198,6 +1266,9 @@ export interface BlockPassNFT extends BaseContract {
   getFunction(
     nameOrSignature: "DEFAULT_ADMIN_ROLE"
   ): TypedContractMethod<[], [string], "view">;
+  getFunction(
+    nameOrSignature: "MAX_ROYALTY_BPS"
+  ): TypedContractMethod<[], [bigint], "view">;
   getFunction(
     nameOrSignature: "ORGANIZER_ROLE"
   ): TypedContractMethod<[], [string], "view">;
@@ -1258,6 +1329,13 @@ export interface BlockPassNFT extends BaseContract {
     "view"
   >;
   getFunction(
+    nameOrSignature: "eventValidators"
+  ): TypedContractMethod<
+    [arg0: BigNumberish, arg1: AddressLike],
+    [boolean],
+    "view"
+  >;
+  getFunction(
     nameOrSignature: "getApproved"
   ): TypedContractMethod<[tokenId: BigNumberish], [string], "view">;
   getFunction(
@@ -1266,9 +1344,6 @@ export interface BlockPassNFT extends BaseContract {
   getFunction(
     nameOrSignature: "getEventId"
   ): TypedContractMethod<[tokenId: BigNumberish], [bigint], "view">;
-  getFunction(
-    nameOrSignature: "getLatestTokenId"
-  ): TypedContractMethod<[], [bigint], "view">;
   getFunction(
     nameOrSignature: "getMaxResales"
   ): TypedContractMethod<[tokenId: BigNumberish], [bigint], "view">;
@@ -1279,6 +1354,13 @@ export interface BlockPassNFT extends BaseContract {
     nameOrSignature: "getRoleAdmin"
   ): TypedContractMethod<[role: BytesLike], [string], "view">;
   getFunction(
+    nameOrSignature: "grantEventValidator"
+  ): TypedContractMethod<
+    [eventId: BigNumberish, validator: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+  getFunction(
     nameOrSignature: "grantOrganizerRole"
   ): TypedContractMethod<[account: AddressLike], [void], "nonpayable">;
   getFunction(
@@ -1288,9 +1370,6 @@ export interface BlockPassNFT extends BaseContract {
     [void],
     "nonpayable"
   >;
-  getFunction(
-    nameOrSignature: "grantValidatorRole"
-  ): TypedContractMethod<[account: AddressLike], [void], "nonpayable">;
   getFunction(
     nameOrSignature: "hasRole"
   ): TypedContractMethod<
@@ -1376,6 +1455,13 @@ export interface BlockPassNFT extends BaseContract {
     "nonpayable"
   >;
   getFunction(
+    nameOrSignature: "revokeEventValidator"
+  ): TypedContractMethod<
+    [eventId: BigNumberish, validator: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+  getFunction(
     nameOrSignature: "revokeOrganizerRole"
   ): TypedContractMethod<[account: AddressLike], [void], "nonpayable">;
   getFunction(
@@ -1385,9 +1471,6 @@ export interface BlockPassNFT extends BaseContract {
     [void],
     "nonpayable"
   >;
-  getFunction(
-    nameOrSignature: "revokeValidatorRole"
-  ): TypedContractMethod<[account: AddressLike], [void], "nonpayable">;
   getFunction(
     nameOrSignature: "royaltyInfo"
   ): TypedContractMethod<
@@ -1422,6 +1505,9 @@ export interface BlockPassNFT extends BaseContract {
     "nonpayable"
   >;
   getFunction(
+    nameOrSignature: "setBaseURI"
+  ): TypedContractMethod<[baseURI_: string], [void], "nonpayable">;
+  getFunction(
     nameOrSignature: "setDefaultRoyalty"
   ): TypedContractMethod<
     [receiver: AddressLike, feeNumerator: BigNumberish],
@@ -1430,7 +1516,7 @@ export interface BlockPassNFT extends BaseContract {
   >;
   getFunction(
     nameOrSignature: "setMarketplaceAddress"
-  ): TypedContractMethod<[_marketplace: AddressLike], [void], "nonpayable">;
+  ): TypedContractMethod<[_m: AddressLike], [void], "nonpayable">;
   getFunction(
     nameOrSignature: "setMaxResalePrice"
   ): TypedContractMethod<
@@ -1447,7 +1533,7 @@ export interface BlockPassNFT extends BaseContract {
   >;
   getFunction(
     nameOrSignature: "supportsInterface"
-  ): TypedContractMethod<[interfaceId: BytesLike], [boolean], "view">;
+  ): TypedContractMethod<[id: BytesLike], [boolean], "view">;
   getFunction(
     nameOrSignature: "symbol"
   ): TypedContractMethod<[], [string], "view">;
@@ -1460,6 +1546,9 @@ export interface BlockPassNFT extends BaseContract {
   getFunction(
     nameOrSignature: "tokenURI"
   ): TypedContractMethod<[tokenId: BigNumberish], [string], "view">;
+  getFunction(
+    nameOrSignature: "totalMinted"
+  ): TypedContractMethod<[], [bigint], "view">;
   getFunction(
     nameOrSignature: "transferFrom"
   ): TypedContractMethod<
@@ -1489,6 +1578,13 @@ export interface BlockPassNFT extends BaseContract {
     ApprovalForAllEvent.OutputObject
   >;
   getEvent(
+    key: "BaseURIUpdated"
+  ): TypedContractEvent<
+    BaseURIUpdatedEvent.InputTuple,
+    BaseURIUpdatedEvent.OutputTuple,
+    BaseURIUpdatedEvent.OutputObject
+  >;
+  getEvent(
     key: "BatchMetadataUpdate"
   ): TypedContractEvent<
     BatchMetadataUpdateEvent.InputTuple,
@@ -1508,6 +1604,20 @@ export interface BlockPassNFT extends BaseContract {
     EventCreatedEvent.InputTuple,
     EventCreatedEvent.OutputTuple,
     EventCreatedEvent.OutputObject
+  >;
+  getEvent(
+    key: "EventValidatorGranted"
+  ): TypedContractEvent<
+    EventValidatorGrantedEvent.InputTuple,
+    EventValidatorGrantedEvent.OutputTuple,
+    EventValidatorGrantedEvent.OutputObject
+  >;
+  getEvent(
+    key: "EventValidatorRevoked"
+  ): TypedContractEvent<
+    EventValidatorRevokedEvent.InputTuple,
+    EventValidatorRevokedEvent.OutputTuple,
+    EventValidatorRevokedEvent.OutputObject
   >;
   getEvent(
     key: "MarketplaceAddressUpdated"
@@ -1624,6 +1734,17 @@ export interface BlockPassNFT extends BaseContract {
       ApprovalForAllEvent.OutputObject
     >;
 
+    "BaseURIUpdated(string)": TypedContractEvent<
+      BaseURIUpdatedEvent.InputTuple,
+      BaseURIUpdatedEvent.OutputTuple,
+      BaseURIUpdatedEvent.OutputObject
+    >;
+    BaseURIUpdated: TypedContractEvent<
+      BaseURIUpdatedEvent.InputTuple,
+      BaseURIUpdatedEvent.OutputTuple,
+      BaseURIUpdatedEvent.OutputObject
+    >;
+
     "BatchMetadataUpdate(uint256,uint256)": TypedContractEvent<
       BatchMetadataUpdateEvent.InputTuple,
       BatchMetadataUpdateEvent.OutputTuple,
@@ -1655,6 +1776,28 @@ export interface BlockPassNFT extends BaseContract {
       EventCreatedEvent.InputTuple,
       EventCreatedEvent.OutputTuple,
       EventCreatedEvent.OutputObject
+    >;
+
+    "EventValidatorGranted(uint256,address)": TypedContractEvent<
+      EventValidatorGrantedEvent.InputTuple,
+      EventValidatorGrantedEvent.OutputTuple,
+      EventValidatorGrantedEvent.OutputObject
+    >;
+    EventValidatorGranted: TypedContractEvent<
+      EventValidatorGrantedEvent.InputTuple,
+      EventValidatorGrantedEvent.OutputTuple,
+      EventValidatorGrantedEvent.OutputObject
+    >;
+
+    "EventValidatorRevoked(uint256,address)": TypedContractEvent<
+      EventValidatorRevokedEvent.InputTuple,
+      EventValidatorRevokedEvent.OutputTuple,
+      EventValidatorRevokedEvent.OutputObject
+    >;
+    EventValidatorRevoked: TypedContractEvent<
+      EventValidatorRevokedEvent.InputTuple,
+      EventValidatorRevokedEvent.OutputTuple,
+      EventValidatorRevokedEvent.OutputObject
     >;
 
     "MarketplaceAddressUpdated(address,address)": TypedContractEvent<

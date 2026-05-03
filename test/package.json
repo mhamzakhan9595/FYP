@@ -5,18 +5,17 @@
   "type": "commonjs",
   "scripts": {
     "test": "node blockpass.test.js",
-    "test:bail": "node blockpass.test.js --bail",
-    "test:verbose": "node blockpass.test.js --verbose",
-    "test:auth": "node blockpass.test.js --filter auth",
-    "test:backend": "node blockpass.test.js --filter BACKEND",
-    "test:blockchain": "node blockpass.test.js --filter BLOCKCHAIN",
-    "test:integration": "node blockpass.test.js --filter INTEGRATION",
-    "test:security": "node blockpass.test.js --filter SECURITY",
-    "test:e2e": "npx cypress run",
-    "test:e2e:open": "npx cypress open",
-    "test:all": "node blockpass.test.js && npx cypress run",
-    "test:ci": "node blockpass.test.js --bail && npx cypress run"
+    "test:contracts": "cd .. && npx hardhat test test/BlockPassNFT.test.js",
+    "test:backend": "node blockpass.test.js",
+    "test:frontend": "cd ../frontend && npx cypress run",
+    "test:frontend:open": "cd ../frontend && npx cypress open",
+    "test:all": "npm run test:contracts && npm run test:backend && npm run test:frontend",
+    "test:ci": "npm run test:contracts -- --bail && npm run test:backend && npm run test:frontend"
   },
-  "engines": { "node": ">=15.0.0" },
-  "devDependencies": { "cypress": "^13.0.0" }
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "devDependencies": {
+    "cypress": "^13.0.0"
+  }
 }

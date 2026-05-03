@@ -22,7 +22,7 @@ export const CONFIG = {
   rpcUrl: import.meta.env.VITE_RPC_URL || 'http://127.0.0.1:8545',
 
   // FIX: was 1337, Hardhat is 31337
-  chainId: parseInt(import.meta.env.VITE_CHAIN_ID) || 31337,
+  chainId: parseInt(import.meta.env.VITE_CHAIN_ID) || 1337,
 
   // API endpoint paths (appended to backendUrl by apiClient)
   api: {

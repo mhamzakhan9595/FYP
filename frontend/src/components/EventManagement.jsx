@@ -109,30 +109,72 @@ const EventManagement = () => {
     }
   };
 
-  // ── Register on blockchain (called AFTER admin approval) ──────────────────
-  const handleRegisterOnChain = async (event) => {
-    if (event.status !== 'approved') {
-      alert('Event must be approved by admin before registering on-chain.');
-      return;
-    }
-    try {
-      setLoading(true);
-      setMessage(`⛓️ Registering event ${event.eventId} on blockchain...`);
-      const result = await blockchainService.createEvent(
-        event.eventId, event.maxTickets, event.maxResales || 3, 0
-      );
-      if (result.success) {
-        setMessage(`✅ Event ${event.eventId} registered on blockchain! You can now mint tickets.`);
+// Register on blockchain - SHOULD ONLY BE CALLED IF EVENT ISN'T ALREADY ON-CHAIN
+const handleRegisterOnChain = async (event) => {
+  console.log('🔍 Registering event:', {
+    eventId: event.eventId,
+    name: event.name,
+    status: event.status,
+    organizer: event.organizer,
+    currentUser: user?.wallet
+  });
+  
+  if (event.status !== 'approved') {
+    setMessage('❌ Event must be approved by admin before registering on-chain.');
+    return;
+  }
+  
+  // Check that current user is the organizer
+  if (user?.wallet.toLowerCase() !== event.organizer.toLowerCase()) {
+    setMessage('❌ Only the event organizer can register on-chain.');
+    return;
+  }
+  
+  try {
+    setLoading(true);
+    setMessage(`⛓️ Registering event ${event.eventId} on blockchain...`);
+    
+    console.log(`📤 Sending createEvent for ID ${event.eventId}...`);
+    
+    const endTime = Math.floor(new Date(event.date).getTime() / 1000) + (24 * 60 * 60);
+    
+    const result = await blockchainService.createEvent(
+      Number(event.eventId),
+      Number(event.maxTickets),
+      Number(event.maxResales) || 3,
+      endTime
+    );
+    
+    console.log('📥 createEvent result:', result);
+    
+ if (result.success) {
+    setMessage(`✅ Event ${event.eventId} registered on blockchain! Tx: ${result.transactionHash?.slice(0, 15)}...`);
+    
+    // IMMEDIATELY refresh events from backend
+    await loadMyEvents();
+    
+    // After refresh, switch to mint tab
+    setTimeout(() => {
+        setMessage('✅ Ready to mint!');
+        setActiveTab('mint');
+        setMintForm(p => ({ ...p, eventId: String(event.eventId) }));
+    }, 1000);
+}else if (result.error?.includes('EventAlreadyExists')) {
+      setMessage(`⚠️ Event ${event.eventId} already on-chain. You can mint tickets now.`);
+      setTimeout(async () => {
+        await loadMyEvents();
         navigate(`/organizer?tab=mint&eventId=${event.eventId}`);
-      } else {
-        setMessage(`❌ Blockchain registration failed: ${result.error}`);
-      }
-    } catch (err) {
-      setMessage(`❌ Blockchain error: ${err.message}`);
-    } finally {
-      setLoading(false);
+      }, 1500);
+    } else {
+      setMessage(`❌ Registration failed: ${result.error || 'Unknown error'}`);
     }
-  };
+  } catch (err) {
+    console.error('Registration error:', err);
+    setMessage(`❌ Error: ${err.message?.slice(0, 200)}`);
+  } finally {
+    setLoading(false);
+  }
+};
 
   // ── Mint Tickets ──────────────────────────────────────────────────────────
   const handleMintTickets = async (e) => {
@@ -372,21 +414,71 @@ const EventManagement = () => {
                   </div>
                   <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                     {/* Register on-chain only for approved events */}
-                    {event.status === 'approved' && (
-                      <>
-                        <button
-                          onClick={() => handleRegisterOnChain(event)}
-                          disabled={loading}
-                          style={{ padding: '8px 14px', background: 'rgba(99,102,241,0.2)', border: '1px solid #6366f1', color: '#6366f1', borderRadius: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: 600 }}>
-                          ⛓️ Register On-Chain
-                        </button>
-                        <button
-                          onClick={() => { setActiveTab('mint'); setMintForm(p => ({ ...p, eventId: String(event.eventId) })); }}
-                          style={{ padding: '8px 14px', background: 'rgba(16,185,129,0.2)', border: '1px solid #10b981', color: '#10b981', borderRadius: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: 600 }}>
-                          🎫 Mint Tickets
-                        </button>
-                      </>
-                    )}
+ {event.status === 'approved' && (
+  <>
+    {/* Show Register button if NOT yet on-chain */}
+    {(!event.onChainTxHash || event.onChainTxHash === '') && (
+      <button
+        onClick={() => handleRegisterOnChain(event)}
+        disabled={loading}
+        style={{
+          padding: '8px 14px', 
+          background: 'rgba(245,158,11,0.2)', 
+          border: '1px solid #f59e0b', 
+          color: '#f59e0b', 
+          borderRadius: '8px', 
+          cursor: 'pointer', 
+          fontSize: '13px', 
+          fontWeight: 600,
+          animation: 'pulse 2s infinite'
+        }}>
+        ⛓️ Register On-Chain
+      </button>
+    )}
+    
+    {/* Show on-chain status if registered */}
+    {event.onChainTxHash && event.onChainTxHash !== '' && (
+      <span style={{ 
+        fontSize: '12px', 
+        color: '#10b981', 
+        padding: '4px 8px', 
+        display: 'flex', 
+        alignItems: 'center', 
+        gap: '4px' 
+      }}>
+        ✅ On-Chain
+      </span>
+    )}
+    
+    {/* Mint button - only show if on-chain */}
+    {event.onChainTxHash && event.onChainTxHash !== '' && (
+      <button
+        onClick={() => { 
+          setActiveTab('mint'); 
+          setMintForm(p => ({ ...p, eventId: String(event.eventId) })); 
+        }}
+        style={{
+          padding: '8px 14px', 
+          background: 'rgba(16,185,129,0.2)', 
+          border: '1px solid #10b981', 
+          color: '#10b981', 
+          borderRadius: '8px', 
+          cursor: 'pointer', 
+          fontSize: '13px', 
+          fontWeight: 600 
+        }}>
+        🎫 Mint Tickets
+      </button>
+    )}
+    
+    {/* Info message if not on-chain yet */}
+    {(!event.onChainTxHash || event.onChainTxHash === '') && (
+      <span style={{ fontSize: '11px', color: '#f59e0b', padding: '4px 0' }}>
+        Register on-chain first, then mint
+      </span>
+    )}
+  </>
+)}
                     {event.status === 'pending' && (
                       <span style={{ fontSize: '13px', color: '#f59e0b', padding: '8px' }}>
                         ⏳ Awaiting approval
@@ -425,571 +517,3 @@ export default EventManagement;
 
 
 
-
-
-
-
-
-// // ============================================================
-// // EventManagement.jsx — Fixed
-// //
-// // FIXES APPLIED:
-// //   ISSUE-02 — handleCreateEvent() now calls blockchainService
-// //              .createEvent() on-chain AFTER the backend returns
-// //              a successful eventId. This was the critical missing
-// //              step: the new contract requires createEvent() on-chain
-// //              before mintTickets() is allowed.
-// //
-// //   ISSUE-10 — Pre-selects eventId in mintForm from URL query param
-// //              (?eventId=N) so navigate(`/organizer?tab=mint&eventId=`)
-// //              from MyEvents.jsx works correctly.
-// //
-// //   ISSUE-16 — Removed `category` from the backend payload. The Event
-// //              model does not include it; sending it was harmless but
-// //              misleading. Removed from form state and payload.
-// //
-// //   The mint tab now shows a clear two-step explanation so the
-// //   organizer understands why createEvent must precede mintTickets.
-// // ============================================================
-
-// import React, { useState, useEffect } from 'react';
-// import { useAuth } from '../contexts/AuthContext';
-// import { useNavigate, useLocation } from 'react-router-dom';
-// import { motion } from 'framer-motion';
-// import { eventsAPI } from '../services/api.js';
-// import blockchainService from '../services/blockchain.js';
-// import '../AvailableEvents.css';
-// import '../Common.css';
-// import '../EventManagement.css';
-
-// const EventManagement = () => {
-//   const { user } = useAuth();
-//   const navigate  = useNavigate();
-//   const location  = useLocation();
-
-//   const [activeTab, setActiveTab] = useState('create');
-//   const [loading,   setLoading]   = useState(false);
-//   const [message,   setMessage]   = useState('');
-//   const [myEvents,  setMyEvents]  = useState([]);
-//   const [realBalance, setRealBalance] = useState('');
-
-//   const [stats, setStats] = useState({
-//     totalEvents: 0, upcomingEvents: 0, totalTickets: 0,
-//     revenue: '0.00', mintedTickets: 0,
-//   });
-
-//   // FIX (ISSUE-16): removed `category` from eventForm
-//   const [eventForm, setEventForm] = useState({
-//     name: '', description: '', date: '', venue: '',
-//     maxTickets: '', ticketPrice: '', maxResalePrice: '',
-//     royaltyBps: '500', maxResales: '3',
-//   });
-
-//   const [mintForm, setMintForm] = useState({
-//     eventId: '', count: '10', maxResales: '3', maxResalePrice: '0',
-//   });
-
-//   // ── Effects ──────────────────────────────────────────────
-
-//   useEffect(() => {
-//     if (user?.wallet) {
-//       checkBalance();
-//       fetchMyEvents();
-//     }
-//   }, [user?.wallet]);
-
-//   // FIX (ISSUE-10): read tab AND eventId from URL query params
-//   useEffect(() => {
-//     const params = new URLSearchParams(location.search);
-//     const tab    = params.get('tab');
-//     const eid    = params.get('eventId');
-
-//     if (tab && ['create', 'mint', 'analytics'].includes(tab)) {
-//       setActiveTab(tab);
-//     }
-//     if (eid) {
-//       setMintForm(prev => ({ ...prev, eventId: eid }));
-//       // Also switch to mint tab if an eventId is present
-//       setActiveTab('mint');
-//     }
-//   }, [location.search]);
-
-//   // ── Data fetching ─────────────────────────────────────────
-
-//   const checkBalance = async () => {
-//     try {
-//       const balance = await blockchainService.getRealBalance();
-//       setRealBalance(balance);
-//     } catch (err) {
-//       console.error('Balance error:', err);
-//     }
-//   };
-
-//   const fetchMyEvents = async () => {
-//     try {
-//       const response = await eventsAPI.getEvents({ organizer: user.wallet });
-//       const events   = response.events || [];
-//       setMyEvents(events);
-
-//       const now           = new Date();
-//       const upcomingEvents = events.filter(e => new Date(e.date) > now).length;
-//       const totalTickets  = events.reduce((s, e) => s + parseInt(e.maxTickets || 0), 0);
-//       const revenue       = events.reduce((s, e) => {
-//         return s + parseFloat(e.ticketPrice || 0) * parseInt(e.maxTickets || 0);
-//       }, 0).toFixed(2);
-
-//       setStats({ totalEvents: events.length, upcomingEvents, totalTickets, revenue, mintedTickets: 0 });
-//     } catch (err) {
-//       console.error('fetchMyEvents error:', err);
-//     }
-//   };
-
-//   // ── Create Event ──────────────────────────────────────────
-//   // FIX (ISSUE-02): Two-step process:
-//   //   1. POST /events/create → backend assigns eventId and saves to MongoDB
-//   //   2. blockchainService.createEvent(eventId, ...) → registers on-chain
-//   //      This MUST happen before mintTickets() will succeed.
-//   const handleCreateEvent = async (e) => {
-//     e.preventDefault();
-//     try {
-//       setLoading(true);
-//       setMessage('');
-
-//       // ── Step 1: Backend registration ──────────────────────
-//       setMessage('📝 Registering event in backend...');
-
-//       const response = await eventsAPI.createEvent({
-//         name:           eventForm.name,
-//         description:    eventForm.description,
-//         date:           eventForm.date,
-//         venue:          eventForm.venue,
-//         maxTickets:     parseInt(eventForm.maxTickets),
-//         ticketPrice:    eventForm.ticketPrice,
-//         maxResalePrice: eventForm.maxResalePrice || '0',
-//         royaltyBps:     parseInt(eventForm.royaltyBps),
-//         maxResales:     parseInt(eventForm.maxResales),
-//         // FIX (ISSUE-16): `organizer` is now set from req.wallet (JWT) on the
-//         // backend — sending it in the body is harmless but unnecessary.
-//         // `category` removed entirely (field doesn't exist in Event model).
-//       });
-
-//       if (!response.success) {
-//         throw new Error(response.error || 'Backend event creation failed');
-//       }
-
-//       const { eventId } = response.event;
-//       setMessage(`✅ Backend saved (eventId: ${eventId}). Registering on blockchain...`);
-
-//       // ── Step 2: On-chain registration ────────────────────
-//       const onChainResult = await blockchainService.createEvent(
-//         eventId,
-//         parseInt(eventForm.maxTickets),
-//         parseInt(eventForm.maxResales),
-//         0  // endTime = 0 (no expiry)
-//       );
-
-//       if (!onChainResult.success) {
-//         // On-chain failed — the event is in MongoDB but not on-chain.
-//         // The organizer will need to call createEvent on-chain manually
-//         // or we surface a clear error with instructions.
-//         throw new Error(
-//           `On-chain createEvent failed: ${onChainResult.error}\n` +
-//           `Event was saved to backend (ID: ${eventId}) but NOT registered on-chain. ` +
-//           `Minting will fail until on-chain registration succeeds.`
-//         );
-//       }
-
-//       setMessage(`🎉 Event created! Backend ID: ${eventId} · Tx: ${onChainResult.transactionHash.slice(0, 18)}...`);
-
-//       // Reset form
-//       setEventForm({
-//         name: '', description: '', date: '', venue: '',
-//         maxTickets: '', ticketPrice: '', maxResalePrice: '',
-//         royaltyBps: '500', maxResales: '3',
-//       });
-
-//       fetchMyEvents();
-
-//     } catch (err) {
-//       console.error('handleCreateEvent error:', err);
-//       setMessage(`❌ ${err.message}`);
-//     } finally {
-//       setLoading(false);
-//     }
-//   };
-
-//   // ── Mint Tickets ──────────────────────────────────────────
-//   const handleMintTickets = async () => {
-//     if (!mintForm.eventId || !mintForm.count) {
-//       setMessage('❌ Please select an event and enter ticket count');
-//       return;
-//     }
-//     try {
-//       setLoading(true);
-//       setMessage('🎫 Minting tickets on blockchain...');
-
-//       const result = await blockchainService.mintTickets(
-//         parseInt(mintForm.eventId),
-//         parseInt(mintForm.count),
-//         parseInt(mintForm.maxResales),
-//         mintForm.maxResalePrice || '0'
-//       );
-
-//       if (result.success) {
-//         setMessage(`🎉 Minted ${mintForm.count} tickets! Tx: ${result.transactionHash.slice(0, 18)}...`);
-//         setMintForm(prev => ({ ...prev, count: '10' }));
-//         checkBalance();
-//         fetchMyEvents();
-//       } else {
-//         setMessage(`❌ Minting failed: ${result.error}`);
-//       }
-//     } catch (err) {
-//       console.error('handleMintTickets error:', err);
-//       setMessage('❌ Failed to mint tickets. Please try again.');
-//     } finally {
-//       setLoading(false);
-//     }
-//   };
-
-//   // ── Helpers ───────────────────────────────────────────────
-
-//   const handleInputChange = (e, formType) => {
-//     if (formType === 'event') {
-//       setEventForm(prev => ({ ...prev, [e.target.name]: e.target.value }));
-//     } else if (formType === 'mint') {
-//       setMintForm(prev => ({ ...prev, [e.target.name]: e.target.value }));
-//     }
-//   };
-
-//   const formatDate = (dateString) =>
-//     new Date(dateString).toLocaleDateString('en-US', {
-//       year: 'numeric', month: 'short', day: 'numeric',
-//       hour: '2-digit', minute: '2-digit',
-//     });
-
-//   const formatAddress = (address) =>
-//     address ? `${address.slice(0, 6)}...${address.slice(-4)}` : '';
-
-//   // ── Render ────────────────────────────────────────────────
-
-//   return (
-//     <motion.div
-//       className="event-management-page"
-//       initial={{ opacity: 0, y: 20 }}
-//       animate={{ opacity: 1, y: 0 }}
-//       transition={{ duration: 0.5 }}
-//     >
-//       {/* Header */}
-//       <div className="management-header">
-//         <div className="header-content">
-//           <h2>Event Management</h2>
-//           <p className="header-subtitle">Professional tools for event organizers</p>
-//           <div className="organizer-info">
-//             <div className="status-dot connected" />
-//             <span className="organizer-address">Organizer: {formatAddress(user?.wallet)}</span>
-//             {realBalance && (
-//               <span className="balance-badge">
-//                 <span className="balance-icon">💰</span>
-//                 {realBalance} ETH
-//               </span>
-//             )}
-//           </div>
-//         </div>
-//         <div className="header-nav">
-//           <button className="btn btn-secondary" onClick={() => navigate('/organizer/events')}>
-//             <span className="btn-icon">📅</span> My Events
-//           </button>
-//           <button className="btn btn-secondary" onClick={() => navigate('/dashboard')}>
-//             <span className="btn-icon">📊</span> Dashboard
-//           </button>
-//         </div>
-//       </div>
-
-//       {/* Status message */}
-//       {message && (
-//         <div className={`message ${message.includes('🎉') ? 'success' : message.includes('📝') || message.includes('✅') ? 'info' : 'error'}`}>
-//           <div className="message-content">
-//             <span className="message-text">{message}</span>
-//           </div>
-//           <button className="message-close" onClick={() => setMessage('')}>✕</button>
-//         </div>
-//       )}
-
-//       {/* Stats */}
-//       <div className="management-stats">
-//         {[
-//           { icon: '📅', value: stats.totalEvents,   label: 'Total Events' },
-//           { icon: '⏰', value: stats.upcomingEvents, label: 'Upcoming' },
-//           { icon: '🎫', value: stats.totalTickets,   label: 'Total Tickets' },
-//           { icon: '💰', value: `${stats.revenue} ETH`, label: 'Potential Revenue' },
-//         ].map(s => (
-//           <div key={s.label} className="stat-card card">
-//             <div className="stat-icon">{s.icon}</div>
-//             <div className="stat-content">
-//               <div className="stat-value">{s.value}</div>
-//               <div className="stat-label">{s.label}</div>
-//             </div>
-//           </div>
-//         ))}
-//       </div>
-
-//       {/* Tabs */}
-//       <div className="management-tabs card">
-//         <div className="tabs-header">
-//           <h3>Organizer Tools</h3>
-//           <div className="tabs-navigation">
-//             {[
-//               { id: 'create',    icon: '✨', label: 'Create Event' },
-//               { id: 'mint',      icon: '🎫', label: 'Mint Tickets' },
-//               { id: 'analytics', icon: '📈', label: 'Analytics' },
-//             ].map(tab => (
-//               <button
-//                 key={tab.id}
-//                 className={`tab-btn ${activeTab === tab.id ? 'active' : ''}`}
-//                 onClick={() => setActiveTab(tab.id)}
-//               >
-//                 <span className="tab-icon">{tab.icon}</span>
-//                 {tab.label}
-//               </button>
-//             ))}
-//           </div>
-//         </div>
-
-//         {/* ── Create Event Tab ── */}
-//         {activeTab === 'create' && (
-//           <div className="tab-content create-event-tab">
-//             <div className="form-header">
-//               <h4>Create New Event</h4>
-//               <p className="form-description">
-//                 Creates the event in the backend database <strong>and</strong> registers it on-chain.
-//                 Both steps are required before tickets can be minted.
-//               </p>
-//             </div>
-
-//             <form onSubmit={handleCreateEvent} className="event-form">
-//               <div className="form-grid">
-//                 <div className="form-group">
-//                   <label>Event Name *</label>
-//                   <input type="text" name="name" value={eventForm.name}
-//                     onChange={e => handleInputChange(e, 'event')} required placeholder="Enter event name" />
-//                 </div>
-
-//                 <div className="form-group full-width">
-//                   <label>Description *</label>
-//                   <textarea name="description" value={eventForm.description}
-//                     onChange={e => handleInputChange(e, 'event')} required rows="3"
-//                     placeholder="Describe your event" />
-//                 </div>
-
-//                 <div className="form-group">
-//                   <label>Date & Time *</label>
-//                   <input type="datetime-local" name="date" value={eventForm.date}
-//                     onChange={e => handleInputChange(e, 'event')} required />
-//                 </div>
-
-//                 <div className="form-group">
-//                   <label>Venue *</label>
-//                   <input type="text" name="venue" value={eventForm.venue}
-//                     onChange={e => handleInputChange(e, 'event')} required placeholder="Event location" />
-//                 </div>
-
-//                 <div className="form-group">
-//                   <label>Max Tickets *</label>
-//                   <input type="number" name="maxTickets" value={eventForm.maxTickets}
-//                     onChange={e => handleInputChange(e, 'event')} required min="1" placeholder="100" />
-//                 </div>
-
-//                 <div className="form-group">
-//                   <label>Ticket Price (ETH) *</label>
-//                   <div className="input-with-symbol">
-//                     <input type="text" name="ticketPrice" value={eventForm.ticketPrice}
-//                       onChange={e => handleInputChange(e, 'event')} required placeholder="0.1" />
-//                     <span className="input-symbol">ETH</span>
-//                   </div>
-//                 </div>
-
-//                 <div className="form-group">
-//                   <label>Max Resale Price (ETH)</label>
-//                   <div className="input-with-symbol">
-//                     <input type="text" name="maxResalePrice" value={eventForm.maxResalePrice}
-//                       onChange={e => handleInputChange(e, 'event')} placeholder="0 for no limit" />
-//                     <span className="input-symbol">ETH</span>
-//                   </div>
-//                   <small className="helper-text">0 = No price limit</small>
-//                 </div>
-
-//                 <div className="form-group">
-//                   <label>Max Resales</label>
-//                   <input type="number" name="maxResales" value={eventForm.maxResales}
-//                     onChange={e => handleInputChange(e, 'event')} min="0" max="10" />
-//                 </div>
-
-//                 <div className="form-group">
-//                   <label>Royalty (%)</label>
-//                   <div className="input-with-symbol">
-//                     <input type="number" name="royaltyBps" value={eventForm.royaltyBps}
-//                       onChange={e => handleInputChange(e, 'event')} min="0" max="50" step="0.1" />
-//                     <span className="input-symbol">%</span>
-//                   </div>
-//                 </div>
-//               </div>
-
-//               <div className="form-actions">
-//                 <button type="submit" className="btn btn-primary btn-large" disabled={loading}>
-//                   {loading ? (
-//                     <><span className="loading-spinner" /> Creating Event...</>
-//                   ) : (
-//                     <><span className="btn-icon">✨</span> Create Event (Backend + On-chain)</>
-//                   )}
-//                 </button>
-//               </div>
-//             </form>
-//           </div>
-//         )}
-
-//         {/* ── Mint Tickets Tab ── */}
-//         {activeTab === 'mint' && (
-//           <div className="tab-content mint-tickets-tab">
-//             <div className="mint-header">
-//               <h4>Mint NFT Tickets</h4>
-//               <p className="mint-description">
-//                 Mint tickets for events that have already been created (both in backend and on-chain).
-//                 The event must exist on-chain before minting will succeed.
-//               </p>
-//             </div>
-
-//             <div className="mint-form">
-//               <div className="mint-controls">
-//                 <div className="form-group">
-//                   <label>Select Event *</label>
-//                   <select name="eventId" value={mintForm.eventId}
-//                     onChange={e => handleInputChange(e, 'mint')} className="event-select" required>
-//                     <option value="">Select an event</option>
-//                     {myEvents.filter(e => new Date(e.date) > new Date()).map(event => (
-//                       <option key={event.eventId} value={event.eventId}>
-//                         {event.name} (ID: {event.eventId})
-//                       </option>
-//                     ))}
-//                   </select>
-//                 </div>
-
-//                 <div className="form-group">
-//                   <label>Ticket Count *</label>
-//                   <input type="number" name="count" value={mintForm.count}
-//                     onChange={e => handleInputChange(e, 'mint')} required min="1" max="1000" placeholder="10" />
-//                 </div>
-
-//                 <div className="form-group">
-//                   <label>Max Resales</label>
-//                   <input type="number" name="maxResales" value={mintForm.maxResales}
-//                     onChange={e => handleInputChange(e, 'mint')} min="0" max="10" />
-//                 </div>
-
-//                 <div className="form-group">
-//                   <label>Max Resale Price (ETH)</label>
-//                   <input type="text" name="maxResalePrice" value={mintForm.maxResalePrice}
-//                     onChange={e => handleInputChange(e, 'mint')} placeholder="0 for no limit" />
-//                 </div>
-//               </div>
-
-//               <div className="mint-actions">
-//                 <button
-//                   className="btn btn-primary btn-large"
-//                   onClick={handleMintTickets}
-//                   disabled={loading || !mintForm.eventId}
-//                 >
-//                   {loading ? (
-//                     <><span className="loading-spinner" /> Minting Tickets...</>
-//                   ) : (
-//                     <><span className="btn-icon">🎫</span> Mint {mintForm.count} Tickets</>
-//                   )}
-//                 </button>
-
-//                 <div className="mint-info">
-//                   <p className="info-text">
-//                     <span className="info-icon">ℹ️</span>
-//                     Tickets are minted to your wallet. After minting, list them on the marketplace
-//                     so users can purchase them.
-//                   </p>
-//                 </div>
-//               </div>
-//             </div>
-
-//             {/* Event quick-select list */}
-//             {myEvents.filter(e => new Date(e.date) > new Date()).length > 0 && (
-//               <div className="events-list card">
-//                 <h5>Your Upcoming Events</h5>
-//                 <div className="events-grid">
-//                   {myEvents.filter(e => new Date(e.date) > new Date()).map(event => (
-//                     <div key={event.eventId} className="event-preview">
-//                       <div className="event-preview-header">
-//                         <strong>{event.name}</strong>
-//                         <span className="event-id">ID: {event.eventId}</span>
-//                       </div>
-//                       <div className="event-preview-details">
-//                         <span>{event.venue}</span>
-//                         <span>{formatDate(event.date)}</span>
-//                       </div>
-//                       <button
-//                         className="btn btn-sm btn-outline"
-//                         onClick={() => {
-//                           setMintForm(prev => ({ ...prev, eventId: event.eventId.toString() }));
-//                         }}
-//                       >
-//                         Select for Minting
-//                       </button>
-//                     </div>
-//                   ))}
-//                 </div>
-//               </div>
-//             )}
-//           </div>
-//         )}
-
-//         {/* ── Analytics Tab ── */}
-//         {activeTab === 'analytics' && (
-//           <div className="tab-content analytics-tab">
-//             <div className="analytics-header">
-//               <h4>Revenue Analytics</h4>
-//               <p className="analytics-description">Track your event revenue and ticket sales</p>
-//             </div>
-
-//             <div className="analytics-grid">
-//               {[
-//                 { value: stats.totalEvents,   label: 'Total Events',          color: 'primary' },
-//                 { value: stats.totalTickets,   label: 'Total Tickets',         color: 'success' },
-//                 { value: realBalance || '0.00', label: 'Current Balance (ETH)', color: 'warning' },
-//                 { value: stats.revenue,        label: 'Potential Revenue (ETH)', color: 'info' },
-//               ].map(item => (
-//                 <div key={item.label} className={`analytics-card ${item.color}`}>
-//                   <div className="analytics-value">{item.value}</div>
-//                   <div className="analytics-label">{item.label}</div>
-//                 </div>
-//               ))}
-//             </div>
-//           </div>
-//         )}
-//       </div>
-
-//       {/* Quick Links */}
-//       <div className="quick-links card">
-//         <h4>Quick Navigation</h4>
-//         <div className="links-grid">
-//           {[
-//             { path: '/organizer/events', icon: '📅', label: 'View All Events' },
-//             { path: '/marketplace',      icon: '🛒', label: 'Ticket Marketplace' },
-//             { path: '/tickets',          icon: '🎫', label: 'My Tickets' },
-//             { path: '/dashboard',        icon: '📊', label: 'Main Dashboard' },
-//           ].map(link => (
-//             <button key={link.path} className="btn btn-secondary" onClick={() => navigate(link.path)}>
-//               <span className="link-icon">{link.icon}</span>
-//               {link.label}
-//             </button>
-//           ))}
-//         </div>
-//       </div>
-//     </motion.div>
-//   );
-// };
-
-// export default EventManagement;

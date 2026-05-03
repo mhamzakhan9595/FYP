@@ -3,11 +3,7 @@
   "marketplace": "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512",
   "deployer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
   "network": 1337,
-  "deploymentTime": "2026-04-28T07:53:22.163Z",
-  "roles": {
-    "organizerRole": "granted to deployer",
-    "validatorRole": "granted to deployer"
-  },
+  "deploymentTime": "2026-05-03T08:09:49.321Z",
   "testEvent": {
     "eventId": 1,
     "maxTickets": 100,
@@ -16,16 +12,6 @@
   },
   "testTickets": {
     "count": 2,
-    "latestTokenId": "1",
-    "maxResalePrice": "1.5 ETH"
-  },
-  "transactions": {
-    "linkTx": "0xee3070b03f3be67b863db7d123cb960a67b4cb9edc0ae1994d1df76cb37e3e92",
-    "grantOrgTx": "0x8778ada781d13959a6c2a863c31cdcdf3c8a409d14a08fc2054f019d51992bca",
-    "grantValTx": "0xb97e44bf4a3170cee548731d2d000d89de100e9be1b648bcfa7f997e9ae6a2c7",
-    "createEventTx": "0x017a21cba86d66ff5947029bf3be77accd54ff0d02848ef052d870528effbd97",
-    "mintTx": "0x04f64220d366deb07ef415ab5298a4f3d297e5fccc0edd8fcfcc2afa51fa0061",
-    "approveTx": "0x6f291c6444134360a426f0e95f1eff2673fefa38fec88a57076ca698cdbe8400",
-    "listTx": "0xf4709e5342b1dc4d02893c62fe2e87ac49b38d681cae3f85df920cbdf342e1af"
+    "maxResalePrice": "1.5"
   }
 }

@@ -101,42 +101,68 @@ class BlockchainService {
   }
 
   // ── Connect & initialise contracts ────────────────────────
+// Inside BlockchainService class - replace the connect() method
 
-  async connect() {
-    if (!window.ethereum) {
-      throw new Error('Please install MetaMask to use BlockPass');
-    }
+async connect() {
+    if (!window.ethereum) throw new Error('Install MetaMask');
 
     const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
-    if (!accounts || accounts.length === 0) {
-      throw new Error('No accounts found. Please connect your wallet.');
+    if (!accounts?.length) throw new Error('No accounts');
+
+    // FIX H-02: Chain check before signing
+    const chainHex = await window.ethereum.request({ method: 'eth_chainId' });
+    const wantHex = '0x' + Number(CONFIG.chainId).toString(16);
+    if (chainHex.toLowerCase() !== wantHex.toLowerCase()) {
+        const ok = await this.switchToHardhat();
+        if (!ok) throw new Error(`Wrong network. Expected chainId ${CONFIG.chainId}`);
     }
 
-    this.account  = accounts[0];
+    this.account = accounts[0];
     this.provider = new ethers.BrowserProvider(window.ethereum);
-    this.signer   = await this.provider.getSigner();
-
-    const network = await this.provider.getNetwork();
-    console.log('Connected to network chainId:', Number(network.chainId));
-
+    this.signer = await this.provider.getSigner();
     this._initContracts();
 
-    // Challenge → sign → JWT
-    const challenge  = await this.getAuthChallenge(this.account);
-    const signature  = await this.signer.signMessage(challenge);
-    const authResult = await this.authenticateWithBackend(this.account, signature);
-return {
-  account:   this.account,
-  token:     authResult.token,
-  role:      authResult.role,   // FIX
-  expiresIn: authResult.expiresIn,
-};
-    // return {
-    //   account:   this.account,
-    //   token:     authResult.token,
-    //   expiresIn: authResult.expiresIn,
-    // };
-  }
+    const challenge = await this.getAuthChallenge(this.account);
+    const signature = await this.signer.signMessage(challenge);
+    const auth = await this.authenticateWithBackend(this.account, signature);
+
+    return { account: this.account, token: auth.token, role: auth.role, expiresIn: auth.expiresIn };
+}
+//   async connect() {
+//     if (!window.ethereum) {
+//       throw new Error('Please install MetaMask to use BlockPass');
+//     }
+
+//     const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+//     if (!accounts || accounts.length === 0) {
+//       throw new Error('No accounts found. Please connect your wallet.');
+//     }
+
+//     this.account  = accounts[0];
+//     this.provider = new ethers.BrowserProvider(window.ethereum);
+//     this.signer   = await this.provider.getSigner();
+
+//     const network = await this.provider.getNetwork();
+//     console.log('Connected to network chainId:', Number(network.chainId));
+
+//     this._initContracts();
+
+//     // Challenge → sign → JWT
+//     const challenge  = await this.getAuthChallenge(this.account);
+//     const signature  = await this.signer.signMessage(challenge);
+//     const authResult = await this.authenticateWithBackend(this.account, signature);
+// return {
+//   account:   this.account,
+//   token:     authResult.token,
+//   role:      authResult.role,   // FIX
+//   expiresIn: authResult.expiresIn,
+// };
+//     // return {
+//     //   account:   this.account,
+//     //   token:     authResult.token,
+//     //   expiresIn: authResult.expiresIn,
+//     // };
+//   }
 
   _initContracts() {
     this.nftContract = new ethers.Contract(
@@ -478,11 +504,11 @@ return {
 
   // FIX (ISSUE-09): chainId 0x7A69 = 31337, NOT 1337.
   // Display text updated to match.
-  async switchToHardhat() {
+async switchToHardhat() {
     try {
       await window.ethereum.request({
         method: 'wallet_switchEthereumChain',
-        params: [{ chainId: '0x7A69' }], // 0x7A69 = 31337
+        params: [{ chainId: '0x539' }], // 0x539 = 1337 ← CORRECT for your Hardhat
       });
       return true;
     } catch (error) {
@@ -491,7 +517,7 @@ return {
           await window.ethereum.request({
             method: 'wallet_addEthereumChain',
             params: [{
-              chainId:     '0x7A69',
+              chainId:     '0x539',  // 1337
               chainName:   'Hardhat Local',
               rpcUrls:     ['http://127.0.0.1:8545'],
               nativeCurrency: { name: 'ETH', symbol: 'ETH', decimals: 18 },

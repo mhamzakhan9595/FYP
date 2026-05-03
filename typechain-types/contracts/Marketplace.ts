@@ -54,11 +54,13 @@ export interface MarketplaceInterface extends Interface {
       | "owner"
       | "pause"
       | "paused"
+      | "pendingWithdrawals"
       | "renounceOwnership"
       | "rescueNFT"
       | "setMarketplaceFee"
       | "transferOwnership"
       | "unpause"
+      | "withdraw"
   ): FunctionFragment;
 
   getEvent(
@@ -67,6 +69,8 @@ export interface MarketplaceInterface extends Interface {
       | "MarketplaceFeeUpdated"
       | "OwnershipTransferred"
       | "Paused"
+      | "PaymentDeposited"
+      | "PaymentWithdrawn"
       | "TicketListed"
       | "TicketSold"
       | "Unpaused"
@@ -112,6 +116,10 @@ export interface MarketplaceInterface extends Interface {
   encodeFunctionData(functionFragment: "pause", values?: undefined): string;
   encodeFunctionData(functionFragment: "paused", values?: undefined): string;
   encodeFunctionData(
+    functionFragment: "pendingWithdrawals",
+    values: [AddressLike]
+  ): string;
+  encodeFunctionData(
     functionFragment: "renounceOwnership",
     values?: undefined
   ): string;
@@ -128,6 +136,7 @@ export interface MarketplaceInterface extends Interface {
     values: [AddressLike]
   ): string;
   encodeFunctionData(functionFragment: "unpause", values?: undefined): string;
+  encodeFunctionData(functionFragment: "withdraw", values?: undefined): string;
 
   decodeFunctionResult(
     functionFragment: "blockPassNFT",
@@ -154,6 +163,10 @@ export interface MarketplaceInterface extends Interface {
   decodeFunctionResult(functionFragment: "pause", data: BytesLike): Result;
   decodeFunctionResult(functionFragment: "paused", data: BytesLike): Result;
   decodeFunctionResult(
+    functionFragment: "pendingWithdrawals",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
     functionFragment: "renounceOwnership",
     data: BytesLike
   ): Result;
@@ -167,6 +180,7 @@ export interface MarketplaceInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(functionFragment: "unpause", data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: "withdraw", data: BytesLike): Result;
 }
 
 export namespace ListingCancelledEvent {
@@ -213,6 +227,32 @@ export namespace PausedEvent {
   export type OutputTuple = [account: string];
   export interface OutputObject {
     account: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace PaymentDepositedEvent {
+  export type InputTuple = [payee: AddressLike, amount: BigNumberish];
+  export type OutputTuple = [payee: string, amount: bigint];
+  export interface OutputObject {
+    payee: string;
+    amount: bigint;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace PaymentWithdrawnEvent {
+  export type InputTuple = [payee: AddressLike, amount: BigNumberish];
+  export type OutputTuple = [payee: string, amount: bigint];
+  export interface OutputObject {
+    payee: string;
+    amount: bigint;
   }
   export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
   export type Filter = TypedDeferredTopicFilter<Event>;
@@ -382,6 +422,12 @@ export interface Marketplace extends BaseContract {
 
   paused: TypedContractMethod<[], [boolean], "view">;
 
+  pendingWithdrawals: TypedContractMethod<
+    [arg0: AddressLike],
+    [bigint],
+    "view"
+  >;
+
   renounceOwnership: TypedContractMethod<[], [void], "nonpayable">;
 
   rescueNFT: TypedContractMethod<
@@ -391,7 +437,7 @@ export interface Marketplace extends BaseContract {
   >;
 
   setMarketplaceFee: TypedContractMethod<
-    [feeBps: BigNumberish],
+    [bps: BigNumberish],
     [void],
     "nonpayable"
   >;
@@ -403,6 +449,8 @@ export interface Marketplace extends BaseContract {
   >;
 
   unpause: TypedContractMethod<[], [void], "nonpayable">;
+
+  withdraw: TypedContractMethod<[], [void], "nonpayable">;
 
   getFunction<T extends ContractMethod = ContractMethod>(
     key: string | FunctionFragment
@@ -468,6 +516,9 @@ export interface Marketplace extends BaseContract {
     nameOrSignature: "paused"
   ): TypedContractMethod<[], [boolean], "view">;
   getFunction(
+    nameOrSignature: "pendingWithdrawals"
+  ): TypedContractMethod<[arg0: AddressLike], [bigint], "view">;
+  getFunction(
     nameOrSignature: "renounceOwnership"
   ): TypedContractMethod<[], [void], "nonpayable">;
   getFunction(
@@ -479,12 +530,15 @@ export interface Marketplace extends BaseContract {
   >;
   getFunction(
     nameOrSignature: "setMarketplaceFee"
-  ): TypedContractMethod<[feeBps: BigNumberish], [void], "nonpayable">;
+  ): TypedContractMethod<[bps: BigNumberish], [void], "nonpayable">;
   getFunction(
     nameOrSignature: "transferOwnership"
   ): TypedContractMethod<[newOwner: AddressLike], [void], "nonpayable">;
   getFunction(
     nameOrSignature: "unpause"
+  ): TypedContractMethod<[], [void], "nonpayable">;
+  getFunction(
+    nameOrSignature: "withdraw"
   ): TypedContractMethod<[], [void], "nonpayable">;
 
   getEvent(
@@ -514,6 +568,20 @@ export interface Marketplace extends BaseContract {
     PausedEvent.InputTuple,
     PausedEvent.OutputTuple,
     PausedEvent.OutputObject
+  >;
+  getEvent(
+    key: "PaymentDeposited"
+  ): TypedContractEvent<
+    PaymentDepositedEvent.InputTuple,
+    PaymentDepositedEvent.OutputTuple,
+    PaymentDepositedEvent.OutputObject
+  >;
+  getEvent(
+    key: "PaymentWithdrawn"
+  ): TypedContractEvent<
+    PaymentWithdrawnEvent.InputTuple,
+    PaymentWithdrawnEvent.OutputTuple,
+    PaymentWithdrawnEvent.OutputObject
   >;
   getEvent(
     key: "TicketListed"
@@ -580,6 +648,28 @@ export interface Marketplace extends BaseContract {
       PausedEvent.InputTuple,
       PausedEvent.OutputTuple,
       PausedEvent.OutputObject
+    >;
+
+    "PaymentDeposited(address,uint256)": TypedContractEvent<
+      PaymentDepositedEvent.InputTuple,
+      PaymentDepositedEvent.OutputTuple,
+      PaymentDepositedEvent.OutputObject
+    >;
+    PaymentDeposited: TypedContractEvent<
+      PaymentDepositedEvent.InputTuple,
+      PaymentDepositedEvent.OutputTuple,
+      PaymentDepositedEvent.OutputObject
+    >;
+
+    "PaymentWithdrawn(address,uint256)": TypedContractEvent<
+      PaymentWithdrawnEvent.InputTuple,
+      PaymentWithdrawnEvent.OutputTuple,
+      PaymentWithdrawnEvent.OutputObject
+    >;
+    PaymentWithdrawn: TypedContractEvent<
+      PaymentWithdrawnEvent.InputTuple,
+      PaymentWithdrawnEvent.OutputTuple,
+      PaymentWithdrawnEvent.OutputObject
     >;
 
     "TicketListed(uint256,address,uint256,uint256)": TypedContractEvent<

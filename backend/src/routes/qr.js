@@ -1,9 +1,23 @@
 import express from 'express';
 import { generateQR, verifyQR } from '../controllers/qr.js';
+import { requireAuth, requireRole } from '../middleware/authMiddleware.js';
 
-const router = express.Router();
+const r = express.Router();
 
-router.get('/generate/:tokenId', generateQR);
-router.post('/verify', verifyQR);
+// FIX CR-3: Both routes are authenticated
+r.get('/generate/:tokenId', requireAuth, generateQR);
+r.post('/verify', requireRole('user', 'organizer', 'admin'), verifyQR);
 
-export default router;
+export default r;
+
+
+
+// import express from 'express';
+// import { generateQR, verifyQR } from '../controllers/qr.js';
+
+// const router = express.Router();
+
+// router.get('/generate/:tokenId', generateQR);
+// router.post('/verify', verifyQR);
+
+// export default router;

@@ -1,276 +1,374 @@
+
 import { ethers } from 'ethers';
 import dotenv from 'dotenv';
+import { readFileSync } from 'fs';
+import { fileURLToPath } from 'url';
+import { dirname, resolve } from 'path';
+
 dotenv.config();
 
-// ─────────────────────────────────────────────────────────────────────────────
-// CHANGES FROM ORIGINAL:
-//
-// 1. Added markTicketUsed() method
-//    WHY: verifyQR() was marking tickets as used in MongoDB but never calling
-//    this on-chain. That meant the blockchain still showed the ticket as valid
-//    after entry — a second scanner could let the same ticket in again.
-//
-// 2. Added getEventInfo() method
-//    WHY: Useful for the listener and controllers to read event state on-chain.
-//
-// 3. Added markTicketUsed ABI entry to nftContract
-//    WHY: Required for the new markTicketUsed() method to work.
-//
-// 4. Added signer support
-//    WHY: Read-only provider cannot send transactions. markTicketUsed() is a
-//    write operation — it needs a signer (private key) to pay gas and sign.
-//    For local Hardhat: we use the first account's private key from .env.
-//    IMPORTANT: In production, this would be the validator wallet's key.
-// ─────────────────────────────────────────────────────────────────────────────
+const __dirname = dirname(fileURLToPath(import.meta.url));
 
+// ==================== NONCE MANAGER CLASS ====================
+// This prevents the "nonce has already been used" error
+class NonceManager {
+    constructor(provider) {
+        this.provider = provider;
+        this.nonceCache = new Map(); // address -> next nonce
+        this.pendingTransactions = new Map(); // address -> Promise
+        this.locks = new Map(); // address -> boolean
+    }
+
+    async _getAddress(signer) {
+        return await signer.getAddress();
+    }
+async getNextNonce(address) {
+    while (this.locks.get(address)) {
+        await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    this.locks.set(address, true);
+    
+    try {
+        // Wait for pending transaction to complete
+        if (this.pendingTransactions.has(address)) {
+            await this.pendingTransactions.get(address);
+        }
+        
+        // ALWAYS get fresh nonce from chain (don't trust cache after restart)
+        const freshNonce = await this.provider.getTransactionCount(address, 'pending');
+        
+        // Use the higher of cached nonce or fresh nonce
+        const cachedNonce = this.nonceCache.get(address) || 0;
+        const nonce = Math.max(freshNonce, cachedNonce);
+        
+        this.nonceCache.set(address, nonce + 1);
+        
+        console.log(`📊 Assigned nonce ${nonce} to ${address.slice(0, 10)}... (fresh: ${freshNonce}, cached: ${cachedNonce})`);
+        return nonce;
+    } finally {
+        this.locks.delete(address);
+    }
+}
+
+    async executeTransaction(signer, contract, methodName, args = [], options = {}) {
+        const address = await signer.getAddress();
+        const contractWithSigner = contract.connect(signer);
+        
+        const promise = (async () => {
+            const nonce = await this.getNextNonce(address);
+            
+            // Estimate gas if not provided
+            let gasLimit = options.gasLimit;
+            if (!gasLimit) {
+                try {
+                    const estimate = await contractWithSigner[methodName].estimateGas(...args, { 
+                        ...options,
+                        nonce 
+                    });
+                    // Add 20% buffer for safety
+                    gasLimit = (estimate * 120n) / 100n;
+                    console.log(`⛽ Gas estimate for ${methodName}: ${estimate.toString()}, using ${gasLimit.toString()}`);
+                } catch (estimateError) {
+                    console.warn(`⚠️ Gas estimation failed for ${methodName}:`, estimateError.message);
+                    gasLimit = 500000n; // Default fallback for complex transactions
+                }
+            }
+            
+            // Send transaction with explicit nonce
+            console.log(`📤 Sending ${methodName} with nonce ${nonce}...`);
+            const tx = await contractWithSigner[methodName](...args, {
+                ...options,
+                nonce,
+                gasLimit,
+            });
+            
+            console.log(`⏳ Waiting for confirmation: ${tx.hash}`);
+            const receipt = await tx.wait();
+            console.log(`✅ Transaction confirmed: ${tx.hash} in block ${receipt.blockNumber}`);
+            
+            // Refresh nonce cache after successful transaction
+            const currentNonce = await this.provider.getTransactionCount(address, 'pending');
+            this.nonceCache.set(address, currentNonce);
+            console.log(`📊 Refreshed nonce cache for ${address.slice(0, 10)}...: ${currentNonce}`);
+            
+            return receipt;
+        })();
+        
+        this.pendingTransactions.set(address, promise);
+        
+        try {
+            return await promise;
+        } finally {
+            if (this.pendingTransactions.get(address) === promise) {
+                this.pendingTransactions.delete(address);
+            }
+        }
+    }
+
+    // Reset nonce cache for an address (useful after errors)
+    async resetNonce(address) {
+        const freshNonce = await this.provider.getTransactionCount(address, 'pending');
+        this.nonceCache.set(address, freshNonce);
+        this.pendingTransactions.delete(address);
+        this.locks.delete(address);
+        console.log(`🔄 Reset nonce for ${address.slice(0, 10)}... to ${freshNonce}`);
+        return freshNonce;
+    }
+}
+
+// ==================== ABI LOADER ====================
+function loadArtifact(name) {
+    const candidates = [
+        resolve(__dirname, '../../../artifacts/contracts', `${name}.sol`, `${name}.json`),
+        resolve(__dirname, '../../artifacts/contracts', `${name}.sol`, `${name}.json`),
+    ];
+    for (const p of candidates) {
+        try { return JSON.parse(readFileSync(p, 'utf8')); } catch { /* try next */ }
+    }
+    throw new Error(`Artifact ${name} not found. Run: npx hardhat compile`);
+}
+
+// ==================== PROVIDER & SIGNERS ====================
 export const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
 
-// Signer is needed for write transactions (markTicketUsed)
-// VALIDATOR_PRIVATE_KEY should be in backend/.env
-// For local testing, Hardhat account #0 private key works fine
-const getSigner = () => {
-  if (!process.env.VALIDATOR_PRIVATE_KEY) {
-    throw new Error('VALIDATOR_PRIVATE_KEY not set in .env — required for on-chain ticket marking');
-  }
-  return new ethers.Wallet(process.env.VALIDATOR_PRIVATE_KEY, provider);
+const _validatorSigner = () => {
+    if (!process.env.VALIDATOR_PRIVATE_KEY) throw new Error('VALIDATOR_PRIVATE_KEY missing');
+    return new ethers.Wallet(process.env.VALIDATOR_PRIVATE_KEY, provider);
 };
 
+const _adminSigner = () => {
+    if (!process.env.ADMIN_PRIVATE_KEY) throw new Error('ADMIN_PRIVATE_KEY missing');
+    return new ethers.Wallet(process.env.ADMIN_PRIVATE_KEY, provider);
+};
+
+// ==================== BLOCKCHAIN SERVICE ====================
 class BlockchainService {
-  constructor() {
-    this.provider = provider;
+    constructor() {
+        const nftArt = loadArtifact('BlockPassNFT');
+        const mkArt = loadArtifact('Marketplace');
+        
+        this.provider = provider;
+        this.nonceManager = new NonceManager(provider);
+        
+        this.nft = new ethers.Contract(process.env.BLOCKPASS_NFT_ADDRESS, nftArt.abi, provider);
+        this.mk = new ethers.Contract(process.env.MARKETPLACE_ADDRESS, mkArt.abi, provider);
+        
+        console.log('✅ BlockchainService initialized with NonceManager');
+    }
 
-    this.nftContract = new ethers.Contract(
-      process.env.BLOCKPASS_NFT_ADDRESS,
-      [
-        // ── Read functions ──────────────────────────────────────────────────
-        "function getResaleCount(uint256) view returns (uint256)",
-        "function ownerOf(uint256) view returns (address)",
-        "function isTicketUsable(uint256) view returns (bool)",
-        "function getEffectiveMaxResalePrice(uint256) view returns (uint256)",
-        "function getMaxResales(uint256) view returns (uint256)",
-        "function getEventId(uint256) view returns (uint256)",
-        "function isEventActive(uint256) view returns (bool)",
-        "function name() view returns (string)",
-        "function eventInfo(uint256) view returns (address organizer, uint256 maxTickets, uint256 ticketsMinted, uint256 endTime, bool active)",
-// Add these to the nftContract ABI array in the constructor:
-"function createEvent(uint256 eventId, uint256 maxTickets, uint256 maxResales, uint256 endTime)",
-"function mintTickets(uint256 eventId, address to, uint256 count, uint256 maxResales, uint256 maxResalePrice)",
-        // ── Write functions ─────────────────────────────────────────────────
-        // NEW: needed for on-chain ticket finalization after QR scan
-        // "function markTicketUsed(uint256 tokenId) external",
-         "function markTicketUsed(uint256 tokenId) external",
-    "function grantOrganizerRole(address account) external",
-    "function grantValidatorRole(address account) external",
-        "function markTicketUsed(uint256 tokenId) external",
-      ],
-      this.provider
-    );
+    // ==================== READ OPERATIONS ====================
+    async getOwner(id) { 
+    console.log(`🔍 getOwner called for token ${id}`);
+    try {
+        const owner = await this.nft.ownerOf(id);
+        console.log(`✅ Owner of token ${id}: ${owner}`);
+        return owner;
+    } catch (error) {
+        console.error(`❌ getOwner failed for token ${id}:`, error.message);
+        console.error(`   Full error:`, error);
+        throw error;
+    }
+}
+    
+    async getResaleCount(id) { 
+        return Number(await this.nft.getResaleCount(id)); 
+    }
+    
+    async isTicketUsable(id) { 
+        return Boolean(await this.nft.isTicketUsable(id)); 
+    }
+    
+    async getMaxResales(id) { 
+        return Number(await this.nft.getMaxResales(id)); 
+    }
+    
+    async getEventId(id) { 
+        return Number(await this.nft.getEventId(id)); 
+    }
 
-    this.marketplaceContract = new ethers.Contract(
-      process.env.MARKETPLACE_ADDRESS,
-      [
-        "function getListing(uint256) view returns (address seller, uint256 price, uint256 maxPrice, bool active)",
-        "function isListed(uint256) view returns (bool)"
-      ],
-      this.provider
-    );
-  }
+    async getEventInfo(eid) {
+        try {
+            const r = await this.nft.eventInfo(eid);
+            return {
+                organizer: r.organizer || r[0],
+                maxTickets: Number(r.maxTickets ?? r[1]),
+                ticketsMinted: Number(r.ticketsMinted ?? r[2]),
+                endTime: Number(r.endTime ?? r[3]),
+                active: Boolean(r.active ?? r[4]),
+            };
+        } catch (error) {
+            console.error(`getEventInfo failed for ${eid}:`, error.message);
+            return null;
+        }
+    }
 
+    async getListing(id) {
+        const L = await this.mk.getListing(id);
+        return {
+            seller: L.seller || L[0],
+            price: ethers.formatEther(L.price ?? L[1]),
+            maxPrice: ethers.formatEther(L.maxPrice ?? L[2]),
+            active: Boolean(L.active ?? L[3]),
+        };
+    }
 
+    async checkEventExistsOnChain(eventId) {
+        try {
+            const info = await this.getEventInfo(eventId);
+            return info !== null && info.organizer !== '0x0000000000000000000000000000000000000000';
+        } catch {
+            return false;
+        }
+    }
 
-// ── ADD THESE METHODS TO THE BlockchainService CLASS ────────────────────────
+    // ==================== WRITE OPERATIONS (Admin) with Nonce Management ====================
+    
+    async grantOrganizerRole(wallet) {
+        console.log(`🔐 Granting ORGANIZER_ROLE to ${wallet}...`);
+        const signer = _adminSigner();
+        const receipt = await this.nonceManager.executeTransaction(
+            signer, 
+            this.nft, 
+            'grantOrganizerRole', 
+            [wallet]
+        );
+        console.log(`✅ ORGANIZER_ROLE granted to ${wallet}`);
+        return receipt;
+    }
 
-/**
- * Register an event on-chain.
- * Actual ABI: createEvent(uint256 eventId, uint256 maxTickets, uint256 maxResales, uint256 endTime)
- */
+    async revokeOrganizerRole(wallet) {
+        console.log(`🔐 Revoking ORGANIZER_ROLE from ${wallet}...`);
+        const signer = _adminSigner();
+        const receipt = await this.nonceManager.executeTransaction(
+            signer, 
+            this.nft, 
+            'revokeOrganizerRole', 
+            [wallet]
+        );
+        console.log(`✅ ORGANIZER_ROLE revoked from ${wallet}`);
+        return receipt;
+    }
+
 async createEvent(eventId, maxTickets, maxResales, endTime) {
-  try {
-    const signer = getSigner();
-    const contractSigner = this.nftContract.connect(signer);
+    console.log(`🎪 Creating event ${eventId} on-chain...`);
+    const signer = _adminSigner();
     
-    // endTime is a unix timestamp. If not provided, default to 30 days from now.
-    const effectiveEndTime = endTime || Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
+    // First check if event already exists
+    const exists = await this.checkEventExistsOnChain(eventId);
+    if (exists) {
+        console.log(`⚠️ Event ${eventId} already exists on-chain, skipping creation`);
+        return { success: true, hash: 'already-exists', status: 'skipped' };
+    }
     
-    const tx = await contractSigner.createEvent(
-      eventId,
-      maxTickets,
-      maxResales || 3,     // default: 3 max resales per ticket
-      effectiveEndTime
-    );
-    const receipt = await tx.wait();
-    console.log(`✅ Event ${eventId} registered on-chain. Tx: ${tx.hash}`);
-    return receipt;
-  } catch (error) {
-    console.error(`❌ createEvent failed for event ${eventId}:`, error.message);
-    throw error;
-  }
+    try {
+        const receipt = await this.nonceManager.executeTransaction(
+            signer, 
+            this.nft, 
+            'createEvent', 
+            [Number(eventId), Number(maxTickets), Number(maxResales) || 3, Number(endTime) || 0]
+        );
+        console.log(`✅ Event ${eventId} created on-chain: ${receipt.hash}`);
+        return { success: true, transactionHash: receipt.hash, receipt };
+    } catch (error) {
+        console.error(`❌ createEvent failed for event ${eventId}:`, error.message);
+        
+        // Check if event was actually created despite error
+        const stillExists = await this.checkEventExistsOnChain(eventId);
+        if (stillExists) {
+            console.log(`✅ Event ${eventId} was created successfully despite error`);
+            return { success: true, hash: 'already-exists', status: 'created-despite-error' };
+        }
+        
+        throw error;
+    }
 }
 
-/**
- * Mint tickets for an event.
- * Actual ABI: mintTickets(uint256 eventId, address to, uint256 count, uint256 maxResales, uint256 maxResalePrice)
- */
-async mintTickets(eventId, to, count, maxResales, maxResalePrice) {
-  try {
-    const signer = getSigner();
-    const contractSigner = this.nftContract.connect(signer);
+// ADD THIS NEW METHOD after the existing createEvent method:
+async createEventAsOrganizer(eventId, maxTickets, maxResales, endTime, organizerPrivateKey) {
+    console.log(`🎪 Creating event ${eventId} on-chain as organizer...`);
     
-    const tx = await contractSigner.mintTickets(
-      eventId,
-      to,
-      count,
-      maxResales || 3,          // default: 3 max resales
-      maxResalePrice || 0       // default: 0 = unlimited resale price
-    );
-    const receipt = await tx.wait();
-    console.log(`✅ Minted ${count} tickets for event ${eventId} to ${to}. Tx: ${tx.hash}`);
-    return receipt;
-  } catch (error) {
-    console.error(`❌ mintTickets failed for event ${eventId}:`, error.message);
-    throw error;
-  }
+    // Check if event already exists
+    const exists = await this.checkEventExistsOnChain(eventId);
+    if (exists) {
+        console.log(`⚠️ Event ${eventId} already exists on-chain, skipping creation`);
+        return { success: true, hash: 'already-exists', status: 'skipped' };
+    }
+    
+    try {
+        // Create a signer from the organizer's private key
+        // For Hardhat local: we know the private keys
+        const organizerSigner = new ethers.Wallet(organizerPrivateKey, this.provider);
+        const nftWithOrganizer = this.nft.connect(organizerSigner);
+        
+        // First, grant ORGANIZER_ROLE to this organizer (admin must do this)
+        const adminSigner = _adminSigner();
+        const nftWithAdmin = this.nft.connect(adminSigner);
+        
+        const organizerAddress = await organizerSigner.getAddress();
+        
+        // Check if organizer already has role
+        const ORGANIZER_ROLE = await this.nft.ORGANIZER_ROLE();
+        const hasRole = await this.nft.hasRole(ORGANIZER_ROLE, organizerAddress);
+        
+        if (!hasRole) {
+            console.log(`🔐 Granting ORGANIZER_ROLE to ${organizerAddress}...`);
+            await this.nonceManager.executeTransaction(
+                adminSigner,
+                this.nft,
+                'grantOrganizerRole',
+                [organizerAddress]
+            );
+        }
+        
+        // Now create event with organizer's wallet
+        const receipt = await this.nonceManager.executeTransaction(
+            organizerSigner,
+            this.nft,
+            'createEvent',
+            [Number(eventId), Number(maxTickets), Number(maxResales) || 3, Number(endTime) || 0]
+        );
+        
+        console.log(`✅ Event ${eventId} created on-chain by organizer: ${receipt.hash}`);
+        return { success: true, transactionHash: receipt.hash, receipt };
+        
+    } catch (error) {
+        console.error(`❌ createEventAsOrganizer failed for event ${eventId}:`, error.message);
+        throw error;
+    }
 }
+    // ==================== WRITE OPERATIONS (Validator) ====================
+    
+    async markTicketUsed(tokenId) {
+        console.log(`🎫 Marking ticket ${tokenId} as used...`);
+        const signer = _validatorSigner();
+        const receipt = await this.nonceManager.executeTransaction(
+            signer, 
+            this.nft, 
+            'markTicketUsed', 
+            [tokenId]
+        );
+        console.log(`✅ Ticket ${tokenId} marked as used: ${receipt.hash}`);
+        return receipt;
+    }
 
 
-
-  // ── Read methods ───────────────────────────────────────────────────────────
-async grantOrganizerRole(wallet) {
-  try {
-    const signer = getSigner();
-    const contractSigner = this.nftContract.connect(signer);
-
-    const tx = await contractSigner.grantOrganizerRole(wallet);
-    await tx.wait();
-
-    console.log(`✅ ORGANIZER_ROLE granted on-chain to ${wallet}`);
-    return true;
-  } catch (error) {
-    console.error(`❌ grantOrganizerRole failed for ${wallet}:`, error.message);
-    throw error;
-  }
+    // Add to blockchainService.js - check if event exists on-chain
+async checkEventExistsOnChain(eventId) {
+    try {
+        const info = await this.getEventInfo(eventId);
+        return info !== null && info.organizer !== '0x0000000000000000000000000000000000000000';
+    } catch (error) {
+        return false;
+    }
 }
-
-async grantValidatorRole(wallet) {
-  try {
-    const signer = getSigner();
-    const contractSigner = this.nftContract.connect(signer);
-
-    const tx = await contractSigner.grantValidatorRole(wallet);
-    await tx.wait();
-
-    console.log(`✅ VALIDATOR_ROLE granted on-chain to ${wallet}`);
-    return true;
-  } catch (error) {
-    console.error(`❌ grantValidatorRole failed for ${wallet}:`, error.message);
-    throw error;
-  }
-}
-  async getOwner(tokenId) {
-    try {
-      return await this.nftContract.ownerOf(tokenId);
-    } catch (error) {
-      console.error(`❌ getOwner failed for token ${tokenId}:`, error.message);
-      throw error;
+    // ==================== UTILITY ====================
+    
+    async resetNonceForAdmin() {
+        const signer = _adminSigner();
+        const address = await signer.getAddress();
+        return this.nonceManager.resetNonce(address);
     }
-  }
-
-  async getResaleCount(tokenId) {
-    try {
-      return Number(await this.nftContract.getResaleCount(tokenId));
-    } catch (error) {
-      console.error(`❌ getResaleCount failed for token ${tokenId}:`, error.message);
-      throw error;
-    }
-  }
-
-  async isTicketUsable(tokenId) {
-    try {
-      return Boolean(await this.nftContract.isTicketUsable(tokenId));
-    } catch (error) {
-      console.error(`❌ isTicketUsable failed for token ${tokenId}:`, error.message);
-      throw error;
-    }
-  }
-
-  async getMaxResales(tokenId) {
-    try {
-      return Number(await this.nftContract.getMaxResales(tokenId));
-    } catch (error) {
-      console.error(`❌ getMaxResales failed for token ${tokenId}:`, error.message);
-      throw error;
-    }
-  }
-
-  async getEventId(tokenId) {
-    try {
-      return Number(await this.nftContract.getEventId(tokenId));
-    } catch (error) {
-      console.error(`❌ getEventId failed for token ${tokenId}:`, error.message);
-      throw error;
-    }
-  }
-
-  async getEventInfo(eventId) {
-    try {
-      const [organizer, maxTickets, ticketsMinted, endTime, active] =
-        await this.nftContract.eventInfo(eventId);
-      return {
-        organizer,
-        maxTickets:    Number(maxTickets),
-        ticketsMinted: Number(ticketsMinted),
-        endTime:       Number(endTime),
-        active
-      };
-    } catch (error) {
-      console.error(`❌ getEventInfo failed for event ${eventId}:`, error.message);
-      throw error;
-    }
-  }
-
-  async getListing(tokenId) {
-    try {
-      const [seller, price, maxPrice, active] =
-        await this.marketplaceContract.getListing(tokenId);
-      return {
-        seller,
-        price:    ethers.formatUnits(price, 'ether'),
-        maxPrice: ethers.formatUnits(maxPrice, 'ether'),
-        active
-      };
-    } catch (error) {
-      console.error(`❌ getListing failed for token ${tokenId}:`, error.message);
-      throw error;
-    }
-  }
-
-  // ── Write methods ──────────────────────────────────────────────────────────
-
-  /**
-   * Mark a ticket as used on-chain. Called after QR verification succeeds.
-   *
-   * NEW METHOD — this was completely missing before.
-   *
-   * The signer must hold VALIDATOR_ROLE on the NFT contract.
-   * For local testing: use the deployer private key (Hardhat account #0).
-   * For production: use a dedicated validator wallet with only VALIDATOR_ROLE.
-   *
-   * @param {number|string} tokenId
-   * @returns {object} transaction receipt
-   */
-  async markTicketUsed(tokenId) {
-    try {
-      const signer          = getSigner();
-      const contractSigner  = this.nftContract.connect(signer);
-      const tx              = await contractSigner.markTicketUsed(tokenId);
-      const receipt         = await tx.wait();
-      console.log(`✅ Ticket ${tokenId} marked as used on-chain. Tx: ${tx.hash}`);
-      return receipt;
-    } catch (error) {
-      console.error(`❌ markTicketUsed failed for token ${tokenId}:`, error.message);
-      throw error;
-    }
-  }
 }
 
 export default new BlockchainService();
+

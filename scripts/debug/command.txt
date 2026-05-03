@@ -1,0 +1,26 @@
+npx hardhat node
+# New terminal:
+npx hardhat run scripts/deploy-fixed.js --network localhost
+node scripts/reset-all.js
+
+
+COMPLETE FIX STEPS
+Step 1: Reset MongoDB Counter
+bash
+# Terminal - MongoDB shell
+mongosh
+use blockpass
+db.counters.updateOne({ name: "eventId" }, { $set: { seq: 10 } })
+exit
+Step 2: Clear Existing Events from MongoDB
+bash
+# Terminal - MongoDB shell
+mongosh
+use blockpass
+db.events.deleteMany({})
+exit
+Step 3: Restart Backend
+bash
+# Terminal - Backend (Ctrl+C to stop, then restart)
+cd backend
+npm run dev

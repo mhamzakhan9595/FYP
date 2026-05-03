@@ -78,10 +78,13 @@ const eventSchema = new mongoose.Schema({
     type:      String,
     lowercase: true,
   },
-  // ── END NEW ───────────────────────────────────────────────────────────────
-
+   onChainTxHash: {
+    type: String,
+    default: '',
+  },
   createdBlockNumber: {
     type:    Number,
+     required: false,
     default: 0,
   },
 }, {

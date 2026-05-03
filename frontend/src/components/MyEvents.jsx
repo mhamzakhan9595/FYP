@@ -99,12 +99,13 @@ const MyEvents = () => {
     });
 
   const filteredEvents = events.filter(event => {
-    const eventDate = new Date(event.date);
-    const now       = new Date();
-    const matchesSearch = search === '' ||
-      event.name.toLowerCase().includes(search.toLowerCase()) ||
-      event.description.toLowerCase().includes(search.toLowerCase()) ||
-      event.venue.toLowerCase().includes(search.toLowerCase());
+  const eventDate = new Date(event.date);
+  const now       = new Date();
+
+  const matchesSearch = search === '' ||
+    (event.name && event.name.toLowerCase().includes(search.toLowerCase())) ||
+    (event.description && event.description.toLowerCase().includes(search.toLowerCase())) ||
+    (event.venue && event.venue.toLowerCase().includes(search.toLowerCase()));
 
     if (filter === 'upcoming') return eventDate > now && matchesSearch;
     if (filter === 'past')     return eventDate <= now && matchesSearch;

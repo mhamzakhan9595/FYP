@@ -1,12 +1,27 @@
 import express from 'express';
-import { generateAuthChallenge, verifyAuthSignature } from '../controllers/auth.js';
+import { generateAuthChallenge, verifyAuthSignature, me } from '../controllers/auth.js';
+import { requireAuth } from '../middleware/authMiddleware.js';
 
-const router = express.Router();
+const r = express.Router();
 
-// Generate authentication challenge
-router.post('/challenge', generateAuthChallenge);
+r.post('/challenge', generateAuthChallenge);
+r.post('/verify', verifyAuthSignature);
+r.get('/me', requireAuth, me);
 
-// Verify signature and authenticate
-router.post('/verify', verifyAuthSignature);
+export default r;
 
-export default router;
+
+
+
+// import express from 'express';
+// import { generateAuthChallenge, verifyAuthSignature } from '../controllers/auth.js';
+
+// const router = express.Router();
+
+// // Generate authentication challenge
+// router.post('/challenge', generateAuthChallenge);
+
+// // Verify signature and authenticate
+// router.post('/verify', verifyAuthSignature);
+
+// export default router;

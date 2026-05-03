@@ -6,291 +6,153 @@ import "@openzeppelin/contracts/access/Ownable.sol";
 import "@openzeppelin/contracts/utils/Pausable.sol";
 import "./BlockPassNFT.sol";
 
-// ─────────────────────────────────────────────────────────────────────────────
-// CHANGES FROM ORIGINAL — read this before touching anything:
-//
-// 1. cancelListing() — was using blockPassNFT.transferFrom() to return NFT.
-//    This hit _update() and consumed a resale slot on every cancellation.
-//    FIX: Now calls blockPassNFT.returnFromEscrow() — a new function added
-//    to BlockPassNFT specifically for this purpose.
-//
-// 2. rescueNFT() — same bug as cancelListing(). Same fix.
-//
-// 3. buyTicket() — added underflow guard before sellerAmount subtraction.
-//    If royaltyAmount + marketplaceFee > price, the old code would silently
-//    underflow in Solidity 0.8+ (causing a revert AFTER the buyer already
-//    sent ETH). Now we check first and give a clear error message.
-//
-// 4. Added Pausable — if BlockPassNFT is paused, Marketplace should be too.
-//    Admin can pause/unpause.
-//
-// 5. listTicket() — added whenNotPaused so listings are blocked during pause.
-//
-// 6. buyTicket() — added whenNotPaused.
-//
-// 7. Payment ordering — changed to Checks-Effects-Interactions pattern.
-//    listing.active = false is set BEFORE any external calls (payments).
-//    This prevents a reentrancy attack where a malicious seller contract
-//    could re-enter buyTicket() before the listing is marked inactive.
-// ─────────────────────────────────────────────────────────────────────────────
-
 contract Marketplace is ReentrancyGuard, Ownable, Pausable {
 
-    BlockPassNFT public blockPassNFT;
+    BlockPassNFT public immutable blockPassNFT;
 
     struct Listing {
         address seller;
         uint256 price;
-        uint256 maxPrice; // Organizer price cap at time of listing
-        bool    active;
+        uint256 maxPrice;
+        bool active;
     }
 
     mapping(uint256 => Listing) public listings;
 
-    uint256 public marketplaceFeeBps = 250; // 2.5% — max 10% enforced in setter
+    // FIX CR-4: Pull-payment escrow
+    mapping(address => uint256) public pendingWithdrawals;
 
-    /*//////////////////////////////////////////////////////////////
-                            EVENTS
-    //////////////////////////////////////////////////////////////*/
-    event TicketListed(
-        uint256 indexed tokenId,
-        address indexed seller,
-        uint256 price,
-        uint256 maxPrice
-    );
+    uint256 public marketplaceFeeBps = 250;
 
-    event TicketSold(
-        uint256 indexed tokenId,
-        address indexed seller,
-        address indexed buyer,
-        uint256 price,
-        uint256 royaltyAmount,
-        uint256 marketplaceFee
-    );
-
+    // ==================== EVENTS ====================
+    event TicketListed(uint256 indexed tokenId, address indexed seller, uint256 price, uint256 maxPrice);
+    event TicketSold(uint256 indexed tokenId, address indexed seller, address indexed buyer, uint256 price, uint256 royaltyAmount, uint256 marketplaceFee);
     event ListingCancelled(uint256 indexed tokenId, address indexed seller);
-
     event MarketplaceFeeUpdated(uint256 oldFee, uint256 newFee);
+    event PaymentDeposited(address indexed payee, uint256 amount);
+    event PaymentWithdrawn(address indexed payee, uint256 amount);
 
-    /*//////////////////////////////////////////////////////////////
-                            CONSTRUCTOR
-    //////////////////////////////////////////////////////////////*/
-    constructor(address _nftContract) Ownable(msg.sender) {
-        require(_nftContract != address(0), "Invalid NFT contract address");
-        blockPassNFT = BlockPassNFT(_nftContract);
+    constructor(address _nft) Ownable(msg.sender) {
+        require(_nft != address(0), "nft!");
+        blockPassNFT = BlockPassNFT(_nft);
     }
 
-    /*//////////////////////////////////////////////////////////////
-                        PAUSE / UNPAUSE
-    //////////////////////////////////////////////////////////////*/
-    function pause() external onlyOwner {
-        _pause();
-    }
+    function pause() external onlyOwner { _pause(); }
+    function unpause() external onlyOwner { _unpause(); }
 
-    function unpause() external onlyOwner {
-        _unpause();
-    }
+    // ==================== LISTING ====================
+    function listTicket(uint256 tokenId, uint256 price) external nonReentrant whenNotPaused {
+        require(blockPassNFT.ownerOf(tokenId) == msg.sender, "owner!");
+        require(!listings[tokenId].active, "listed");
+        require(price > 0, "price=0");
+        require(blockPassNFT.isTicketUsable(tokenId), "unusable");
+        require(blockPassNFT.getResaleCount(tokenId) < blockPassNFT.getMaxResales(tokenId), "max resales");
 
-    /*//////////////////////////////////////////////////////////////
-                        LISTING FUNCTIONS
-    //////////////////////////////////////////////////////////////*/
-    /**
-     * @notice List a ticket for sale. Transfers NFT into escrow.
-     * @param tokenId Token to list.
-     * @param price   Sale price in wei. Must respect organizer price cap.
-     */
-    function listTicket(uint256 tokenId, uint256 price)
-        external
-        nonReentrant
-        whenNotPaused
-    {
-        require(blockPassNFT.ownerOf(tokenId) == msg.sender, "Not ticket owner");
-        require(!listings[tokenId].active, "Ticket already listed");
-        require(price > 0, "Price must be positive");
+        uint256 cap = blockPassNFT.getEffectiveMaxResalePrice(tokenId);
+        if (cap > 0) require(price <= cap, "price>cap");
 
-        // Check ticket is usable — no point listing a used ticket
-        require(blockPassNFT.isTicketUsable(tokenId), "Ticket already used");
-
-        // Verify resale limit has not been reached
-        uint256 currentResaleCount = blockPassNFT.getResaleCount(tokenId);
-        uint256 maxResales         = blockPassNFT.getMaxResales(tokenId);
-        require(currentResaleCount < maxResales, "Ticket reached max resales");
-
-        // Enforce organizer price cap
-        uint256 maxResalePrice = blockPassNFT.getEffectiveMaxResalePrice(tokenId);
-        if (maxResalePrice > 0) {
-            require(price <= maxResalePrice, "Price exceeds maximum resale price");
-        }
-
-        listings[tokenId] = Listing({
-            seller:   msg.sender,
-            price:    price,
-            maxPrice: maxResalePrice,
-            active:   true
-        });
-
-        // Pull NFT into escrow — seller must have approved this contract first
+        listings[tokenId] = Listing(msg.sender, price, cap, true);
         blockPassNFT.transferFrom(msg.sender, address(this), tokenId);
 
-        emit TicketListed(tokenId, msg.sender, price, maxResalePrice);
+        emit TicketListed(tokenId, msg.sender, price, cap);
     }
 
-    /*//////////////////////////////////////////////////////////////
-                        PURCHASE FUNCTIONS
-    //////////////////////////////////////////////////////////////*/
-    /**
-     * @notice Buy a listed ticket. Sends ETH payment to seller, royalty receiver,
-     *         and marketplace owner atomically.
-     *
-     * CHANGE: listing.active = false is now set BEFORE payment transfers.
-     * WHY: Checks-Effects-Interactions pattern. Prevents reentrancy where a
-     * malicious seller could re-enter buyTicket() before the listing closes.
-     * ReentrancyGuard also protects this, but defence in depth is good practice.
-     *
-     * CHANGE: Added underflow guard for sellerAmount calculation.
-     * WHY: If fees exceed price, the subtraction would revert with a cryptic
-     * arithmetic error. We now give a clear require() message.
-     */
-    function buyTicket(uint256 tokenId)
-        external
-        payable
-        nonReentrant
-        whenNotPaused
-    {
-        Listing storage listing = listings[tokenId];
-        require(listing.active, "Ticket not listed");
-        require(msg.value == listing.price, "Incorrect payment amount");
-        require(msg.sender != listing.seller, "Cannot buy your own listing");
+    // ==================== PURCHASE ====================
+    function buyTicket(uint256 tokenId) external payable nonReentrant whenNotPaused {
+        Listing storage L = listings[tokenId];
+        require(L.active, "!active");
+        require(msg.value == L.price, "value!");
+        require(msg.sender != L.seller, "self");
+        require(blockPassNFT.isTicketUsable(tokenId), "unusable");
+        require(blockPassNFT.getResaleCount(tokenId) < blockPassNFT.getMaxResales(tokenId), "max resales");
 
-        // Verify ticket is still usable on-chain
-        require(blockPassNFT.isTicketUsable(tokenId), "Ticket already used");
+        uint256 cap = blockPassNFT.getEffectiveMaxResalePrice(tokenId);
+        if (cap > 0) require(L.price <= cap, "price>cap");
 
-        // Re-verify resale limit at time of purchase (could have changed)
-        uint256 currentResaleCount = blockPassNFT.getResaleCount(tokenId);
-        uint256 maxResales         = blockPassNFT.getMaxResales(tokenId);
-        require(currentResaleCount < maxResales, "Ticket reached max resales");
+        (address royaltyReceiver, uint256 royaltyAmount) = blockPassNFT.royaltyInfo(tokenId, L.price);
+        uint256 fee = (L.price * marketplaceFeeBps) / 10000;
+        require(royaltyAmount + fee <= L.price, "fees>price");
 
-        // Re-verify price cap at time of purchase
-        uint256 currentMaxResalePrice = blockPassNFT.getEffectiveMaxResalePrice(tokenId);
-        if (currentMaxResalePrice > 0) {
-            require(listing.price <= currentMaxResalePrice, "Price exceeds maximum resale price");
+        uint256 sellerAmount = L.price - royaltyAmount - fee;
+
+        // ===== EFFECTS =====
+        address seller = L.seller;
+        L.active = false;
+
+        // FIX CR-4: Deposit into withdrawal escrow instead of push
+        if (sellerAmount > 0) {
+            pendingWithdrawals[seller] += sellerAmount;
+            emit PaymentDeposited(seller, sellerAmount);
+        }
+        if (royaltyAmount > 0 && royaltyReceiver != address(0)) {
+            pendingWithdrawals[royaltyReceiver] += royaltyAmount;
+            emit PaymentDeposited(royaltyReceiver, royaltyAmount);
+        } else if (royaltyAmount > 0) {
+            pendingWithdrawals[owner()] += royaltyAmount;
+        }
+        if (fee > 0) {
+            pendingWithdrawals[owner()] += fee;
+            emit PaymentDeposited(owner(), fee);
         }
 
-        // ── Calculate payment split ────────────────────────────────────────
-        (address royaltyReceiver, uint256 royaltyAmount) =
-            blockPassNFT.royaltyInfo(tokenId, listing.price);
-
-        uint256 marketplaceFee = (listing.price * marketplaceFeeBps) / 10000;
-
-        // CHANGE: Guard against fees exceeding price before subtraction
-        require(
-            royaltyAmount + marketplaceFee <= listing.price,
-            "Fees exceed ticket price"
-        );
-
-        uint256 sellerAmount = listing.price - royaltyAmount - marketplaceFee;
-
-        // ── Effects (state changes) ────────────────────────────────────────
-        // IMPORTANT: Mark inactive BEFORE any external calls (CEI pattern)
-        address seller = listing.seller; // cache before clearing
-        listing.active = false;
-
-        // ── Interactions (external calls) ──────────────────────────────────
-        // Transfer NFT to buyer — this increments resaleCount inside NFT contract
+        // ===== INTERACTIONS =====
         blockPassNFT.marketplaceTransfer(address(this), msg.sender, tokenId);
-
-        // Pay seller
-        (bool success1, ) = payable(seller).call{value: sellerAmount}("");
-        // Pay royalty receiver (event organizer)
-        (bool success2, ) = payable(royaltyReceiver).call{value: royaltyAmount}("");
-        // Pay marketplace owner
-        (bool success3, ) = payable(owner()).call{value: marketplaceFee}("");
-
-        require(success1 && success2 && success3, "Payment transfer failed");
-
-        emit TicketSold(
-            tokenId,
-            seller,
-            msg.sender,
-            listing.price,
-            royaltyAmount,
-            marketplaceFee
-        );
+        emit TicketSold(tokenId, seller, msg.sender, L.price, royaltyAmount, fee);
     }
 
-    /*//////////////////////////////////////////////////////////////
-                        LISTING MANAGEMENT
-    //////////////////////////////////////////////////////////////*/
-    /**
-     * @notice Cancel a listing and return the NFT to seller.
-     *
-     * CHANGE: Was calling blockPassNFT.transferFrom() which triggered _update()
-     * and consumed a resale slot. Now calls blockPassNFT.returnFromEscrow()
-     * which uses the _isEscrowReturn flag to skip resale counting.
-     *
-     * CHANGE: listing.active = false set BEFORE the NFT return (CEI pattern).
-     */
+    // ==================== WITHDRAWAL (Pull Payment) ====================
+    function withdraw() external nonReentrant {
+        uint256 amount = pendingWithdrawals[msg.sender];
+        require(amount > 0, "nothing");
+        pendingWithdrawals[msg.sender] = 0;
+        (bool ok, ) = payable(msg.sender).call{value: amount}("");
+        require(ok, "send fail");
+        emit PaymentWithdrawn(msg.sender, amount);
+    }
+
+    // ==================== LISTING MANAGEMENT ====================
     function cancelListing(uint256 tokenId) external nonReentrant whenNotPaused {
-        Listing storage listing = listings[tokenId];
-        require(listing.active, "Ticket not listed");
-        require(listing.seller == msg.sender, "Not listing owner");
+        Listing storage L = listings[tokenId];
+        require(L.active, "!active");
+        require(L.seller == msg.sender, "!seller");
 
-        address seller = listing.seller; // cache before clearing
+        address s = L.seller;
+        L.active = false;
+        blockPassNFT.returnFromEscrow(tokenId, s);
 
-        // Effects first
-        listing.active = false;
-
-        // Then interaction — returnFromEscrow does NOT increment resaleCount
-        blockPassNFT.returnFromEscrow(tokenId, seller);
-
-        emit ListingCancelled(tokenId, seller);
+        emit ListingCancelled(tokenId, s);
     }
 
-    /*//////////////////////////////////////////////////////////////
-                        ADMIN FUNCTIONS
-    //////////////////////////////////////////////////////////////*/
-    function setMarketplaceFee(uint256 feeBps) external onlyOwner {
-        require(feeBps <= 1000, "Fee too high - max 10%");
+    // ==================== ADMIN ====================
+    function setMarketplaceFee(uint256 bps) external onlyOwner {
+        require(bps <= 1000, ">10%");
         uint256 old = marketplaceFeeBps;
-        marketplaceFeeBps = feeBps;
-        emit MarketplaceFeeUpdated(old, feeBps);
+        marketplaceFeeBps = bps;
+        emit MarketplaceFeeUpdated(old, bps);
     }
 
-    /**
-     * @notice Emergency: recover an NFT stuck in the marketplace.
-     *
-     * CHANGE: Was using blockPassNFT.transferFrom() — same cancel bug.
-     * Now uses returnFromEscrow() so it doesn't burn a resale slot.
-     */
-    function rescueNFT(uint256 tokenId, address to) external onlyOwner {
-        require(to != address(0), "Cannot rescue to zero address");
-        require(blockPassNFT.ownerOf(tokenId) == address(this), "NFT not in escrow");
+    function rescueNFT(uint256 tokenId, address to) external onlyOwner nonReentrant {
+        require(to != address(0), "to=0");
+        require(blockPassNFT.ownerOf(tokenId) == address(this), "!escrow");
 
-        // Clear listing if one exists
         if (listings[tokenId].active) {
-            address seller = listings[tokenId].seller;
+            address s = listings[tokenId].seller;
             listings[tokenId].active = false;
-            emit ListingCancelled(tokenId, seller);
+            emit ListingCancelled(tokenId, s);
         }
-
-        // Return without burning a resale slot
         blockPassNFT.returnFromEscrow(tokenId, to);
     }
 
-    /*//////////////////////////////////////////////////////////////
-                        VIEW FUNCTIONS
-    //////////////////////////////////////////////////////////////*/
-    function getListing(uint256 tokenId) external view returns (Listing memory) {
-        return listings[tokenId];
-    }
-
-    function isListed(uint256 tokenId) external view returns (bool) {
-        return listings[tokenId].active;
-    }
-
+    // ==================== VIEWS ====================
+    function getListing(uint256 tokenId) external view returns (Listing memory) { return listings[tokenId]; }
+    function isListed(uint256 tokenId) external view returns (bool) { return listings[tokenId].active; }
     function isPriceValid(uint256 tokenId, uint256 price) external view returns (bool) {
-        uint256 maxResalePrice = blockPassNFT.getEffectiveMaxResalePrice(tokenId);
-        if (maxResalePrice == 0) return true;
-        return price <= maxResalePrice;
+        uint256 cap = blockPassNFT.getEffectiveMaxResalePrice(tokenId);
+        return cap == 0 || price <= cap;
     }
+
+    receive() external payable { revert("no direct"); }
 }
+
+
+
