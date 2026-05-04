@@ -4,7 +4,8 @@ import Ticket from '../models/Ticket.js';
 import Listing from '../models/Listing.js';
 import blockchainService from '../services/blockchainService.js';
 import OrganizerApplication from '../models/OrganizerApplication.js'; // ← MUST HAVE THIS
-
+import Joi from 'joi';
+import xss from 'xss';
 const ETH = /^0x[a-f0-9]{40}$/i;
 
 // ==================== GET ALL USERS (with pagination) ====================
@@ -280,62 +281,113 @@ export const getAllEventsAdmin = async (req, res) => {
         res.status(500).json({ error: 'Internal server error' });
     }
 };
-
+const applicationSchema = Joi.object({
+    fullName: Joi.string().trim().min(2).max(100).required()
+        .messages({
+            'string.empty': 'Full Name is required',
+            'string.min': 'Full Name must be at least 2 characters',
+            'string.max': 'Full Name must be at most 100 characters',
+        }),
+    organization: Joi.string().trim().min(2).max(200).required()
+        .messages({
+            'string.empty': 'Organization is required',
+            'string.min': 'Organization must be at least 2 characters',
+            'string.max': 'Organization must be at most 200 characters',
+        }),
+    reason: Joi.string().trim().min(10).max(1000).required()
+        .messages({
+            'string.empty': 'Reason is required',
+            'string.min': 'Reason must be at least 10 characters',
+            'string.max': 'Reason must be at most 1000 characters',
+        }),
+    experience: Joi.string().trim().max(500).allow('').optional(),
+    website: Joi.string().trim().max(200).uri().allow('').optional()
+        .messages({
+            'string.uri': 'Website must be a valid URL (https://...)',
+        }),
+});
 
 // ==================== ORGANIZER APPLICATIONS ====================
-
-// Submit application (any authenticated user)
 export const submitApplication = async (req, res) => {
-  try {
-    const { fullName, organization, reason, experience, website } = req.body;
+    try {
+        // Step 1: Sanitize all inputs against XSS
+        const sanitized = {};
+        for (const [key, value] of Object.entries(req.body)) {
+            sanitized[key] = typeof value === 'string' ? xss(value) : value;
+        }
 
-    if (!fullName || !organization || !reason) {
-      return res.status(400).json({ error: 'fullName, organization, and reason are required' });
+        // Step 2: Validate with Joi schema
+        const { error, value } = applicationSchema.validate(sanitized, { 
+            abortEarly: false,
+            stripUnknown: true 
+        });
+        
+        if (error) {
+            const errors = error.details.map(d => d.message);
+            return res.status(400).json({ 
+                error: 'Validation failed', 
+                details: errors 
+            });
+        }
+
+        // Step 3: Check for existing pending application
+        const existing = await OrganizerApplication.findOne({
+            wallet: req.wallet,
+            status: 'pending'
+        });
+        if (existing) {
+            return res.status(400).json({ 
+                error: 'You already have a pending application. Please wait for review.' 
+            });
+        }
+
+        // Step 4: Check if already organizer/admin
+        const user = await User.findOne({ wallet: req.wallet });
+        if (user?.role === 'organizer' || user?.role === 'admin') {
+            return res.status(400).json({ 
+                error: 'You already have organizer privileges' 
+            });
+        }
+
+        // Step 5: Rate limit check — max 3 applications per wallet
+        const recentApps = await OrganizerApplication.countDocuments({
+            wallet: req.wallet,
+            createdAt: { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) }
+        });
+        if (recentApps >= 3) {
+            return res.status(429).json({ 
+                error: 'Too many applications. Please wait 24 hours before applying again.' 
+            });
+        }
+
+        // Step 6: Create application
+        const application = await OrganizerApplication.create({
+            wallet: req.wallet,
+            fullName: value.fullName,
+            organization: value.organization,
+            reason: value.reason,
+            experience: value.experience || '',
+            website: value.website || '',
+            status: 'pending'
+        });
+
+        console.log(`📝 Organizer application submitted by ${req.wallet}: ${value.fullName}`);
+
+        res.status(201).json({
+            success: true,
+            application: {
+                id: application._id,
+                fullName: application.fullName,
+                organization: application.organization,
+                status: application.status,
+                createdAt: application.createdAt
+            },
+            message: 'Application submitted successfully. Admin will review it.'
+        });
+    } catch (e) {
+        console.error('Submit application error:', e);
+        res.status(500).json({ error: 'Internal server error' });
     }
-
-    // Check existing pending application
-    const existing = await OrganizerApplication.findOne({
-      wallet: req.wallet,
-      status: 'pending'
-    });
-
-    if (existing) {
-      return res.status(400).json({ error: 'You already have a pending application' });
-    }
-
-    // Check if already organizer
-    const user = await User.findOne({ wallet: req.wallet });
-    if (user?.role === 'organizer' || user?.role === 'admin') {
-      return res.status(400).json({ error: 'You already have organizer privileges' });
-    }
-
-    const application = await OrganizerApplication.create({
-      wallet: req.wallet,
-      fullName: String(fullName).slice(0, 100),
-      organization: String(organization).slice(0, 200),
-      reason: String(reason).slice(0, 1000),
-      experience: String(experience || '').slice(0, 500),
-      website: String(website || '').slice(0, 200),
-      status: 'pending'
-    });
-
-    console.log(`📝 Organizer application submitted by ${req.wallet}: ${fullName}`);
-
-    res.status(201).json({
-      success: true,
-      application: {
-        id: application._id,
-        fullName: application.fullName,
-        organization: application.organization,
-        status: application.status,
-        createdAt: application.createdAt
-      },
-      message: 'Application submitted successfully. Admin will review it.'
-    });
-  } catch (e) {
-    console.error('Submit application error:', e);
-    res.status(500).json({ error: 'Internal server error' });
-  }
 };
 
 // Get my application status
