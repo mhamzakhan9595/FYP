@@ -7,7 +7,6 @@ import Listing from '../models/Listing.js';
 import ProcessedEvent from '../models/ProcessedEvent.js';
 import SystemState from '../models/SystemState.js';
 import blockchainService, { provider } from './blockchainService.js';
-
 dotenv.config();
 
 const BATCH_SIZE = 1000;
@@ -85,7 +84,7 @@ class BlockchainListener {
       console.log('⏪ Catching up on past events...');
       const currentBlock = await this.provider.getBlockNumber();
       const savedBlock = await SystemState.getValue(CURSOR_KEY);
-      const fromBlock = savedBlock ? Number(savedBlock) + 1 : Math.max(0, currentBlock - 5000);
+const fromBlock = savedBlock ? Number(savedBlock) : Math.max(0, currentBlock - 5000);
 
       if (savedBlock) {
         console.log(`📌 Resuming from saved block cursor: ${fromBlock}`);
@@ -144,188 +143,151 @@ class BlockchainListener {
     }
   }
 
+
 async startListening() {
-  if (this.isListening) {
-    console.log('⚠️ Listeners already active, skipping');
-    return;
-  }
+    if (this.isListening) {
+        console.log('⚠️ Listeners already active, skipping');
+        return;
+    }
 
-  try {
-    console.log('👂 Starting blockchain event listeners...');
+    try {
+        console.log('👂 Starting blockchain event listeners (polling mode)...');
 
-    const listenerStartBlock = await this.provider.getBlockNumber();
-    console.log('📍 Listener starting from block:', listenerStartBlock);
+        const savedBlock = await SystemState.getValue(CURSOR_KEY);
+        let lastPolledBlock = savedBlock ? Number(savedBlock) : await this.provider.getBlockNumber();
+        console.log('📍 Polling baseline: events AFTER block', lastPolledBlock);
 
-    // ✅ Track latest processed block (cursor persistence)
-    this.provider.on('block', async (blockNumber) => {
-      try {
-        if (blockNumber % 10 === 0) {
-          await SystemState.setValue(CURSOR_KEY, blockNumber);
-          console.log('📌 Cursor saved at block:', blockNumber);
-        }
-      } catch (err) {
-        console.error('⚠️ Cursor update error:', err.message);
-      }
-    });
-
-    // ✅ Provider-level error handling (VERY IMPORTANT)
-    this.provider.on('error', (error) => {
-      console.error('⚠️ Provider error:', error.message);
-    });
-
-    // =========================
-    // 🎫 TicketMinted
-    // =========================
-    this.nftContract.on('TicketMinted', async (...args) => {
-      try {
-        const event = args[args.length - 1]; // last arg = event object
-        if (!event || event.blockNumber <= listenerStartBlock) return;
-
-        console.log('🎟️ TicketMinted detected:', {
-          tokenId: args[0]?.toString(),
-          eventId: args[1]?.toString(),
-          to: args[2],
-          block: event.blockNumber,
+        // Track latest processed block
+        this.provider.on('block', async (blockNumber) => {
+            try {
+                await SystemState.setValue(CURSOR_KEY, blockNumber);
+            } catch (err) {
+                console.error('⚠️ Cursor update error:', err.message);
+            }
         });
 
-        await this.handleTicketMinted(event);
-      } catch (err) {
-        console.error('❌ TicketMinted listener error:', err.message);
-      }
-    });
-
-    // =========================
-    // 🏷️ TicketListed
-    // =========================
-    this.marketplaceContract.on('TicketListed', async (...args) => {
-      try {
-        const event = args[args.length - 1];
-        if (!event || event.blockNumber <= listenerStartBlock) return;
-
-        console.log('📢 TicketListed:', {
-          tokenId: args[0]?.toString(),
-          seller: args[1],
-          price: args[2]?.toString(),
+        this.provider.on('error', (error) => {
+            console.error('⚠️ Provider error:', error.message);
         });
 
-        await this.handleTicketListed(event);
-      } catch (err) {
-        console.error('❌ TicketListed listener error:', err.message);
-      }
-    });
+        // =========================
+        // POLLING LOOP — runs every 5 seconds
+        // =========================
+        const pollInterval = 5000; // 5 seconds
 
-    // =========================
-    // 💰 TicketSold
-    // =========================
-    this.marketplaceContract.on('TicketSold', async (...args) => {
-      try {
-        const event = args[args.length - 1];
-        if (!event || event.blockNumber <= listenerStartBlock) return;
+        const poll = async () => {
+            try {
+                const currentBlock = await this.provider.getBlockNumber();
+                
+                if (currentBlock > lastPolledBlock) {
+                    const fromBlock = lastPolledBlock + 1;
+                    const toBlock = currentBlock;
+                    
+                    console.log(`🔍 Polling blocks ${fromBlock} → ${toBlock}`);
 
-        console.log('💸 TicketSold:', {
-          tokenId: args[0]?.toString(),
-          buyer: args[2],
-          price: args[3]?.toString(),
-        });
+                    // Query all event types
+                    const [mintedEvents, listedEvents, soldEvents, transferredEvents, cancelledEvents] = await Promise.all([
+                        this.nftContract.queryFilter('TicketMinted', fromBlock, toBlock).catch(() => []),
+                        this.marketplaceContract.queryFilter('TicketListed', fromBlock, toBlock).catch(() => []),
+                        this.marketplaceContract.queryFilter('TicketSold', fromBlock, toBlock).catch(() => []),
+                        this.nftContract.queryFilter('TicketTransferred', fromBlock, toBlock).catch(() => []),
+                        this.marketplaceContract.queryFilter('ListingCancelled', fromBlock, toBlock).catch(() => []),
+                    ]);
 
-        await this.handleTicketSold(event);
-      } catch (err) {
-        console.error('❌ TicketSold listener error:', err.message);
-      }
-    });
+                    let processed = 0;
 
-    // =========================
-    // 🔁 TicketTransferred
-    // =========================
-    this.nftContract.on('TicketTransferred', async (...args) => {
-      try {
-        const event = args[args.length - 1];
-        if (!event || event.blockNumber <= listenerStartBlock) return;
+                    for (const event of mintedEvents) {
+                        await this.handleTicketMinted(event);
+                        processed++;
+                    }
+                    for (const event of listedEvents) {
+                        await this.handleTicketListed(event);
+                        processed++;
+                    }
+                    for (const event of soldEvents) {
+                        await this.handleTicketSold(event);
+                        processed++;
+                    }
+                    for (const event of transferredEvents) {
+                        await this.handleTicketTransferred(event);
+                        processed++;
+                    }
+                    for (const event of cancelledEvents) {
+                        await this.handleListingCancelled(event.args[0], event.args[1]);
+                        processed++;
+                    }
 
-        console.log('🔄 TicketTransferred:', {
-          tokenId: args[0]?.toString(),
-          from: args[1],
-          to: args[2],
-        });
+                    if (processed > 0) {
+                        console.log(`  ✅ Polled ${processed} events from blocks ${fromBlock}→${toBlock}`);
+                    }
 
-        await this.handleTicketTransferred(event);
-      } catch (err) {
-        console.error('❌ TicketTransferred listener error:', err.message);
-      }
-    });
+                    lastPolledBlock = currentBlock;
+                    await SystemState.setValue(CURSOR_KEY, currentBlock);
+                }
+            } catch (err) {
+                console.error('❌ Polling error:', err.message);
+            }
+            
+            // Schedule next poll
+            setTimeout(poll, pollInterval);
+        };
 
-    // =========================
-    // ❌ ListingCancelled
-    // =========================
-    this.marketplaceContract.on('ListingCancelled', async (...args) => {
-      try {
-        const event = args[args.length - 1];
-        if (!event || event.blockNumber <= listenerStartBlock) return;
+        // Start first poll after a short delay
+        setTimeout(poll, 2000);
 
-        console.log('🚫 ListingCancelled:', {
-          tokenId: args[0]?.toString(),
-          seller: args[1],
-        });
+        this.isListening = true;
+        console.log('✅ Blockchain listener started successfully (polling every 5s)');
 
-        await this.handleListingCancelled(args[0], args[1]);
-      } catch (err) {
-        console.error('❌ ListingCancelled listener error:', err.message);
-      }
-    });
-
-    this.isListening = true;
-    console.log('✅ Blockchain listener started successfully');
-
-  } catch (error) {
-    console.error('❌ Error starting blockchain listener:', error);
-  }
+    } catch (error) {
+        console.error('❌ Error starting blockchain listener:', error);
+    }
 }
 
   // ==================== EVENT HANDLERS ====================
 
-  async handleTicketMinted(event) {
+ async handleTicketMinted(event) {
     try {
-      const { tokenId, eventId, to, maxResales, maxResalePrice } = event.args;
-      const tokenIdNum = Number(tokenId);
-      const eventIdNum = Number(eventId);
+        // Handle both named args and positional args
+        const args = event.args;
+        const tokenId = args.tokenId || args[0];
+        const eventId = args.eventId || args[1];
+        const to = args.to || args[2];
+        const maxResales = args.maxResales || args[3];
+        const maxResalePrice = args.maxResalePrice || args[4];
+        
+        const tokenIdNum = Number(tokenId);
+        const eventIdNum = Number(eventId);
 
-      const existing = await Ticket.findOne({ tokenId: tokenIdNum });
-      if (existing) {
-        console.log(`⚠️ Ticket ${tokenIdNum} already exists, updating owner...`);
-        existing.owner = to.toLowerCase();
-        existing.$isBlockchainUpdate = true;
-        await existing.save();
-        return;
-      }
-      const ticket = new Ticket({
-        tokenId: tokenIdNum,
-        eventId: eventIdNum,
-        owner: to.toLowerCase(),
-        qrSecret: crypto.randomBytes(32).toString('hex'),
-        maxResales: Number(maxResales),
-        maxResalePrice: maxResalePrice.toString(),
-        isUsed: false,
-        resaleCount: 0,
-        createdBlockNumber: event.blockNumber || 0  // Add fallback
-      });
-      // const ticket = new Ticket({
-      //   tokenId: tokenIdNum,
-      //   eventId: eventIdNum,
-      //   owner: to.toLowerCase(),
-      //   qrSecret: crypto.randomBytes(32).toString('hex'),
-      //   maxResales: Number(maxResales),
-      //   maxResalePrice: maxResalePrice.toString(),
-      //   isUsed: false,
-      //   resaleCount: 0,
-      //   createdBlockNumber: event.blockNumber
-      // });
+        console.log(`📝 Processing TicketMinted: token=${tokenIdNum}, event=${eventIdNum}, to=${to?.slice(0,10)}...`);
 
-      await ticket.save();
-      console.log(`✅ Indexed ticket ${tokenIdNum} for event ${eventIdNum}`);
+        const existing = await Ticket.findOne({ tokenId: tokenIdNum });
+        if (existing) {
+            console.log(`⚠️ Ticket ${tokenIdNum} already exists in DB, updating owner...`);
+            existing.owner = to.toLowerCase();
+            existing.$isBlockchainUpdate = true;
+            await existing.save();
+            return;
+        }
+        
+        const ticket = new Ticket({
+            tokenId: tokenIdNum,
+            eventId: eventIdNum,
+            owner: to.toLowerCase(),
+            qrSecret: crypto.randomBytes(32).toString('hex'),
+            maxResales: Number(maxResales),
+            maxResalePrice: maxResalePrice ? maxResalePrice.toString() : '0',
+            isUsed: false,
+            resaleCount: 0,
+            createdBlockNumber: event.blockNumber || 0
+        });
+
+        await ticket.save();
+        console.log(`✅ Indexed ticket ${tokenIdNum} for event ${eventIdNum}`);
     } catch (error) {
-      console.error('❌ Error in handleTicketMinted:', error);
+        console.error('❌ Error in handleTicketMinted:', error.message);
+        console.error('   Full error:', error);
     }
-  }
+}
 
   async handleTicketListed(event) {
     try {
@@ -442,14 +404,14 @@ async startListening() {
 
   stopListening() {
     if (this.isListening) {
-      this.provider?.removeAllListeners();
-      this.nftContract?.removeAllListeners();
-      this.marketplaceContract?.removeAllListeners();
-      this.isListening = false;
-      this.isInitialized = false;
-      console.log('🛑 Blockchain listener stopped');
+        this.provider?.removeAllListeners();
+        this.nftContract?.removeAllListeners();
+        this.marketplaceContract?.removeAllListeners();
+        this.isListening = false;
+        this.isInitialized = false;
+        console.log('🛑 Blockchain listener stopped');
     }
-  }
+}
 }
 
 const blockchainListener = new BlockchainListener();

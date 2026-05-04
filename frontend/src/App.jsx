@@ -120,12 +120,10 @@ function App() {
               } />
 
               <Route path="/marketplace/sell" element={
-                <MainLayout isSidebarCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar}>
-                  <RoleRoute allowedRoles={['organizer', 'admin']}>
-                    <SellTickets />
-                  </RoleRoute>
-                </MainLayout>
-              } />
+    <MainLayout isSidebarCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar}>
+        <SellTickets />
+    </MainLayout>
+} />
 
               {/* ── Admin only ───────────────────────────────────── */}
               <Route path="/admin" element={

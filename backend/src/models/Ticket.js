@@ -57,30 +57,32 @@ const ticketSchema = new mongoose.Schema({
   timestamps: true
 });
 
-// // READ-ONLY VALIDATION
-// ticketSchema.pre('save', function(next) {
-//   // Only allow updates from blockchain listener
-//   if (this.isNew) {
-//     // New tickets can only come from blockchain events
-//     next();
-//   } else {
-//     // Updates should only come from blockchain listener
-//     // In production, add authentication here
-//     next();
-//   }
-// });
 ticketSchema.pre('save', function(next) {
-  // Allow updates from blockchain listener OR during initialization
+  // Always allow blockchain-sourced updates
   if (this.isNew) {
     next();
-  } else {
-    // Check if this is a blockchain update or initialization phase
-    if (this.$isBlockchainUpdate || this.$isCatchUp) {
-      next();
-    } else {
-      const error = new Error('Ticket updates must come from blockchain listener');
-      next(error);
-    }
+    return;
   }
+  
+  if (this.$isBlockchainUpdate || this.$isCatchUp) {
+    next();
+    return;
+  }
+  
+  // Check if modified fields are only block-related
+  const allowedFields = ['owner', 'resaleCount', 'isUsed', 'usedAt', 'lastUpdated'];
+  const modifiedPaths = this.modifiedPaths();
+  const isAllowedUpdate = modifiedPaths.every(path => 
+    allowedFields.includes(path) || path.startsWith('$')
+  );
+  
+  if (isAllowedUpdate) {
+    console.warn(`⚠️ Ticket ${this.tokenId} update without flag — allowing (fields: ${modifiedPaths.join(', ')})`);
+    next();
+    return;
+  }
+  
+  const error = new Error(`Ticket updates must come from blockchain listener. Modified: ${modifiedPaths.join(', ')}`);
+  next(error);
 });
 export default mongoose.model('Ticket', ticketSchema);

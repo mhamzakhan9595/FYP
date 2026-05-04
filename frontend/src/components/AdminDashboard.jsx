@@ -511,96 +511,113 @@ const UsersTab = ({ showToast, currentAdmin }) => {
             </div>
           </div>
 
-          {/* Actions */}
-         <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
- {/* Actions */}
-<div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-  {/* Super Admin - always protected */}
   {/* Actions */}
-{/* Actions */}
 <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-  {/* Condition 1: User is Super Admin (the logged-in user viewing another Super Admin) */}
-  {u.isSuperAdmin && u.wallet.toLowerCase() !== currentAdmin?.toLowerCase() ? (
+  
+  {/* CASE 1: Current user is viewing themselves */}
+  {u.wallet.toLowerCase() === currentAdmin?.toLowerCase() ? (
     <span style={{
       padding: '6px 12px',
-      background: 'rgba(245,158,11,0.15)',
-      border: '1px solid rgba(245,158,11,0.4)',
+      background: currentUserIsSuperAdmin ? 'rgba(245,158,11,0.15)' : 'rgba(99,102,241,0.12)',
+      border: currentUserIsSuperAdmin ? '1px solid rgba(245,158,11,0.4)' : '1px solid rgba(99,102,241,0.35)',
       borderRadius: '8px',
-      color: '#f59e0b',
+      color: currentUserIsSuperAdmin ? '#f59e0b' : '#6366f1',
       fontSize: '12px',
       fontWeight: 600,
     }}>
-      👑 Super Admin
-    </span>
-  ) : currentUserIsSuperAdmin && u.wallet.toLowerCase() !== currentAdmin?.toLowerCase() ? (
-    /* Condition 2: Logged in user IS Super Admin - can change OTHERS (not self) */
-    <>
-      <select
-        value={u.role}
-        onChange={e => handleRoleChange(u.wallet, e.target.value)}
-        disabled={actionLoading === u.wallet + '-role'}
-        style={{
-          padding: '6px 10px',
-          background: 'rgba(73, 238, 64, 0.08)',
-          border: '1px solid rgba(255,255,255,0.15)',
-          borderRadius: '8px',
-          color: '#080808',
-          fontSize: '13px',
-          cursor: 'pointer',
-        }}>
-        <option value="user">User</option>
-        <option value="organizer">Organizer</option>
-        <option value="admin">Admin</option>
-      </select>
-      <button
-        onClick={() => handleBlock(u.wallet, u.isBlocked)}
-        disabled={actionLoading === u.wallet + '-block'}
-        style={btnStyle(u.isBlocked ? '#10b981' : '#ef4444', true)}>
-        {actionLoading === u.wallet + '-block' ? '...' : u.isBlocked ? '🔓 Unblock' : '🚫 Block'}
-      </button>
-    </>
-  ) : currentUserIsSuperAdmin && u.wallet.toLowerCase() === currentAdmin?.toLowerCase() ? (
-    /* Condition 3: Super Admin viewing THEMSELVES - protected */
-    <span style={{
-      padding: '6px 12px',
-      background: 'rgba(245,158,11,0.15)',
-      border: '1px solid rgba(245,158,11,0.4)',
-      borderRadius: '8px',
-      color: '#f59e0b',
-      fontSize: '12px',
-      fontWeight: 600,
-    }}>
-      👑 Super Admin (You)
-    </span>
-  ) : u.role === 'admin' ? (
-    /* Condition 4: Logged in user is NOT Super Admin, and this user is Admin */
-    <span style={{
-      padding: '6px 12px',
-      background: 'rgba(99,102,241,0.12)',
-      border: '1px solid rgba(99,102,241,0.35)',
-      borderRadius: '8px',
-      color: '#6366f1',
-      fontSize: '12px',
-      fontWeight: 600,
-    }}>
-      🔒 Admin (Only Super Admin can change)
+      {currentUserIsSuperAdmin ? '👑 Super Admin (You)' : '🔒 Admin (You)'}
     </span>
   ) : (
-    /* Condition 5: Regular user or organizer - logged in user is NOT Super Admin */
     <>
-      <span style={{ fontSize: '13px', color: '#94a3b8', padding: '6px 0' }}>
-        {u.role === 'organizer' ? '🏢 Organizer' : '👤 User'}
-      </span>
-      <button
-        onClick={() => handleBlock(u.wallet, u.isBlocked)}
-        disabled={actionLoading === u.wallet + '-block'}
-        style={btnStyle(u.isBlocked ? '#10b981' : '#ef4444', true)}>
-        {actionLoading === u.wallet + '-block' ? '...' : u.isBlocked ? '🔓 Unblock' : '🚫 Block'}
-      </button>
+      {/* CASE 2: Target user is Super Admin — no one can change */}
+      {u.isSuperAdmin ? (
+        <span style={{
+          padding: '6px 12px',
+          background: 'rgba(245,158,11,0.15)',
+          border: '1px solid rgba(245,158,11,0.4)',
+          borderRadius: '8px',
+          color: '#f59e0b',
+          fontSize: '12px',
+          fontWeight: 600,
+        }}>
+          👑 Super Admin
+        </span>
+      ) : (
+        <>
+          {/* CASE 3: Current user IS Super Admin — can change anyone */}
+          {currentUserIsSuperAdmin ? (
+            <>
+              <select
+                value={u.role}
+                onChange={e => handleRoleChange(u.wallet, e.target.value)}
+                disabled={actionLoading === u.wallet + '-role'}
+                style={{
+                  padding: '6px 10px',
+                  background: 'rgba(255,255,255,0.08)',
+                  border: '1px solid rgba(255,255,255,0.15)',
+                  borderRadius: '8px',
+                  color: '#e2e8f0',
+                  fontSize: '13px',
+                  cursor: 'pointer',
+                }}>
+                <option value="user">User</option>
+                <option value="organizer">Organizer</option>
+                <option value="admin">Admin</option>
+              </select>
+              <button
+                onClick={() => handleBlock(u.wallet, u.isBlocked)}
+                disabled={actionLoading === u.wallet + '-block'}
+                style={btnStyle(u.isBlocked ? '#10b981' : '#ef4444', true)}>
+                {actionLoading === u.wallet + '-block' ? '...' : u.isBlocked ? '🔓 Unblock' : '🚫 Block'}
+              </button>
+            </>
+          ) : (
+            <>
+              {/* CASE 4: Current user is regular Admin — can change users & organizers, NOT other admins */}
+              {u.role === 'admin' ? (
+                <span style={{
+                  padding: '6px 12px',
+                  background: 'rgba(99,102,241,0.12)',
+                  border: '1px solid rgba(99,102,241,0.35)',
+                  borderRadius: '8px',
+                  color: '#6366f1',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                }}>
+                  🔒 Admin (Only Super Admin can change)
+                </span>
+              ) : (
+                <>
+                  <select
+                    value={u.role}
+                    onChange={e => handleRoleChange(u.wallet, e.target.value)}
+                    disabled={actionLoading === u.wallet + '-role'}
+                    style={{
+                      padding: '6px 10px',
+                      background: 'rgba(19, 231, 37, 0.08)',
+                      border: '1px solid rgba(12, 1, 1, 0.15)',
+                      borderRadius: '8px',
+                      color: '#151516',
+                      fontSize: '13px',
+                      cursor: 'pointer',
+                    }}>
+                    <option value="user">User</option>
+                    <option value="organizer">Organizer</option>
+                  </select>
+                  <button
+                    onClick={() => handleBlock(u.wallet, u.isBlocked)}
+                    disabled={actionLoading === u.wallet + '-block'}
+                    style={btnStyle(u.isBlocked ? '#10b981' : '#ef4444', true)}>
+                    {actionLoading === u.wallet + '-block' ? '...' : u.isBlocked ? '🔓 Unblock' : '🚫 Block'}
+                  </button>
+                </>
+              )}
+            </>
+          )}
+        </>
+      )}
     </>
   )}
-</div>
-</div>
 </div>
         </motion.div>
       ))}

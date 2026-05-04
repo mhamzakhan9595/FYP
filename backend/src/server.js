@@ -15,7 +15,7 @@ import marketplaceRoutes from './routes/marketplace.js';
 import adminRoutes from './routes/admin.js';
 import User from './models/User.js';
 import blockchainListener from './services/blockchainListener.js';
-
+import { requireAdmin } from './middleware/authMiddleware.js';
 // ==================== HARD-FAIL VALIDATION ====================
 const REQUIRED = [
     'BLOCKPASS_NFT_ADDRESS', 'MARKETPLACE_ADDRESS', 'RPC_URL',
@@ -52,11 +52,44 @@ const validateEnv = async () => {
 const app = express();
 const PORT = process.env.PORT || 3001;
 
+import recoveryService from './services/recoveryService.js';
+
 const start = async () => {
     await validateEnv();
     await connectDB(process.env.MONGODB_URI);
 
-    // Seed admin wallet if provided
+    // ==================== RECOVERY CHECK ====================
+    const resetInfo = await recoveryService.detectReset();
+    
+    if (resetInfo.reset) {
+        console.log('\n🚨 BLOCKCHAIN RESET DETECTED!');
+        console.log(`   Chain block: ${resetInfo.currentBlock}`);
+        console.log(`   Cursor was: ${resetInfo.storedBlock}`);
+        await recoveryService.performRecovery(true);
+    }
+    
+    // ==================== CONSISTENCY CHECK ====================
+    const consistency = await recoveryService.validateConsistency();
+    
+  if (!consistency.consistent) {
+    console.log('   → Running targeted sync to fix mismatches...');
+    
+    // Only sync what's actually missing
+    const onChain = await recoveryService.getOnChainStats();
+    const db = await recoveryService.getDBStats();
+    
+    if (onChain && onChain.eventCount > db.events) {
+        console.log(`   Events missing in DB (${onChain.eventCount - db.events}), syncing...`);
+        await recoveryService.syncEventsFromChain();
+    }
+    
+    // Token count will be fixed by listener catch-up
+    if (onChain && onChain.totalMinted !== db.tickets) {
+        console.log(`   ⚠️ Token mismatch (${onChain.totalMinted} vs ${db.tickets}) - listener will fix on catch-up`);
+    }
+}
+
+    // ==================== SEED ADMIN ====================
     if (process.env.ADMIN_WALLET) {
         const w = process.env.ADMIN_WALLET.toLowerCase();
         const ethAddrRegex = /^0x[a-f0-9]{40}$/;
@@ -64,13 +97,19 @@ const start = async () => {
             console.warn('⚠️ ADMIN_WALLET malformed, skipping seed.');
         } else {
             const ex = await User.findOne({ wallet: w });
-            if (!ex) await User.create({ wallet: w, role: 'admin' });
-            else if (ex.role !== 'admin') await User.updateOne({ wallet: w }, { role: 'admin' });
-            console.log('✅ Admin seeded:', w);
+            if (!ex) {
+                await User.create({ wallet: w, role: 'admin', isSuperAdmin: true });
+                console.log('👑 Super Admin created:', w);
+            } else {
+                if (ex.role !== 'admin') await User.updateOne({ wallet: w }, { role: 'admin' });
+                if (!ex.isSuperAdmin) await User.updateOne({ wallet: w }, { isSuperAdmin: true });
+                console.log('✅ Admin verified:', w);
+            }
         }
     }
 
     await blockchainListener.initialize();
+    // ... rest of startup (keep everything after this line exactly as-is)
 
    app.use(helmet({
     contentSecurityPolicy: false,
@@ -112,6 +151,32 @@ const rl = (windowMs, max, msg) => rateLimit({
     app.use('/api/qr', rl(60 * 1000, 30, 'Too many QR requests'), qrRoutes);
 
     app.get('/api/health', (_req, res) => res.json({ status: 'OK', timestamp: new Date().toISOString() }));
+
+// ==================== SYSTEM DEBUG ENDPOINTS ====================
+
+// Health + recovery info
+// Health report - admin only (contains sensitive system info)
+app.get('/api/system/health-report', requireAdmin, async (_req, res) => {
+    try {
+        const reset = await recoveryService.detectReset();
+        const contracts = await recoveryService.areContractsDeployed();
+        const onChain = await recoveryService.getOnChainStats();
+        const db = await recoveryService.getDBStats();
+        res.json({ success: true, reset, contracts, onChain, db });
+    } catch (e) {
+        res.status(500).json({ error: e.message });
+    }
+});
+
+// Manual event sync - admin only
+app.post('/api/system/sync-events', requireAdmin, async (_req, res) => {
+    try {
+        await recoveryService.syncEventsFromChain();
+        res.json({ success: true, message: 'Events synced from blockchain' });
+    } catch (e) {
+        res.status(500).json({ error: e.message });
+    }
+});
 
     app.use('*', (_req, res) => res.status(404).json({ error: 'Route not found' }));
     app.use((err, _req, res, _next) => {
