@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { eventsAPI, marketplaceAPI } from '../services/api.js';
 import blockchainService from '../services/blockchain.js';
+import { sanitizeText } from '../utils/formValidation.js';
 import "../AvailableEvents.css";
 import "../Common.css";
 import "../TicketDesignSystem.css";
@@ -13,6 +14,8 @@ const BrowseListings = () => {
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [activeListingAction, setActiveListingAction] = useState(null);
   const [realBalance, setRealBalance] = useState('');
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState('price-low'); // 'price-low', 'price-high', 'newest', 'oldest'
@@ -84,27 +87,31 @@ const BrowseListings = () => {
 
   const handleBuyTicket = async (listing) => {
     if (!user?.wallet) {
-      alert('Please connect your wallet first');
+      setError('Please connect your wallet first.');
       navigate('/connect');
       return;
     }
 
     // Prevent self-purchase
     if (user.wallet.toLowerCase() === listing.seller.toLowerCase()) {
-      alert("❌ You cannot buy your own listed ticket!");
+      setError('You cannot buy your own listed ticket.');
       return;
     }
 
     try {
       setLoading(true);
+      setActiveListingAction(listing.tokenId);
+      setError('');
+      setSuccess('');
       
       // Check resale limits
       const currentResaleCount = await blockchainService.getResaleCount(listing.tokenId);
       const maxResales = await blockchainService.getMaxResales(listing.tokenId);
       
       if (currentResaleCount >= maxResales) {
-        alert(`❌ Ticket has reached maximum resales (${maxResales})`);
+        setError(`Ticket has reached maximum resales (${maxResales}).`);
         setLoading(false);
+        setActiveListingAction(null);
         return;
       }
 
@@ -112,40 +119,45 @@ const BrowseListings = () => {
       const result = await blockchainService.buyTicket(listing.tokenId, listing.price);
 
       if (result.success) {
-        alert(`🎉 Ticket purchased!\nTransaction: ${result.transactionHash}`);
+        setSuccess(`Ticket purchased successfully. Transaction: ${result.transactionHash}`);
         
         setTimeout(() => {
           fetchListings();
           checkBalance();
         }, 3000);
       } else {
-        alert(`❌ Purchase failed: ${result.error}`);
+        setError(`Purchase failed: ${result.error}`);
       }
     } catch (error) {
       console.error('Error buying ticket:', error);
-      alert('Failed to purchase ticket. Please try again.');
+      setError('Failed to purchase ticket. Please try again.');
     } finally {
       setLoading(false);
+      setActiveListingAction(null);
     }
   };
 
   const handleCancelListing = async (tokenId) => {
     try {
       setLoading(true);
+      setActiveListingAction(tokenId);
+      setError('');
+      setSuccess('');
       
       const result = await blockchainService.cancelListing(tokenId);
       
       if (result.success) {
-        alert(`✅ Listing cancelled!\nTransaction: ${result.transactionHash}`);
+        setSuccess(`Listing cancelled successfully. Transaction: ${result.transactionHash}`);
         setTimeout(() => fetchListings(), 3000);
       } else {
-        alert(`❌ Failed to cancel: ${result.error}`);
+        setError(`Failed to cancel listing: ${result.error}`);
       }
     } catch (error) {
       console.error('Cancel error:', error);
-      alert('Failed to cancel listing');
+      setError('Failed to cancel listing.');
     } finally {
       setLoading(false);
+      setActiveListingAction(null);
     }
   };
 
@@ -249,6 +261,9 @@ const BrowseListings = () => {
         </div>
       </div>
 
+      {error && <div className="error-message">{error}</div>}
+      {success && <div className="success-message">{success}</div>}
+
       {/* Marketplace Stats */}
       <div className="marketplace-stats-overview card">
         <div className="stats-grid">
@@ -293,7 +308,7 @@ const BrowseListings = () => {
               type="text"
               placeholder="Search by ticket ID, event, or seller..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => setSearch(sanitizeText(e.target.value, { maxLength: 80 }))}
               className="search-input"
             />
             <span className="search-icon">🔍</span>
@@ -488,7 +503,7 @@ const BrowseListings = () => {
                       <button
                         className="btn btn-warning"
                         onClick={() => handleCancelListing(listing.tokenId)}
-                        disabled={loading}
+                        disabled={loading && activeListingAction === listing.tokenId}
                       >
                         <span className="btn-icon">🗑️</span>
                         Cancel Listing
@@ -497,9 +512,9 @@ const BrowseListings = () => {
                       <button
                         className="btn btn-primary"
                         onClick={() => handleBuyTicket(listing)}
-                        disabled={loading || !user}
+                        disabled={(loading && activeListingAction === listing.tokenId) || !user}
                       >
-                        {loading ? (
+                        {loading && activeListingAction === listing.tokenId ? (
                           <>
                             <span className="loading-spinner" />
                             Processing...

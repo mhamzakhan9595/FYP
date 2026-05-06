@@ -5,6 +5,94 @@
   margin: 0 auto;
 }
 
+.web3-form-shell {
+  padding: 6px 0 12px;
+}
+
+.web3-form-card {
+  background: linear-gradient(160deg, rgba(15, 23, 42, 0.98), rgba(30, 41, 59, 0.96)) !important;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  box-shadow: 0 20px 45px -30px rgba(99, 102, 241, 0.55);
+  color: #e5e7eb;
+}
+
+.web3-tabs {
+  padding: 6px;
+  border-radius: 14px;
+  background: rgba(51, 65, 85, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+}
+
+.web3-tab-btn {
+  color: #e2e8f0 !important;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.web3-tab-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px -16px rgba(99, 102, 241, 0.9);
+}
+
+.web3-form {
+  margin-top: 4px;
+}
+
+.web3-form-grid {
+  margin-top: 6px;
+}
+
+.web3-form-grid-single {
+  margin-top: 6px;
+}
+
+.web3-form-group {
+  position: relative;
+}
+
+.web3-form-label {
+  letter-spacing: 0.01em;
+  font-weight: 600;
+  color: #cbd5e1 !important;
+}
+
+.web3-form-input {
+  backdrop-filter: blur(6px);
+  color: #f8fafc !important;
+}
+
+.web3-form-input:focus {
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.22);
+}
+
+.web3-form-input::placeholder {
+  color: #94a3b8 !important;
+  opacity: 1;
+}
+
+.web3-form-input option {
+  background: #0f172a;
+  color: #f8fafc;
+}
+
+.web3-form-card h3 {
+  color: #f8fafc;
+}
+
+.web3-primary-submit {
+  min-width: 220px;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+  box-shadow: 0 14px 32px -18px rgba(99, 102, 241, 0.8);
+}
+
+.web3-primary-submit:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.web3-primary-submit:disabled {
+  opacity: 0.72;
+  box-shadow: none;
+}
+
 /* Management Header */
 .management-header {
   display: flex;

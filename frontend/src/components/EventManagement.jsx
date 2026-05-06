@@ -11,6 +11,14 @@ import { useNavigate, useLocation }    from 'react-router-dom';
 import { motion }                      from 'framer-motion';
 import { eventsAPI }                   from '../services/api.js';
 import blockchainService               from '../services/blockchain.js';
+import {
+  buildEventFormErrors,
+  buildMintFormErrors,
+  sanitizeDecimalInput,
+  sanitizeIntegerInput,
+  sanitizeText,
+  trimCollapseSpaces,
+} from '../utils/formValidation.js';
 import '../AvailableEvents.css';
 import '../Common.css';
 import '../EventManagement.css';
@@ -35,6 +43,10 @@ const EventManagement = () => {
   const [mintForm, setMintForm] = useState({
     eventId: '', count: '10', maxResales: '3', maxResalePrice: '0',
   });
+  const [eventTouched, setEventTouched] = useState({});
+  const [mintTouched, setMintTouched] = useState({});
+  const [eventErrors, setEventErrors] = useState({});
+  const [mintErrors, setMintErrors] = useState({});
 
   // Read tab + eventId from URL (?tab=mint&eventId=5)
   useEffect(() => {
@@ -68,17 +80,24 @@ const EventManagement = () => {
       setLoading(true);
       setMessage('');
 
-      const { name, description, date, venue, maxTickets, ticketPrice, maxResalePrice, royaltyBps, maxResales } = eventForm;
-
-      if (!name || !description || !date || !venue || !maxTickets || !ticketPrice) {
-        setMessage('❌ All fields are required');
+      const localErrors = buildEventFormErrors(eventForm);
+      setEventTouched({
+        name: true, description: true, date: true, venue: true, maxTickets: true,
+        ticketPrice: true, maxResalePrice: true, royaltyBps: true, maxResales: true,
+      });
+      if (Object.keys(localErrors).length > 0) {
+        setMessage('❌ Please review the highlighted fields before submitting.');
         return;
       }
+      const { name, description, date, venue, maxTickets, ticketPrice, maxResalePrice, royaltyBps, maxResales } = eventForm;
 
       // Step 1: Backend save (event gets status = 'pending')
       setMessage('📤 Submitting event for admin approval...');
       const result = await eventsAPI.createEvent({
-        name, description, date, venue,
+        name: trimCollapseSpaces(name),
+        description: trimCollapseSpaces(description),
+        date,
+        venue: trimCollapseSpaces(venue),
         maxTickets: Number(maxTickets),
         ticketPrice, maxResalePrice: maxResalePrice || '0',
         royaltyBps: Number(royaltyBps),
@@ -100,6 +119,7 @@ const EventManagement = () => {
 
       // Reset form
       setEventForm({ name: '', description: '', date: '', venue: '', maxTickets: '', ticketPrice: '', maxResalePrice: '', royaltyBps: '500', maxResales: '3' });
+      setEventTouched({});
       await loadMyEvents();
     } catch (err) {
       console.error('Create event error:', err);
@@ -191,12 +211,14 @@ if (result.success) {
       setLoading(true);
       setMessage('');
 
-      const { eventId, count, maxResales, maxResalePrice } = mintForm;
-
-      if (!eventId || !count) {
-        setMessage('❌ Please select an event and enter ticket count');
+      const selectedEvent = approvedEvents.find((event) => String(event.eventId) === String(mintForm.eventId));
+      const localErrors = buildMintFormErrors(mintForm, selectedEvent);
+      setMintTouched({ eventId: true, count: true, maxResales: true, maxResalePrice: true });
+      if (Object.keys(localErrors).length > 0) {
+        setMessage('❌ Please fix mint form validation errors.');
         return;
       }
+      const { eventId, count, maxResales, maxResalePrice } = mintForm;
 
       setMessage(`⛓️ Minting ${count} tickets for event ${eventId}...`);
       const result = await blockchainService.mintTickets(
@@ -210,6 +232,7 @@ if (result.success) {
       if (result.success) {
         setMessage(`✅ Successfully minted ${count} tickets! Check your tickets in My Tickets.`);
         setMintForm({ eventId: '', count: '10', maxResales: '3', maxResalePrice: '0' });
+        setMintTouched({});
       } else {
         setMessage(`❌ Minting failed: ${result.error}`);
       }
@@ -220,16 +243,48 @@ if (result.success) {
     }
   };
 
+  const sanitizeValue = (form, field, value) => {
+    if (form === 'event') {
+      if (['name', 'venue'].includes(field)) return sanitizeText(value, { maxLength: 160 });
+      if (field === 'description') return sanitizeText(value, { maxLength: 1000 });
+      if (['maxTickets', 'royaltyBps', 'maxResales'].includes(field)) return sanitizeIntegerInput(value);
+      if (['ticketPrice', 'maxResalePrice'].includes(field)) return sanitizeDecimalInput(value);
+      return value;
+    }
+    if (['count', 'maxResales'].includes(field)) return sanitizeIntegerInput(value);
+    if (field === 'maxResalePrice') return sanitizeDecimalInput(value);
+    return value;
+  };
+
   const handleChange = (form, field, value) => {
-    if (form === 'event') setEventForm(prev => ({ ...prev, [field]: value }));
-    else setMintForm(prev => ({ ...prev, [field]: value }));
+    const sanitized = sanitizeValue(form, field, value);
+    if (form === 'event') setEventForm(prev => ({ ...prev, [field]: sanitized }));
+    else setMintForm(prev => ({ ...prev, [field]: sanitized }));
+  };
+
+  const handleBlur = (form, field) => {
+    if (form === 'event') setEventTouched(prev => ({ ...prev, [field]: true }));
+    else setMintTouched(prev => ({ ...prev, [field]: true }));
   };
 
   const statusColor  = { pending: '#f59e0b', approved: '#10b981', rejected: '#ef4444' };
   const approvedEvents = myEvents.filter(e => e.status === 'approved');
+  const selectedMintEvent = approvedEvents.find((event) => String(event.eventId) === String(mintForm.eventId));
+  const liveEventErrors = buildEventFormErrors(eventForm);
+  const liveMintErrors = buildMintFormErrors(mintForm, selectedMintEvent);
+  const isCreateSubmitDisabled = loading || Object.keys(liveEventErrors).length > 0;
+  const isMintSubmitDisabled = loading || Object.keys(liveMintErrors).length > 0;
+
+  useEffect(() => {
+    setEventErrors(buildEventFormErrors(eventForm));
+  }, [eventForm]);
+
+  useEffect(() => {
+    setMintErrors(buildMintFormErrors(mintForm, selectedMintEvent));
+  }, [mintForm, selectedMintEvent]);
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
+    <motion.div className="event-management-page web3-form-shell" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
       <div className="page-header" style={{ marginBottom: '24px' }}>
         <div>
           <h2 style={{ margin: 0 }}>Organizer Hub</h2>
@@ -240,18 +295,18 @@ if (result.success) {
       </div>
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '24px', flexWrap: 'wrap' }}>
+      <div className="management-tabs web3-tabs" style={{ display: 'flex', gap: '8px', marginBottom: '24px', flexWrap: 'wrap' }}>
         {[
           { id: 'create',   label: '➕ Create Event' },
           { id: 'mint',     label: '🎫 Mint Tickets' },
           { id: 'myevents', label: `📋 My Events (${myEvents.length})` },
         ].map(tab => (
-          <button key={tab.id} onClick={() => setActiveTab(tab.id)}
+          <button key={tab.id} className="web3-tab-btn" onClick={() => setActiveTab(tab.id)}
             style={{
               padding: '10px 20px', border: 'none', borderRadius: '10px',
               cursor: 'pointer', fontWeight: 600, fontSize: '14px',
-              background: activeTab === tab.id ? '#6366f1' : 'rgba(255,255,255,0.08)',
-              color: activeTab === tab.id ? '#fff' : '#94a3b8',
+              background: activeTab === tab.id ? '#4f46e5' : '#334155',
+              color: activeTab === tab.id ? '#ffffff' : '#e2e8f0',
             }}>
             {tab.label}
           </button>
@@ -273,13 +328,13 @@ if (result.success) {
 
       {/* ── CREATE EVENT TAB ── */}
       {activeTab === 'create' && (
-        <div className="card" style={{ padding: '24px' }}>
+        <div className="card web3-form-card" style={{ padding: '24px' }}>
           <h3 style={{ margin: '0 0 8px' }}>Create New Event</h3>
           <p style={{ color: '#94a3b8', fontSize: '13px', margin: '0 0 24px' }}>
             Events are submitted for admin approval before becoming visible to users.
           </p>
-          <form onSubmit={handleCreateEvent}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+          <form className="web3-form" onSubmit={handleCreateEvent} noValidate>
+            <div className="web3-form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
               {[
                 { label: 'Event Name *',       field: 'name',           type: 'text',     full: true  },
                 { label: 'Description *',      field: 'description',    type: 'textarea', full: true  },
@@ -291,27 +346,40 @@ if (result.success) {
                 { label: 'Royalty (bps)',      field: 'royaltyBps',     type: 'number'                },
                 { label: 'Max Resales',        field: 'maxResales',     type: 'number'                },
               ].map(f => (
-                <div key={f.field} style={{ gridColumn: f.full ? '1/-1' : 'auto' }}>
-                  <label style={{ display: 'block', fontSize: '13px', color: '#94a3b8', marginBottom: '6px' }}>
+                <div key={f.field} className="web3-form-group" style={{ gridColumn: f.full ? '1/-1' : 'auto' }}>
+                  <label className="web3-form-label" style={{ display: 'block', fontSize: '13px', color: '#94a3b8', marginBottom: '6px' }}>
                     {f.label}
                   </label>
                   {f.type === 'textarea' ? (
                     <textarea
                       value={eventForm[f.field]}
                       onChange={e => handleChange('event', f.field, e.target.value)}
+                      onBlur={() => handleBlur('event', f.field)}
                       rows={3}
-                      required={f.label.includes('*')}
-                      style={inputStyle}
+                      aria-invalid={Boolean(eventTouched[f.field] && eventErrors[f.field])}
+                      aria-describedby={eventTouched[f.field] && eventErrors[f.field] ? `${f.field}-error` : undefined}
+                      className="web3-form-input"
+                      style={inputStyle(Boolean(eventTouched[f.field] && eventErrors[f.field]))}
                     />
                   ) : (
                     <input
                       type={f.type}
                       value={eventForm[f.field]}
                       onChange={e => handleChange('event', f.field, e.target.value)}
-                      required={f.label.includes('*')}
+                      onBlur={() => handleBlur('event', f.field)}
                       step={f.step}
-                      style={inputStyle}
+                      min={f.type === 'number' ? '0' : undefined}
+                      inputMode={f.type === 'number' ? 'decimal' : undefined}
+                      aria-invalid={Boolean(eventTouched[f.field] && eventErrors[f.field])}
+                      aria-describedby={eventTouched[f.field] && eventErrors[f.field] ? `${f.field}-error` : undefined}
+                      className="web3-form-input"
+                      style={inputStyle(Boolean(eventTouched[f.field] && eventErrors[f.field]))}
                     />
+                  )}
+                  {eventTouched[f.field] && eventErrors[f.field] && (
+                    <div id={`${f.field}-error`} style={fieldErrorStyle}>
+                      {eventErrors[f.field]}
+                    </div>
                   )}
                 </div>
               ))}
@@ -321,8 +389,8 @@ if (result.success) {
               ⏳ Your event will be submitted for admin review. Once approved, you can register it on-chain and mint tickets.
             </div>
 
-            <button type="submit" disabled={loading}
-              style={{ marginTop: '20px', padding: '12px 28px', background: loading ? '#4b4f7c' : '#6366f1', color: '#fff', border: 'none', borderRadius: '10px', fontWeight: 600, cursor: loading ? 'not-allowed' : 'pointer', fontSize: '15px' }}>
+            <button type="submit" className="web3-primary-submit" disabled={isCreateSubmitDisabled}
+              style={{ marginTop: '20px', padding: '12px 28px', background: isCreateSubmitDisabled ? '#4b4f7c' : '#6366f1', color: '#fff', border: 'none', borderRadius: '10px', fontWeight: 600, cursor: isCreateSubmitDisabled ? 'not-allowed' : 'pointer', fontSize: '15px' }}>
               {loading ? 'Submitting...' : '📤 Submit for Approval'}
             </button>
           </form>
@@ -331,7 +399,7 @@ if (result.success) {
 
       {/* ── MINT TICKETS TAB ── */}
       {activeTab === 'mint' && (
-        <div className="card" style={{ padding: '24px' }}>
+        <div className="card web3-form-card" style={{ padding: '24px' }}>
           <h3 style={{ margin: '0 0 8px' }}>Mint Tickets</h3>
           <p style={{ color: '#94a3b8', fontSize: '13px', margin: '0 0 24px' }}>
             Only approved events that have been registered on-chain can have tickets minted.
@@ -343,13 +411,21 @@ if (result.success) {
               <p>No approved events yet. Create an event and wait for admin approval.</p>
             </div>
           ) : (
-            <form onSubmit={handleMintTickets}>
-              <div style={{ display: 'grid', gap: '16px' }}>
+            <form className="web3-form" onSubmit={handleMintTickets} noValidate>
+              <div className="web3-form-grid-single" style={{ display: 'grid', gap: '16px' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '13px', color: '#94a3b8', marginBottom: '6px' }}>
+                  <label className="web3-form-label" style={{ display: 'block', fontSize: '13px', color: '#94a3b8', marginBottom: '6px' }}>
                     Event *
                   </label>
-                  <select value={mintForm.eventId} onChange={e => handleChange('mint', 'eventId', e.target.value)} required style={inputStyle}>
+                  <select
+                    value={mintForm.eventId}
+                    onChange={e => handleChange('mint', 'eventId', e.target.value)}
+                    onBlur={() => handleBlur('mint', 'eventId')}
+                    aria-invalid={Boolean(mintTouched.eventId && mintErrors.eventId)}
+                    aria-describedby={mintTouched.eventId && mintErrors.eventId ? 'mint-event-error' : undefined}
+                    className="web3-form-input"
+                    style={inputStyle(Boolean(mintTouched.eventId && mintErrors.eventId))}
+                  >
                     <option value="">Select an approved event...</option>
                     {approvedEvents.map(ev => (
                       <option key={ev.eventId} value={ev.eventId}>
@@ -357,6 +433,9 @@ if (result.success) {
                       </option>
                     ))}
                   </select>
+                  {mintTouched.eventId && mintErrors.eventId && (
+                    <div id="mint-event-error" style={fieldErrorStyle}>{mintErrors.eventId}</div>
+                  )}
                 </div>
                 {[
                   { label: 'Number of Tickets *', field: 'count',           type: 'number' },
@@ -364,17 +443,28 @@ if (result.success) {
                   { label: 'Max Resale Price (ETH 0=no limit)', field: 'maxResalePrice', type: 'number', step: '0.001' },
                 ].map(f => (
                   <div key={f.field}>
-                    <label style={{ display: 'block', fontSize: '13px', color: '#94a3b8', marginBottom: '6px' }}>
+                    <label className="web3-form-label" style={{ display: 'block', fontSize: '13px', color: '#94a3b8', marginBottom: '6px' }}>
                       {f.label}
                     </label>
                     <input type={f.type} value={mintForm[f.field]} step={f.step}
                       onChange={e => handleChange('mint', f.field, e.target.value)}
-                      required={f.label.includes('*')} style={inputStyle} />
+                      onBlur={() => handleBlur('mint', f.field)}
+                      min={f.type === 'number' ? '0' : undefined}
+                      inputMode={f.type === 'number' ? 'decimal' : undefined}
+                      aria-invalid={Boolean(mintTouched[f.field] && mintErrors[f.field])}
+                      aria-describedby={mintTouched[f.field] && mintErrors[f.field] ? `mint-${f.field}-error` : undefined}
+                      className="web3-form-input"
+                      style={inputStyle(Boolean(mintTouched[f.field] && mintErrors[f.field]))} />
+                    {mintTouched[f.field] && mintErrors[f.field] && (
+                      <div id={`mint-${f.field}-error`} style={fieldErrorStyle}>
+                        {mintErrors[f.field]}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
-              <button type="submit" disabled={loading}
-                style={{ marginTop: '20px', padding: '12px 28px', background: loading ? '#4b4f7c' : '#6366f1', color: '#fff', border: 'none', borderRadius: '10px', fontWeight: 600, cursor: loading ? 'not-allowed' : 'pointer', fontSize: '15px' }}>
+              <button type="submit" className="web3-primary-submit" disabled={isMintSubmitDisabled}
+                style={{ marginTop: '20px', padding: '12px 28px', background: isMintSubmitDisabled ? '#4b4f7c' : '#6366f1', color: '#fff', border: 'none', borderRadius: '10px', fontWeight: 600, cursor: isMintSubmitDisabled ? 'not-allowed' : 'pointer', fontSize: '15px' }}>
                 {loading ? 'Minting...' : '🎫 Mint Tickets'}
               </button>
             </form>
@@ -508,12 +598,22 @@ if (result.success) {
   );
 };
 
-const inputStyle = {
-  width: '100%', padding: '10px 14px',
-  background: 'rgba(255,255,255,0.06)',
-  border: '1px solid rgba(255,255,255,0.15)',
-  borderRadius: '8px', color: '#e2e8f0',
-  fontSize: '14px', boxSizing: 'border-box',
+const inputStyle = (hasError = false) => ({
+  width: '100%',
+  padding: '10px 14px',
+  background: '#0f172a',
+  border: `1px solid ${hasError ? '#ef4444' : 'rgba(148,163,184,0.35)'}`,
+  borderRadius: '8px',
+  color: '#f8fafc',
+  fontSize: '14px',
+  boxSizing: 'border-box',
+  transition: 'border-color 0.2s ease, box-shadow 0.2s ease',
+});
+
+const fieldErrorStyle = {
+  color: '#ef4444',
+  fontSize: '12px',
+  marginTop: '6px',
 };
 
 export default EventManagement;

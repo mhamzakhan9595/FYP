@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { eventsAPI, ticketsAPI } from '../services/api.js';
 import blockchainService from '../services/blockchain.js';
+import { sanitizeDecimalInput, isValidEthLikePrice } from '../utils/formValidation.js';
 import "../AvailableEvents.css";
 import "../Common.css";
 import "../TicketDesignSystem.css";
@@ -19,6 +20,8 @@ const SellTickets = () => {
   const [filter, setFilter] = useState('available'); // 'available', 'listed', 'all'
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [priceInputs, setPriceInputs] = useState({});
+  const [priceErrors, setPriceErrors] = useState({});
+  const [activeTokenAction, setActiveTokenAction] = useState(null);
   const [eventNameMap, setEventNameMap] = useState({});
 
   useEffect(() => {
@@ -103,13 +106,15 @@ const SellTickets = () => {
   const handleListTicket = async (ticket, price) => {
     try {
       setSelling(true);
+      setActiveTokenAction(ticket.tokenId);
       setError('');
       setSuccess('');
       
       // Check if already listed
       if (ticket.isListed) {
-        alert('❌ Ticket already listed! Cancel the existing listing first.');
+        setError('Ticket already listed. Cancel the existing listing first.');
         setSelling(false);
+        setActiveTokenAction(null);
         return;
       }
       
@@ -118,16 +123,18 @@ const SellTickets = () => {
       const maxResales = await blockchainService.getMaxResales(ticket.tokenId);
       
       if (currentResaleCount >= maxResales) {
-        alert(`❌ Cannot list ticket! Maximum resales reached (${maxResales})`);
+        setError(`Cannot list ticket. Maximum resales reached (${maxResales}).`);
         setSelling(false);
+        setActiveTokenAction(null);
         return;
       }
       
       // Check price validity
       const isValidPrice = await blockchainService.isPriceValid(ticket.tokenId, price);
       if (!isValidPrice) {
-        alert('❌ Invalid price! Price exceeds maximum allowed resale price.');
+        setError('Invalid price. It exceeds maximum allowed resale price.');
         setSelling(false);
+        setActiveTokenAction(null);
         return;
       }
       
@@ -150,12 +157,14 @@ const SellTickets = () => {
       setError('Failed to list ticket. Please try again.');
     } finally {
       setSelling(false);
+      setActiveTokenAction(null);
     }
   };
 
   const handleCancelListing = async (ticket) => {
     try {
       setSelling(true);
+      setActiveTokenAction(ticket.tokenId);
       setError('');
       
       const result = await blockchainService.cancelListing(ticket.tokenId);
@@ -171,12 +180,14 @@ const SellTickets = () => {
       setError('Failed to cancel listing');
     } finally {
       setSelling(false);
+      setActiveTokenAction(null);
     }
   };
 
   const handleUpdatePrice = async (ticket, newPrice) => {
     try {
       setSelling(true);
+      setActiveTokenAction(ticket.tokenId);
       setError('');
       
       // First cancel existing listing
@@ -196,6 +207,7 @@ const SellTickets = () => {
       setError('Failed to update price');
     } finally {
       setSelling(false);
+      setActiveTokenAction(null);
     }
   };
 
@@ -213,9 +225,14 @@ const SellTickets = () => {
   };
 
   const handlePriceChange = (tokenId, value) => {
+    const sanitized = sanitizeDecimalInput(value, 6);
+    const errorText = sanitized && !isValidEthLikePrice(sanitized)
+      ? 'Enter a valid positive ETH amount (max 6 decimals).'
+      : '';
+    setPriceErrors((prev) => ({ ...prev, [tokenId]: errorText }));
     setPriceInputs({
       ...priceInputs,
-      [tokenId]: value
+      [tokenId]: sanitized
     });
   };
 
@@ -549,12 +566,19 @@ const SellTickets = () => {
                                 placeholder="e.g. 0.0850"
                                 value={priceInputs[ticket.tokenId] || ''}
                                 onChange={(e) => handlePriceChange(ticket.tokenId, e.target.value)}
+                                aria-invalid={Boolean(priceErrors[ticket.tokenId])}
+                                aria-label={`Update listing price for ticket ${ticket.tokenId}`}
                                 min="0"
                                 step="0.0001"
-                                disabled={selling}
+                                disabled={selling && activeTokenAction === ticket.tokenId}
                               />
                               <span className="input-symbol">ETH</span>
                             </div>
+                            {priceErrors[ticket.tokenId] && (
+                              <div style={{ color: '#ef4444', fontSize: '12px', marginTop: '6px' }}>
+                                {priceErrors[ticket.tokenId]}
+                              </div>
+                            )}
                           </div>
                           
                           <div className="action-buttons">
@@ -562,15 +586,15 @@ const SellTickets = () => {
                               className="btn btn-primary"
                               onClick={() => {
                                 const newPrice = priceInputs[ticket.tokenId];
-                                if (newPrice && !isNaN(newPrice) && Number(newPrice) > 0) {
+                                if (newPrice && isValidEthLikePrice(newPrice)) {
                                   handleUpdatePrice(ticket, newPrice);
                                 } else {
-                                  alert('Please enter a valid price.');
+                                  setError('Please enter a valid price before updating.');
                                 }
                               }}
-                              disabled={selling || !priceInputs[ticket.tokenId]}
+                              disabled={selling || !priceInputs[ticket.tokenId] || Boolean(priceErrors[ticket.tokenId])}
                             >
-                              {selling ? (
+                              {selling && activeTokenAction === ticket.tokenId ? (
                                 <>
                                   <span className="loading-spinner" />
                                   Updating...
@@ -586,7 +610,7 @@ const SellTickets = () => {
                             <button
                               className="btn btn-warning"
                               onClick={() => handleCancelListing(ticket)}
-                              disabled={selling}
+                              disabled={selling && activeTokenAction === ticket.tokenId}
                             >
                               <span className="btn-icon">🗑️</span>
                               Cancel Listing
@@ -621,29 +645,36 @@ const SellTickets = () => {
                               className={ticket.resaleCount >= ticket.maxResales ? 'limit-reached-input' : ''}
                               value={priceInputs[ticket.tokenId] || ''}
                               onChange={(e) => handlePriceChange(ticket.tokenId, e.target.value)}
+                              aria-invalid={Boolean(priceErrors[ticket.tokenId])}
+                              aria-label={`Listing price for ticket ${ticket.tokenId}`}
                               min="0"
                               step="0.0001"
                               disabled={selling || ticket.resaleCount >= ticket.maxResales}
                             />
                             <span className="input-symbol">ETH</span>
                           </div>
+                          {priceErrors[ticket.tokenId] && (
+                            <div style={{ color: '#ef4444', fontSize: '12px', marginTop: '6px' }}>
+                              {priceErrors[ticket.tokenId]}
+                            </div>
+                          )}
                         </div>
                         
                         <button
                           className="btn btn-primary"
                           onClick={() => {
                             const price = priceInputs[ticket.tokenId];
-                            if (price && !isNaN(price) && Number(price) > 0) {
+                            if (price && isValidEthLikePrice(price)) {
                               handleListTicket(ticket, price);
                             } else {
-                              alert('Please enter a valid price.');
+                              setError('Please enter a valid listing price before submitting.');
                             }
                           }}
-                          disabled={selling || ticket.resaleCount >= ticket.maxResales || !priceInputs[ticket.tokenId]}
+                          disabled={selling || ticket.resaleCount >= ticket.maxResales || !priceInputs[ticket.tokenId] || Boolean(priceErrors[ticket.tokenId])}
                         >
                           {ticket.resaleCount >= ticket.maxResales ? (
                             'Resale Limit Reached'
-                          ) : selling ? (
+                          ) : selling && activeTokenAction === ticket.tokenId ? (
                             <>
                               <span className="loading-spinner" />
                               Listing...

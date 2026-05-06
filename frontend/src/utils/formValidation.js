@@ -1,0 +1,93 @@
+const ETH_DECIMALS = 6;
+
+export const trimCollapseSpaces = (value = '') => value.replace(/\s+/g, ' ').trim();
+
+export const sanitizeText = (value = '', { maxLength } = {}) => {
+  const cleanValue = value.replace(/\u0000/g, '');
+  if (!maxLength) return cleanValue;
+  return cleanValue.slice(0, maxLength);
+};
+
+export const sanitizeIntegerInput = (value = '') => value.replace(/[^\d]/g, '');
+
+export const sanitizeDecimalInput = (value = '', decimals = ETH_DECIMALS) => {
+  const clean = value.replace(/[^\d.]/g, '');
+  const [whole = '', fraction = ''] = clean.split('.');
+  if (clean.split('.').length > 2) return `${whole}.${fraction.slice(0, decimals)}`;
+  return fraction.length > 0 ? `${whole}.${fraction.slice(0, decimals)}` : whole + (clean.endsWith('.') ? '.' : '');
+};
+
+export const isPositiveInteger = (value) => /^\d+$/.test(String(value)) && Number(value) > 0;
+
+export const isNonNegativeNumber = (value) => value !== '' && !Number.isNaN(Number(value)) && Number(value) >= 0;
+
+export const isValidEthLikePrice = (value, { allowZero = false } = {}) => {
+  if (value === '' || value == null) return false;
+  if (!/^\d+(\.\d{1,6})?$/.test(String(value))) return false;
+  const numeric = Number(value);
+  return allowZero ? numeric >= 0 : numeric > 0;
+};
+
+export const isFutureDateTime = (dateValue) => {
+  if (!dateValue) return false;
+  const timestamp = new Date(dateValue).getTime();
+  if (Number.isNaN(timestamp)) return false;
+  return timestamp > Date.now();
+};
+
+export const buildEventFormErrors = (form) => {
+  const errors = {};
+  const name = trimCollapseSpaces(form.name);
+  const description = trimCollapseSpaces(form.description);
+  const venue = trimCollapseSpaces(form.venue);
+
+  if (!name) errors.name = 'Event name is required.';
+  else if (name.length < 3) errors.name = 'Event name must be at least 3 characters.';
+  else if (name.length > 120) errors.name = 'Event name must be 120 characters or fewer.';
+
+  if (!description) errors.description = 'Description is required.';
+  else if (description.length < 20) errors.description = 'Description must be at least 20 characters.';
+  else if (description.length > 1000) errors.description = 'Description must be 1000 characters or fewer.';
+
+  if (!venue) errors.venue = 'Venue is required.';
+  else if (venue.length < 2) errors.venue = 'Venue must be at least 2 characters.';
+  else if (venue.length > 160) errors.venue = 'Venue must be 160 characters or fewer.';
+
+  if (!form.date) errors.date = 'Date and time are required.';
+  else if (!isFutureDateTime(form.date)) errors.date = 'Event date must be in the future.';
+
+  if (!isPositiveInteger(form.maxTickets)) errors.maxTickets = 'Max tickets must be greater than 0.';
+  if (!isValidEthLikePrice(form.ticketPrice)) errors.ticketPrice = 'Ticket price must be a valid positive value.';
+  if (form.maxResalePrice && !isValidEthLikePrice(form.maxResalePrice, { allowZero: true })) {
+    errors.maxResalePrice = 'Max resale price must be a valid non-negative value.';
+  }
+  if (!isNonNegativeNumber(form.royaltyBps) || Number(form.royaltyBps) > 10000) {
+    errors.royaltyBps = 'Royalty must be between 0 and 10000 bps.';
+  }
+  if (!isPositiveInteger(form.maxResales) || Number(form.maxResales) > 100) {
+    errors.maxResales = 'Max resales must be between 1 and 100.';
+  }
+
+  return errors;
+};
+
+export const buildMintFormErrors = (form, selectedEvent) => {
+  const errors = {};
+  if (!form.eventId) errors.eventId = 'Please select an event.';
+  if (!isPositiveInteger(form.count)) errors.count = 'Ticket quantity must be greater than 0.';
+  if (!isPositiveInteger(form.maxResales) || Number(form.maxResales) > 100) {
+    errors.maxResales = 'Max resales must be between 1 and 100.';
+  }
+  if (!isValidEthLikePrice(form.maxResalePrice, { allowZero: true })) {
+    errors.maxResalePrice = 'Max resale price must be a valid non-negative value.';
+  }
+
+  if (selectedEvent && isPositiveInteger(form.count)) {
+    const maxAllowed = Number(selectedEvent.maxTickets || 0);
+    if (maxAllowed > 0 && Number(form.count) > maxAllowed) {
+      errors.count = `Mint quantity cannot exceed event max tickets (${maxAllowed}).`;
+    }
+  }
+
+  return errors;
+};
