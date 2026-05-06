@@ -6,6 +6,7 @@ import { ticketsAPI } from '../services/api.js';
 import blockchainService from '../services/blockchain.js';
 import "../AvailableEvents.css";
 import "../Common.css";
+import "../TicketDesignSystem.css";
 const SellTickets = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -49,18 +50,21 @@ const SellTickets = () => {
           try {
             const isListed = await blockchainService.isListed(ticket.tokenId);
             const listing = isListed ? await blockchainService.getListing(ticket.tokenId) : null;
+            const maxResalePrice = await blockchainService.getEffectiveMaxResalePrice(ticket.tokenId);
             
             return {
               ...ticket,
               isListed,
-              currentListing: listing
+              currentListing: listing,
+              maxResalePrice
             };
           } catch (error) {
             console.error(`Error checking listing for ticket ${ticket.tokenId}:`, error);
             return {
               ...ticket,
               isListed: false,
-              currentListing: null
+              currentListing: null,
+              maxResalePrice: '0'
             };
           }
         })
@@ -213,6 +217,11 @@ const SellTickets = () => {
     return (basePrice * resaleMultiplier).toFixed(4);
   };
 
+  const getMaxResalePriceDisplay = (ticket) => {
+    if (!ticket?.maxResalePrice || ticket.maxResalePrice === '0') return 'No price cap';
+    return `${ticket.maxResalePrice} ETH max`;
+  };
+
   const filteredTickets = tickets.filter(ticket => {
     if (filter === 'available') return !ticket.isUsed && !ticket.isListed;
     if (filter === 'listed') return ticket.isListed;
@@ -240,7 +249,7 @@ const SellTickets = () => {
 
   return (
     <motion.div 
-      className="sell-tickets-page"
+      className="sell-tickets-page ticket-ui"
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5 }}
@@ -402,7 +411,7 @@ const SellTickets = () => {
         </div>
         
         {filteredTickets.length === 0 ? (
-          <div className="empty-state card">
+          <div className="empty-state card ticket-empty-state">
             <div className="empty-icon">
               {filter === 'available' ? '🎫' : 
                filter === 'listed' ? '💰' : 
@@ -519,7 +528,7 @@ const SellTickets = () => {
                             <div className="input-with-symbol">
                               <input
                                 type="number"
-                                placeholder="New price"
+                                placeholder="e.g. 0.0850"
                                 value={priceInputs[ticket.tokenId] || ''}
                                 onChange={(e) => handlePriceChange(ticket.tokenId, e.target.value)}
                                 min="0"
@@ -570,22 +579,28 @@ const SellTickets = () => {
                     ) : (
                       <div className="list-controls">
                         <div className="price-suggestion">
-                          <span className="suggestion-label">Suggested Price:</span>
-                          <span className="suggestion-value">{getSuggestedPrice(ticket)} ETH</span>
+                          <div className="suggestion-copy">
+                            <span className="suggestion-label">Recommended Market Price</span>
+                            <span className="suggestion-value">{getSuggestedPrice(ticket)} ETH</span>
+                          </div>
                           <button 
-                            className="btn btn-sm btn-outline"
+                            className="btn btn-sm btn-outline suggestion-use-btn"
                             onClick={() => handlePriceChange(ticket.tokenId, getSuggestedPrice(ticket))}
                           >
-                            Use
+                            Apply
                           </button>
                         </div>
+                        <p className="price-cap-note">
+                          Max resale price: <strong>{getMaxResalePriceDisplay(ticket)}</strong>
+                        </p>
                         
                         <div className="price-input">
                           <label>Listing Price (ETH)</label>
                           <div className="input-with-symbol">
                             <input
                               type="number"
-                              placeholder="Enter price"
+                              placeholder={ticket.resaleCount >= ticket.maxResales ? '' : 'Set listing price (ETH)'}
+                              className={ticket.resaleCount >= ticket.maxResales ? 'limit-reached-input' : ''}
                               value={priceInputs[ticket.tokenId] || ''}
                               onChange={(e) => handlePriceChange(ticket.tokenId, e.target.value)}
                               min="0"

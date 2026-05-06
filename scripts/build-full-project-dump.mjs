@@ -115,11 +115,25 @@ all.sort((a, b) => {
   return ra.localeCompare(rb);
 });
 
-const header = `BLOCKPASS FYP — full_project_dump.txt
+const header = `full_project_dump.txt — consolidated project bundle
 Generated (UTC): ${new Date().toISOString()}
-Scope: Application source, configs, contracts, scripts, and generated typechain bindings.
-Excluded: node_modules, .git, dist/build artifacts, cache, and this file's previous pass.
-Security: This bundle may include backend/.env and frontend/.env.local. Redact before sharing externally.
+
+Purpose: Trace cross-file dependencies, API integration, Release vs Debug environment issues, and data flow across the stack.
+
+Included: Application source, dependency manifests, env files used locally, contracts, Hardhat/test tooling, scripts, and committed typechain output.
+
+Excluded directories (not application source): node_modules, .git, dist, build, .dart_tool, artifacts, cache, coverage, bundle — plus this dump file on regeneration.
+
+File order (logical levels):
+  L1 — Root configuration and dependency manifests
+  L2 — Main entry points and app initialization
+  L3 — Core services, API handlers, and backend logic
+  L4 — UI components, screens, and styling
+  L5 — Platform-specific configs, contracts, tests, tooling, and deployment-related files
+
+Formatting: Each file is prefixed with --- FILE: <relative/path> --- followed by full raw contents (UTF-8 text; unreadable/binary lines are marked in-place).
+
+Security: May include secrets (e.g. backend/.env, frontend/.env.local). Redact before sharing externally.
 
 `;
 

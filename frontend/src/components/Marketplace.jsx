@@ -6,6 +6,7 @@ import blockchainService from '../services/blockchain.js';
 import "../AvailableEvents.css";
 import "../Common.css";
 import "../Marketplace.css";
+import "../TicketDesignSystem.css";
 const Marketplace = () => {
   const { user } = useAuth();
   const [listings, setListings] = useState([]);
@@ -186,7 +187,7 @@ const Marketplace = () => {
 
   return (
     <motion.div 
-      className="marketplace"
+      className="marketplace ticket-ui"
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5 }}
@@ -238,7 +239,7 @@ const Marketplace = () => {
           <h3>Available Tickets</h3>
 
           {listings.length === 0 ? (
-            <div className="empty-state">
+            <div className="empty-state ticket-empty-state">
               <div className="empty-icon">🏪</div>
               <p className="empty-title">No tickets available</p>
               <p className="empty-description">
@@ -313,7 +314,7 @@ const Marketplace = () => {
           <h3>Your Tickets Available for Sale</h3>
 
           {tickets.length === 0 ? (
-            <div className="empty-state">
+            <div className="empty-state ticket-empty-state">
               <div className="empty-icon">🎟️</div>
               <p className="empty-title">No tickets available for sale</p>
               <p className="empty-description">

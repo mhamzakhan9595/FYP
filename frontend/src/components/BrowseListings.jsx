@@ -6,6 +6,7 @@ import { marketplaceAPI } from '../services/api.js';
 import blockchainService from '../services/blockchain.js';
 import "../AvailableEvents.css";
 import "../Common.css";
+import "../TicketDesignSystem.css";
 const BrowseListings = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -191,7 +192,7 @@ const BrowseListings = () => {
 
   return (
     <motion.div 
-      className="browse-listings-page"
+      className="browse-listings-page ticket-ui"
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5 }}
@@ -354,7 +355,7 @@ const BrowseListings = () => {
         </div>
         
         {filteredListings.length === 0 ? (
-          <div className="empty-state card">
+          <div className="empty-state card ticket-empty-state">
             <div className="empty-icon">
               {search || Object.values(filters).some(f => f !== true) ? '🔍' : '🏪'}
             </div>

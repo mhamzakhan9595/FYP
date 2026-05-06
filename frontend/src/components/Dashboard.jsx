@@ -6,6 +6,7 @@ import { ticketsAPI, eventsAPI, marketplaceAPI } from '../services/api.js';
 import blockchainService from '../services/blockchain.js';
 import "../AvailableEvents.css";
 import "../Common.css";
+import "../TicketDesignSystem.css";
 
 import "../Dashboard.css";
 const Dashboard = () => {
@@ -179,7 +180,7 @@ const Dashboard = () => {
 
   return (
     <motion.div 
-      className="dashboard"
+      className="dashboard ticket-ui"
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5 }}

@@ -176,7 +176,7 @@ const OrganizerApplication = () => {
     return (
       <div style={{
         maxWidth: '600px', margin: '40px auto', padding: '32px',
-        background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)',
+        background: 'rgba(226, 213, 213, 0.05)', border: '1px solid rgba(255,255,255,0.1)',
         borderRadius: '16px', color: '#e2e8f0'
       }}>
         <div style={{ textAlign: 'center', marginBottom: '24px' }}>
@@ -207,15 +207,15 @@ const OrganizerApplication = () => {
             Submitted: {new Date(existingApp.createdAt).toLocaleDateString()}
             {existingApp.reviewedAt && ` · Reviewed: ${new Date(existingApp.reviewedAt).toLocaleDateString()}`}
           </div>
-          {existingApp.status === 'rejected' && (
-            <button onClick={() => { setExistingApp(null); setMessage(''); }}
-              style={{
-                marginTop: '16px', padding: '12px', background: '#6366f1',
-                color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 600
-              }}>
-              Re-Apply
-            </button>
-          )}
+        {(existingApp.status === 'rejected') && (
+    <button onClick={() => { setExistingApp(null); setMessage(''); }}
+        style={{
+            marginTop: '16px', padding: '12px', background: '#6366f1',
+            color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 600
+        }}>
+        Re-Apply
+    </button>
+)}
         </div>
       </div>
     );
@@ -369,12 +369,12 @@ const OrganizerApplication = () => {
 };
 
 const labelStyle = {
-  display: 'block', fontSize: '13px', color: '#94a3b8', marginBottom: '6px', fontWeight: 600
+  display: 'block', fontSize: '13px', color: '#0a0a0a', marginBottom: '6px', fontWeight: 600
 };
 
 const inputStyle = {
   width: '100%', padding: '10px 14px',
-  background: 'rgba(255,255,255,0.06)',
+  background: 'rgba(124, 38, 38, 0.06)',
   border: '1px solid rgba(255,255,255,0.15)',
   borderRadius: '8px', color: '#e2e8f0', fontSize: '14px',
   boxSizing: 'border-box', resize: 'vertical',

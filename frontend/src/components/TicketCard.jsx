@@ -26,6 +26,7 @@
 import React, { useState, useEffect } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { qrAPI } from '../services/api.js'; // FIX: was `import axios from 'axios'`
+import '../TicketDesignSystem.css';
 
 const TicketCard = ({ ticket, onRefresh }) => {
   const [qrData,     setQrData]     = useState(null);
@@ -97,68 +98,45 @@ const TicketCard = ({ ticket, onRefresh }) => {
     });
 
   return (
-    <div
-      className="card"
-      style={{
-        display: 'flex', flexDirection: 'column', height: '100%',
-        border: ticket.isUsed ? '1px solid #fca5a5' : '1px solid var(--border)',
-        position: 'relative', overflow: 'hidden',
-      }}
-    >
+    <div className={`card ticket-shell ticket-ui ${ticket.isUsed ? 'ticket-used' : 'ticket-active'}`}>
+      <div className="ticket-banner" />
       {/* Status Badge */}
-      <div style={{
-        position: 'absolute', top: '1rem', right: '1rem',
-        background: ticket.isUsed ? '#fee2e2' : '#d1fae5',
-        color: ticket.isUsed ? '#dc2626' : '#065f46',
-        padding: '0.25rem 0.75rem', borderRadius: '9999px',
-        fontSize: '0.75rem', fontWeight: '700', zIndex: 1,
-      }}>
+      <div className={`ticket-status-badge ${ticket.isUsed ? 'used' : 'active'}`}>
         {ticket.isUsed ? 'USED' : 'ACTIVE'}
       </div>
 
       {/* Header */}
-      <div className="ticket-header" style={{ marginBottom: '1.5rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
-          <h3 style={{ fontSize: '1.5rem', fontWeight: '800', color: 'var(--text-primary)' }}>
+      <div className="ticket-header">
+        <div className="ticket-title-row">
+          <h3 className="ticket-primary-title">
             Ticket #{ticket.tokenId}
           </h3>
-          <div style={{
-            background: 'linear-gradient(135deg, var(--primary), var(--secondary))',
-            color: 'white', padding: '0.25rem 0.75rem',
-            borderRadius: 'var(--radius-md)', fontSize: '0.875rem', fontWeight: '700',
-          }}>
+          <div className="status-badge listed">
             Event #{ticket.eventId}
           </div>
         </div>
 
-        <div style={{
-          display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-          padding: '0.75rem', background: '#f8fafc',
-          borderRadius: 'var(--radius-md)', marginBottom: '1rem',
-        }}>
+        <div className="ticket-meta-grid">
           <div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+            <div className="ticket-subtle">
               Resale Count
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <span style={{
-                fontSize: '1.125rem', fontWeight: '800',
-                color: ticket.resaleCount >= ticket.maxResales ? '#dc2626' : 'var(--text-primary)',
-              }}>
+            <div className="detail-value">
+              <span className={ticket.resaleCount >= ticket.maxResales ? 'resale-count error' : 'resale-count success'}>
                 {ticket.resaleCount}/{ticket.maxResales}
               </span>
               {ticket.resaleCount >= ticket.maxResales && (
-                <span style={{ fontSize: '0.75rem', color: '#dc2626', fontWeight: '600' }}>
+                <span className="resale-warning">
                   (Max reached)
                 </span>
               )}
             </div>
           </div>
           <div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+            <div className="ticket-subtle">
               Created
             </div>
-            <div style={{ fontSize: '0.875rem', fontWeight: '600', color: 'var(--text-primary)' }}>
+            <div className="detail-value">
               {formatDate(ticket.createdAt)}
             </div>
           </div>
@@ -167,92 +145,50 @@ const TicketCard = ({ ticket, onRefresh }) => {
 
       {/* QR Code Section */}
       {ticket.isUsed ? (
-        <div style={{
-          textAlign: 'center', padding: '2rem 1rem', background: '#f8fafc',
-          borderRadius: 'var(--radius-lg)', marginBottom: '1.5rem', flex: 1,
-          display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center',
-        }}>
-          <div style={{
-            width: '80px', height: '80px', background: '#fee2e2', borderRadius: '50%',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '1rem',
-          }}>
-            <span style={{ fontSize: '2rem', color: '#dc2626' }}>✗</span>
-          </div>
-          <p style={{ fontSize: '1rem', fontWeight: '600', color: '#dc2626', marginBottom: '0.5rem' }}>
+        <div className="ticket-qr-panel used-notice">
+          <div className="empty-icon">✗</div>
+          <p className="empty-title">
             Ticket Already Used
           </p>
           {ticket.usedAt && (
-            <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
+            <p className="empty-description">
               Used on: {formatDate(ticket.usedAt)}
             </p>
           )}
         </div>
       ) : (
-        <div className="qr-section" style={{
-          textAlign: 'center', padding: '1.5rem', background: '#f8fafc',
-          borderRadius: 'var(--radius-lg)', marginBottom: '1.5rem', flex: 1,
-          display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center',
-        }}>
+        <div className="qr-section ticket-qr-panel">
           {loading ? (
-            <div style={{ textAlign: 'center' }}>
-              <div style={{
-                width: '120px', height: '120px', background: '#f3f4f6',
-                borderRadius: 'var(--radius-md)', display: 'flex', alignItems: 'center',
-                justifyContent: 'center', margin: '0 auto 1rem',
-              }}>
-                <div className="loading-spinner" style={{
-                  width: '2rem', height: '2rem', border: '3px solid var(--border)',
-                  borderTopColor: 'var(--primary)', borderRadius: '50%',
-                  animation: 'spin 1s linear infinite',
-                }} />
-              </div>
-              <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', fontWeight: '500' }}>
+            <div style={{ textAlign: 'center', width: '100%' }}>
+              <div className="ticket-skeleton" style={{ width: '140px', height: '140px', margin: '0 auto 1rem' }} />
+              <p className="ticket-subtle">
                 Generating QR Code...
               </p>
             </div>
           ) : qrData ? (
             <div>
-              <div style={{
-                padding: '1rem', background: 'white', borderRadius: 'var(--radius-md)',
-                display: 'inline-block', boxShadow: 'var(--shadow-sm)',
-              }}>
+              <div style={{ padding: '1rem', background: 'white', borderRadius: '0.8rem' }}>
                 <QRCodeSVG
                   value={JSON.stringify(qrData)}
                   size={180} level="M" includeMargin
                   bgColor="#FFFFFF" fgColor="#1f2937"
                 />
               </div>
-              <div style={{
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                gap: '0.5rem', marginTop: '1rem',
-              }}>
-                <div style={{
-                  width: '8px', height: '8px', borderRadius: '50%',
-                  background: '#10b981', animation: 'pulse 2s infinite',
-                }} />
-                {/* FIX (ISSUE-05b): use expiresIn state (top-level) not qrData.expiresIn */}
-                <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: '500' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', marginTop: '1rem' }}>
+                <div className="status-dot connected" />
+                <p className="ticket-subtle">
                   Expires in: {expiresIn ?? 60}s
                 </p>
               </div>
             </div>
           ) : (
             <div>
-              <div style={{
-                width: '120px', height: '120px', background: '#f3f4f6',
-                borderRadius: 'var(--radius-md)', display: 'flex', alignItems: 'center',
-                justifyContent: 'center', margin: '0 auto 1rem',
-              }}>
-                <span style={{ fontSize: '2rem', color: '#9ca3af' }}>🎫</span>
-              </div>
-              <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '0.5rem' }}>
+              <div className="empty-icon">🎫</div>
+              <p className="empty-title">
                 QR Code not available
               </p>
               {error && (
-                <p style={{
-                  fontSize: '0.75rem', color: '#dc2626', background: '#fee2e2',
-                  padding: '0.25rem 0.5rem', borderRadius: 'var(--radius-sm)',
-                }}>
+                <p className="badge danger">
                   {error}
                 </p>
               )}
@@ -263,7 +199,7 @@ const TicketCard = ({ ticket, onRefresh }) => {
 
       {/* Action Buttons */}
       {!ticket.isUsed && (
-        <div className="ticket-actions" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+        <div className="ticket-actions">
           <button
             className="btn btn-primary"
             onClick={handleVerify}
@@ -272,11 +208,7 @@ const TicketCard = ({ ticket, onRefresh }) => {
           >
             {loading ? (
               <>
-                <span className="loading-spinner" style={{
-                  display: 'inline-block', width: '1rem', height: '1rem',
-                  border: '2px solid rgba(255,255,255,0.3)', borderTopColor: 'white',
-                  borderRadius: '50%', animation: 'spin 1s linear infinite', marginRight: '0.5rem',
-                }} />
+                <span className="loading-spinner" />
                 Verifying...
               </>
             ) : (
@@ -295,11 +227,6 @@ const TicketCard = ({ ticket, onRefresh }) => {
           </button>
         </div>
       )}
-
-      <style>{`
-        @keyframes spin { to { transform: rotate(360deg); } }
-        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.5} }
-      `}</style>
     </div>
   );
 };

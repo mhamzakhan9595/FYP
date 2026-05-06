@@ -91,7 +91,27 @@ export const updateUserRole = async (req, res) => {
                 console.error('revokeOrganizerRole failed:', e.message);
             }
         }
+if (wasOrg && !willBeOrg) {
+    try {
+        const deleteResult = await OrganizerApplication.deleteMany({
+            wallet: wallet,
+            status: 'approved'
+        });
 
+        if (deleteResult.deletedCount > 0) {
+            console.log(`🗑️ Reset ${deleteResult.deletedCount} organizer application(s) for ${wallet}`);
+        }
+
+        await OrganizerApplication.deleteMany({
+            wallet: wallet,
+            status: 'rejected'
+        });
+
+        console.log(`🔄 Application state reset for demoted user: ${wallet}`);
+    } catch (e) {
+        console.error('Failed to reset organizer applications:', e.message);
+    }
+}
         const user = await User.findOneAndUpdate(
             { wallet },
             {

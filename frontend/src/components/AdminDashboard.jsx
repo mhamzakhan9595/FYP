@@ -467,7 +467,7 @@ const UsersTab = ({ showToast, currentAdmin }) => {
               padding: '6px 14px', border: 'none', borderRadius: '8px',
               cursor: 'pointer', fontSize: '13px', fontWeight: 600,
               background: filterRole === r ? (roleColor[r] || '#6366f1') : 'rgba(255,255,255,0.08)',
-              color: filterRole === r ? '#fff' : '#94a3b8',
+              color: filterRole === r ? '#270707' : '#94a3b8',
             }}
           >
             {r.charAt(0).toUpperCase() + r.slice(1)}
@@ -553,10 +553,10 @@ const UsersTab = ({ showToast, currentAdmin }) => {
                 disabled={actionLoading === u.wallet + '-role'}
                 style={{
                   padding: '6px 10px',
-                  background: 'rgba(255,255,255,0.08)',
+                  background: 'rgba(68, 13, 13, 0.08)',
                   border: '1px solid rgba(255,255,255,0.15)',
                   borderRadius: '8px',
-                  color: '#e2e8f0',
+                  color: '#0f0f10',
                   fontSize: '13px',
                   cursor: 'pointer',
                 }}>

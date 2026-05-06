@@ -32,6 +32,7 @@ import blockchainService from '../services/blockchain.js';
 import '../AvailableEvents.css';
 import '../Common.css';
 import '../MyEvents.css';
+import '../TicketDesignSystem.css';
 
 const MyEvents = () => {
   const { user } = useAuth();
@@ -133,7 +134,7 @@ const MyEvents = () => {
 
   return (
     <motion.div
-      className="organizer-events-page"
+      className="organizer-events-page ticket-ui"
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5 }}

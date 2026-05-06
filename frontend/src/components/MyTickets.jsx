@@ -7,6 +7,7 @@ import TicketCard from './TicketCard';
 import "../AvailableEvents.css";
 import "../Common.css";
 import "../MyTickets.css";
+import "../TicketDesignSystem.css";
 const MyTickets = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -71,7 +72,7 @@ const MyTickets = () => {
 
   return (
     <motion.div 
-      className="my-tickets-page"
+      className="my-tickets-page ticket-ui"
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5 }}
@@ -173,7 +174,7 @@ const MyTickets = () => {
         </div>
         
         {filteredTickets.length === 0 ? (
-          <div className="empty-state">
+          <div className="empty-state ticket-empty-state">
             <div className="empty-icon">
               {filter === 'active' ? '🎫' : filter === 'used' ? '✅' : '📭'}
             </div>
