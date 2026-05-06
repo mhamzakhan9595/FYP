@@ -266,7 +266,7 @@ const MyEvents = () => {
               const eventDate = new Date(event.date);
 
               return (
-                <div key={event.eventId} className="card organizer-event-card">
+                <div key={event.eventId} className={`card organizer-event-card ${status.class === 'past' ? 'past-event' : ''}`}>
                   <div className="event-header">
                     <div className="event-title-row">
                       <h4>{event.name}</h4>
@@ -312,29 +312,19 @@ const MyEvents = () => {
                   </div>
 
                   <div className="event-actions">
-                    {/*
-                      FIX (ISSUE-10): Was navigate(`/organizer/mint?eventId=...`)
-                      → route /organizer/mint doesn't exist → 404.
+                    {status.class !== 'past' ? (
+                      <button
+                        className="btn btn-primary"
+                        onClick={() => navigate(`/organizer?tab=mint&eventId=${event.eventId}`)}
+                      >
+                        <span className="btn-icon">🎫</span> Mint Tickets
+                      </button>
+                    ) : (
+                      <button className="btn btn-secondary" disabled>
+                        <span className="btn-icon">⏰</span> Minting Closed
+                      </button>
+                    )}
 
-                      Fixed: navigate to /organizer with tab=mint and eventId query params.
-                      EventManagement.jsx reads these in its useEffect and pre-selects
-                      the event and switches to the mint tab automatically.
-                    */}
-                    <button
-                      className="btn btn-primary"
-                      onClick={() => navigate(`/organizer?tab=mint&eventId=${event.eventId}`)}
-                    >
-                      <span className="btn-icon">🎫</span> Mint Tickets
-                    </button>
-
-                    {/*
-                      FIX (ISSUE-10): Was navigate(`/organizer/edit?eventId=...`)
-                      → route /organizer/edit doesn't exist → 404.
-
-                      Edit functionality does not exist in this system.
-                      Replaced with "View Public" which links to the event's
-                      public listing on the events page.
-                    */}
                     <button
                       className="btn btn-outline"
                       onClick={() => navigate(`/events`)}

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ticketsAPI } from '../services/api.js';
+import { eventsAPI, ticketsAPI } from '../services/api.js';
 import TicketCard from './TicketCard';
 import "../AvailableEvents.css";
 import "../Common.css";
@@ -15,6 +15,7 @@ const MyTickets = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('all'); // 'all', 'active', 'used'
+  const [eventMap, setEventMap] = useState({});
 
   useEffect(() => {
     if (user?.wallet) {
@@ -27,7 +28,15 @@ const MyTickets = () => {
   const fetchTickets = async () => {
     try {
       setLoading(true);
-      const ticketsResponse = await ticketsAPI.getOwnedTickets(user.wallet);
+      const [ticketsResponse, eventsResponse] = await Promise.all([
+        ticketsAPI.getOwnedTickets(user.wallet),
+        eventsAPI.getEvents(),
+      ]);
+      const nextEventMap = {};
+      (eventsResponse.events || []).forEach((event) => {
+        nextEventMap[String(event.eventId)] = event;
+      });
+      setEventMap(nextEventMap);
       setTickets(ticketsResponse.tickets || []);
     } catch (error) {
       console.error('Error fetching tickets:', error);
@@ -203,6 +212,7 @@ const MyTickets = () => {
               <TicketCard 
                 key={ticket.tokenId} 
                 ticket={ticket} 
+                eventInfo={eventMap[String(ticket.eventId)]}
                 onRefresh={fetchTickets}
               />
             ))}

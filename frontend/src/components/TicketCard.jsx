@@ -28,7 +28,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { qrAPI } from '../services/api.js'; // FIX: was `import axios from 'axios'`
 import '../TicketDesignSystem.css';
 
-const TicketCard = ({ ticket, onRefresh }) => {
+const TicketCard = ({ ticket, eventInfo, onRefresh }) => {
   const [qrData,     setQrData]     = useState(null);
   const [expiresIn,  setExpiresIn]  = useState(null); // FIX: separate state for top-level field
   const [loading,    setLoading]    = useState(false);
@@ -99,7 +99,6 @@ const TicketCard = ({ ticket, onRefresh }) => {
 
   return (
     <div className={`card ticket-shell ticket-ui ${ticket.isUsed ? 'ticket-used' : 'ticket-active'}`}>
-      <div className="ticket-banner" />
       {/* Status Badge */}
       <div className={`ticket-status-badge ${ticket.isUsed ? 'used' : 'active'}`}>
         {ticket.isUsed ? 'USED' : 'ACTIVE'}
@@ -117,6 +116,25 @@ const TicketCard = ({ ticket, onRefresh }) => {
         </div>
 
         <div className="ticket-meta-grid">
+          {eventInfo && (
+            <div>
+              <div className="ticket-subtle">Event</div>
+              <div className="detail-value ticket-event-name" title={eventInfo.name}>
+                {eventInfo.name}
+              </div>
+              {eventInfo.venue && (
+                <div className="detail-value ticket-venue-line" title={eventInfo.venue}>
+                  <span className="ticket-venue-icon">📍</span>
+                  {eventInfo.venue}
+                </div>
+              )}
+              {eventInfo.date && (
+                <div className="ticket-subtle">
+                  🗓 {formatDate(eventInfo.date)}
+                </div>
+              )}
+            </div>
+          )}
           <div>
             <div className="ticket-subtle">
               Resale Count

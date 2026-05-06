@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { marketplaceAPI } from '../services/api.js';
+import { eventsAPI, marketplaceAPI } from '../services/api.js';
 import blockchainService from '../services/blockchain.js';
 import "../AvailableEvents.css";
 import "../Common.css";
@@ -41,7 +41,14 @@ const BrowseListings = () => {
   const fetchListings = async () => {
     try {
       setLoading(true);
-      const listingsResponse = await marketplaceAPI.getListings(true);
+      const [listingsResponse, eventsResponse] = await Promise.all([
+        marketplaceAPI.getListings(true),
+        eventsAPI.getEvents(),
+      ]);
+      const eventMap = {};
+      (eventsResponse.events || []).forEach((event) => {
+        eventMap[String(event.eventId)] = event;
+      });
       
       // Verify each listing on-chain
       const verifiedListings = [];
@@ -49,8 +56,14 @@ const BrowseListings = () => {
         try {
           const onChainListing = await blockchainService.getListing(listing.tokenId);
           if (onChainListing && onChainListing.active) {
+            const resolvedEventId = listing.eventId ?? await blockchainService.getEventId(listing.tokenId);
+            const eventDetails = eventMap[String(resolvedEventId)] || {};
             verifiedListings.push({
               ...listing,
+              eventId: resolvedEventId,
+              eventName: listing.eventName || eventDetails.name || null,
+              eventVenue: listing.eventVenue || eventDetails.venue || null,
+              eventDate: listing.eventDate || eventDetails.date || null,
               verified: true,
               onChainData: onChainListing
             });
@@ -424,12 +437,17 @@ const BrowseListings = () => {
                       </div>
                     </div>
                     
-                    {listing.eventName && (
-                      <p className="listing-event">
+                    <div className="listing-event-card">
+                      <p className="listing-event" title={listing.eventName || `Event #${listing.eventId || 'N/A'}`}>
                         <span className="event-icon">🎵</span>
-                        {listing.eventName}
+                        <span className="listing-event-name">{listing.eventName || `Event #${listing.eventId || 'N/A'}`}</span>
                       </p>
-                    )}
+                      {listing.eventVenue && (
+                        <p className="listing-event-venue" title={listing.eventVenue}>
+                          📍 <span>{listing.eventVenue}</span>
+                        </p>
+                      )}
+                    </div>
                     
                     <div className="listing-details">
                       <div className="detail-row">
