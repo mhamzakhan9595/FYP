@@ -29,6 +29,20 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { eventsAPI } from '../services/api.js';
 import blockchainService from '../services/blockchain.js';
+import {
+  Settings,
+  Wallet,
+  CalendarDays,
+  Clock3,
+  CheckCircle2,
+  Ticket,
+  RefreshCw,
+  Search,
+  Eye,
+  Sparkles,
+  Store,
+  BarChart3,
+} from 'lucide-react';
 import '../AvailableEvents.css';
 import '../Common.css';
 import '../MyEvents.css';
@@ -151,7 +165,7 @@ const MyEvents = () => {
         </div>
         <div className="header-actions">
           <button className="btn btn-primary" onClick={() => navigate('/organizer')}>
-            <span className="btn-icon">⚙️</span> Event Management
+            <span className="btn-icon"><Settings size={16} strokeWidth={1.8} aria-hidden="true" /></span> Event Management
           </button>
           <button className="btn btn-secondary" onClick={() => navigate('/dashboard')}>
             Back to Dashboard
@@ -167,21 +181,21 @@ const MyEvents = () => {
           <h3>Event Statistics</h3>
           {realBalance && (
             <div className="balance-display">
-              <span className="balance-icon">💰</span>
+              <span className="balance-icon"><Wallet size={16} strokeWidth={1.8} aria-hidden="true" /></span>
               Balance: {realBalance} ETH
             </div>
           )}
         </div>
         <div className="stats-grid">
           {[
-            { icon: '📅', value: stats.total,        label: 'Total Events',    onClick: () => setFilter('all') },
-            { icon: '⏰', value: stats.upcoming,     label: 'Upcoming',        onClick: () => setFilter('upcoming') },
-            { icon: '✅', value: stats.past,         label: 'Past Events',     onClick: () => setFilter('past') },
-            { icon: '🎫', value: stats.totalTickets, label: 'Total Tickets',   onClick: () => navigate('/organizer') },
-            { icon: '💰', value: `${stats.revenue} ETH`, label: 'Potential Revenue', onClick: fetchEvents },
+            { icon: CalendarDays, value: stats.total, label: 'Total Events', onClick: () => setFilter('all') },
+            { icon: Clock3, value: stats.upcoming, label: 'Upcoming', onClick: () => setFilter('upcoming') },
+            { icon: CheckCircle2, value: stats.past, label: 'Past Events', onClick: () => setFilter('past') },
+            { icon: Ticket, value: stats.totalTickets, label: 'Total Tickets', onClick: () => navigate('/organizer') },
+            { icon: Wallet, value: `${stats.revenue} ETH`, label: 'Potential Revenue', onClick: fetchEvents },
           ].map(s => (
             <div key={s.label} className="stat-card primary" onClick={s.onClick} style={{ cursor: 'pointer' }}>
-              <div className="stat-icon">{s.icon}</div>
+              <div className="stat-icon"><s.icon size={18} strokeWidth={1.8} aria-hidden="true" /></div>
               <div className="stat-content">
                 <div className="stat-value">{s.value}</div>
                 <div className="stat-label">{s.label}</div>
@@ -202,7 +216,7 @@ const MyEvents = () => {
               onChange={e => setSearch(e.target.value)}
               className="search-input"
             />
-            <span className="search-icon">🔍</span>
+            <span className="search-icon"><Search size={14} strokeWidth={1.8} aria-hidden="true" /></span>
           </div>
 
           <div className="filter-tabs">
@@ -235,13 +249,13 @@ const MyEvents = () => {
             <span className="badge">{filteredEvents.length}</span>
           </h3>
           <button className="btn btn-outline" onClick={fetchEvents}>
-            <span className="btn-icon">🔄</span> Refresh
+            <span className="btn-icon"><RefreshCw size={14} strokeWidth={1.8} aria-hidden="true" /></span> Refresh
           </button>
         </div>
 
         {filteredEvents.length === 0 ? (
           <div className="empty-state card">
-            <div className="empty-icon">{search ? '🔍' : '📅'}</div>
+            <div className="empty-icon">{search ? <Search size={34} strokeWidth={1.8} aria-hidden="true" /> : <CalendarDays size={34} strokeWidth={1.8} aria-hidden="true" />}</div>
             <p className="empty-title">
               {search ? 'No events match your search' : 'No events found'}
             </p>
@@ -276,7 +290,7 @@ const MyEvents = () => {
                     <div className="event-meta">
                       <span className={`status-badge ${status.class}`}>{status.label}</span>
                       <span className="event-date">
-                        <span className="date-icon">📅</span>
+                        <span className="date-icon"><CalendarDays size={14} strokeWidth={1.8} aria-hidden="true" /></span>
                         {formatDate(event.date)}
                       </span>
                     </div>
@@ -317,11 +331,11 @@ const MyEvents = () => {
                         className="btn btn-primary"
                         onClick={() => navigate(`/organizer?tab=mint&eventId=${event.eventId}`)}
                       >
-                        <span className="btn-icon">🎫</span> Mint Tickets
+                        <span className="btn-icon"><Ticket size={14} strokeWidth={1.8} aria-hidden="true" /></span> Mint Tickets
                       </button>
                     ) : (
                       <button className="btn btn-secondary" disabled>
-                        <span className="btn-icon">⏰</span> Minting Closed
+                        <span className="btn-icon"><Clock3 size={14} strokeWidth={1.8} aria-hidden="true" /></span> Minting Closed
                       </button>
                     )}
 
@@ -329,7 +343,7 @@ const MyEvents = () => {
                       className="btn btn-outline"
                       onClick={() => navigate(`/events`)}
                     >
-                      <span className="btn-icon">👁️</span> View Public
+                      <span className="btn-icon"><Eye size={14} strokeWidth={1.8} aria-hidden="true" /></span> View Public
                     </button>
                   </div>
                 </div>
@@ -344,13 +358,13 @@ const MyEvents = () => {
         <h3>Quick Actions</h3>
         <div className="actions-grid">
           {[
-            { path: '/organizer',         icon: '✨', label: 'Create New Event' },
-            { path: '/organizer?tab=mint', icon: '🎫', label: 'Mint Tickets' },
-            { path: '/marketplace',        icon: '📈', label: 'View Marketplace' },
-            { path: '/dashboard',          icon: '📊', label: 'Main Dashboard' },
+            { path: '/organizer', icon: Sparkles, label: 'Create New Event' },
+            { path: '/organizer?tab=mint', icon: Ticket, label: 'Mint Tickets' },
+            { path: '/marketplace', icon: Store, label: 'View Marketplace' },
+            { path: '/dashboard', icon: BarChart3, label: 'Main Dashboard' },
           ].map(link => (
             <button key={link.path} className="btn btn-secondary" onClick={() => navigate(link.path)}>
-              <span className="action-icon">{link.icon}</span>
+              <span className="action-icon"><link.icon size={16} strokeWidth={1.8} aria-hidden="true" /></span>
               {link.label}
             </button>
           ))}

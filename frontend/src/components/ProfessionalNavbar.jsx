@@ -2,6 +2,16 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate, useLocation } from 'react-router-dom';
+import {
+  BarChart3,
+  Ticket,
+  CalendarDays,
+  Briefcase,
+  ShoppingBag,
+  Wallet,
+  QrCode,
+  LogOut,
+} from 'lucide-react';
 
 const ProfessionalNavbar = () => {
   const { user, logout, backendStatus } = useAuth();
@@ -19,17 +29,17 @@ const ProfessionalNavbar = () => {
   }, []);
 
   const navItems = [
-  { id: 'dashboard', label: 'Dashboard', icon: '📊', path: '/dashboard' },
-  { id: 'tickets', label: 'My Tickets', icon: '🎫', path: '/tickets' },
-    { id: 'organizer-events', label: 'My Events', icon: '📅', path: '/organizer/events' },
+  { id: 'dashboard', label: 'Dashboard', icon: BarChart3, path: '/dashboard' },
+  { id: 'tickets', label: 'My Tickets', icon: Ticket, path: '/tickets' },
+    { id: 'organizer-events', label: 'My Events', icon: CalendarDays, path: '/organizer/events' },
 
-  { id: 'events', label: 'Events', icon: '📅', path: '/events' },
+  { id: 'events', label: 'Events', icon: CalendarDays, path: '/events' },
 //{ id: 'organizer-manage', label: 'Event Management', icon: '⚙️', path: '/organizer/manage' },
-  { id: 'organizer', label: 'Organizer', icon: '🏢', path: '/organizer' },
+  { id: 'organizer', label: 'Organizer', icon: Briefcase, path: '/organizer' },
  // { id: 'marketplace', label: 'Marketplace', icon: '🛒', path: '/marketplace' },
 
-{ id: 'marketplace-browse', label: 'Browse Market', icon: '🛒', path: '/marketplace/browse' },
-{ id: 'marketplace-sell', label: 'Sell Tickets', icon: '💰', path: '/marketplace/sell' },
+{ id: 'marketplace-browse', label: 'Browse Market', icon: ShoppingBag, path: '/marketplace/browse' },
+{ id: 'marketplace-sell', label: 'Sell Tickets', icon: Wallet, path: '/marketplace/sell' },
 
 ];
 
@@ -68,7 +78,9 @@ const ProfessionalNavbar = () => {
                 style={{ cursor: 'pointer' }}
               >
                 <div className="logo-icon">
-                  <span className="logo-emoji">🎫</span>
+                  <span className="icon-chip icon-chip--ticket icon-chip--on-dark">
+                    <Ticket size={14} strokeWidth={1.8} aria-hidden="true" />
+                  </span>
                   {backendStatus ? (
                     <div className="logo-pulse connected"></div>
                   ) : (
@@ -109,7 +121,9 @@ const ProfessionalNavbar = () => {
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.95 }}
                   >
-                    <span className="nav-item-icon">{item.icon}</span>
+                    <span className={`nav-item-icon icon-chip icon-chip--sm ${item.id.includes('marketplace') ? 'icon-chip--market' : item.id === 'events' || item.id === 'organizer-events' ? 'icon-chip--event' : item.id === 'tickets' ? 'icon-chip--ticket' : item.id === 'organizer' ? 'icon-chip--admin' : ''}`}>
+                      <item.icon size={12} strokeWidth={1.8} aria-hidden="true" />
+                    </span>
                     <span className="nav-item-label">{item.label}</span>
                     {getActiveTab() === item.id && (
                       <motion.div 
@@ -139,12 +153,9 @@ const ProfessionalNavbar = () => {
                       </span>
                     </div>
                     <div className="wallet-address">
-                      <svg className="wallet-icon" viewBox="0 0 24 24" fill="none">
-                        <path d="M21 12C21 16.9706 16.9706 21 12 21C7.02944 21 3 16.9706 3 12C3 7.02944 7.02944 3 12 3C16.9706 3 21 7.02944 21 12Z" 
-                              stroke="currentColor" strokeWidth="2"/>
-                        <path d="M16 12C16 14.2091 14.2091 16 12 16C9.79086 16 8 14.2091 8 12C8 9.79086 9.79086 8 12 8C14.2091 8 16 9.79086 16 12Z" 
-                              stroke="currentColor" strokeWidth="2"/>
-                      </svg>
+                      <span className="icon-chip icon-chip--sm icon-chip--admin">
+                        <QrCode className="wallet-icon" size={12} strokeWidth={1.8} aria-hidden="true" />
+                      </span>
                       <span className="address-text">
                         {formatAddress(user.wallet)}
                       </span>
@@ -156,7 +167,9 @@ const ProfessionalNavbar = () => {
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.95 }}
                   >
-                   
+                    <span className="icon-chip icon-chip--sm icon-chip--danger">
+                      <LogOut size={12} strokeWidth={1.8} aria-hidden="true" />
+                    </span>
                   </motion.button>
                 </motion.div>
               )}
@@ -183,7 +196,9 @@ const ProfessionalNavbar = () => {
                     className={`mobile-nav-item ${getActiveTab() === item.id ? 'active' : ''}`}
                     onClick={() => handleTabChange(item.path)}
                   >
-                    <span className="mobile-nav-icon">{item.icon}</span>
+                    <span className={`mobile-nav-icon icon-chip icon-chip--sm ${item.id.includes('marketplace') ? 'icon-chip--market' : item.id === 'events' || item.id === 'organizer-events' ? 'icon-chip--event' : item.id === 'tickets' ? 'icon-chip--ticket' : item.id === 'organizer' ? 'icon-chip--admin' : ''}`}>
+                      <item.icon size={12} strokeWidth={1.8} aria-hidden="true" />
+                    </span>
                     <span className="mobile-nav-label">{item.label}</span>
                     {getActiveTab() === item.id && <div className="mobile-nav-indicator" />}
                   </button>

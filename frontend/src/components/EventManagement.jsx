@@ -19,6 +19,16 @@ import {
   sanitizeText,
   trimCollapseSpaces,
 } from '../utils/formValidation.js';
+import {
+  Plus,
+  Ticket,
+  ListChecks,
+  Send,
+  Clock3,
+  Link2,
+  CheckCircle2,
+  XCircle,
+} from 'lucide-react';
 import '../AvailableEvents.css';
 import '../Common.css';
 import '../EventManagement.css';
@@ -297,9 +307,9 @@ if (result.success) {
       {/* Tabs */}
       <div className="management-tabs web3-tabs" style={{ display: 'flex', gap: '8px', marginBottom: '24px', flexWrap: 'wrap' }}>
         {[
-          { id: 'create',   label: '➕ Create Event' },
-          { id: 'mint',     label: '🎫 Mint Tickets' },
-          { id: 'myevents', label: `📋 My Events (${myEvents.length})` },
+          { id: 'create',   label: `Create Event` },
+          { id: 'mint',     label: `Mint Tickets` },
+          { id: 'myevents', label: `My Events (${myEvents.length})` },
         ].map(tab => (
           <button key={tab.id} className="web3-tab-btn" onClick={() => setActiveTab(tab.id)}
             style={{
@@ -308,6 +318,9 @@ if (result.success) {
               background: activeTab === tab.id ? '#4f46e5' : '#334155',
               color: activeTab === tab.id ? '#ffffff' : '#e2e8f0',
             }}>
+            {tab.id === 'create' && <Plus size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />}
+            {tab.id === 'mint' && <Ticket size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />}
+            {tab.id === 'myevents' && <ListChecks size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />}
             {tab.label}
           </button>
         ))}
@@ -386,12 +399,12 @@ if (result.success) {
             </div>
 
             <div style={{ marginTop: '20px', padding: '12px', background: 'rgba(245,158,11,0.1)', borderRadius: '8px', fontSize: '13px', color: '#f59e0b' }}>
-              ⏳ Your event will be submitted for admin review. Once approved, you can register it on-chain and mint tickets.
+              <Clock3 size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />Your event will be submitted for admin review. Once approved, you can register it on-chain and mint tickets.
             </div>
 
             <button type="submit" className="web3-primary-submit" disabled={isCreateSubmitDisabled}
               style={{ marginTop: '20px', padding: '12px 28px', background: isCreateSubmitDisabled ? '#4b4f7c' : '#6366f1', color: '#fff', border: 'none', borderRadius: '10px', fontWeight: 600, cursor: isCreateSubmitDisabled ? 'not-allowed' : 'pointer', fontSize: '15px' }}>
-              {loading ? 'Submitting...' : '📤 Submit for Approval'}
+              {loading ? 'Submitting...' : (<><Send size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />Submit for Approval</>)}
             </button>
           </form>
         </div>
@@ -407,7 +420,7 @@ if (result.success) {
 
           {approvedEvents.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '32px', color: '#64748b' }}>
-              <div style={{ fontSize: '2.5rem', marginBottom: '12px' }}>⏳</div>
+                <div style={{ fontSize: '2.5rem', marginBottom: '12px' }}><Clock3 size={38} strokeWidth={1.8} aria-hidden="true" /></div>
               <p>No approved events yet. Create an event and wait for admin approval.</p>
             </div>
           ) : (
@@ -465,7 +478,7 @@ if (result.success) {
               </div>
               <button type="submit" className="web3-primary-submit" disabled={isMintSubmitDisabled}
                 style={{ marginTop: '20px', padding: '12px 28px', background: isMintSubmitDisabled ? '#4b4f7c' : '#6366f1', color: '#fff', border: 'none', borderRadius: '10px', fontWeight: 600, cursor: isMintSubmitDisabled ? 'not-allowed' : 'pointer', fontSize: '15px' }}>
-                {loading ? 'Minting...' : '🎫 Mint Tickets'}
+                {loading ? 'Minting...' : (<><Ticket size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />Mint Tickets</>)}
               </button>
             </form>
           )}
@@ -477,7 +490,7 @@ if (result.success) {
         <div>
           {myEvents.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '48px', color: '#64748b' }}>
-              <div style={{ fontSize: '3rem', marginBottom: '12px' }}>📋</div>
+              <div style={{ fontSize: '3rem', marginBottom: '12px' }}><ListChecks size={44} strokeWidth={1.8} aria-hidden="true" /></div>
               <p>No events yet. Create your first event!</p>
               <button onClick={() => setActiveTab('create')}
                 style={{ marginTop: '12px', padding: '10px 24px', background: '#6366f1', color: '#fff', border: 'none', borderRadius: '10px', cursor: 'pointer', fontWeight: 600 }}>
@@ -530,7 +543,7 @@ if (result.success) {
           fontWeight: 600,
           animation: 'pulse 2s infinite'
         }}>
-        ⛓️ Register On-Chain
+        <Link2 size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />Register On-Chain
       </button>
     )}
     
@@ -544,7 +557,7 @@ if (result.success) {
         alignItems: 'center', 
         gap: '4px' 
       }}>
-        ✅ On-Chain
+        <CheckCircle2 size={14} strokeWidth={1.8} aria-hidden="true" />On-Chain
       </span>
     )}
     
@@ -565,7 +578,7 @@ if (result.success) {
           fontSize: '13px', 
           fontWeight: 600 
         }}>
-        🎫 Mint Tickets
+        <Ticket size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />Mint Tickets
       </button>
     )}
     
@@ -579,12 +592,12 @@ if (result.success) {
 )}
                     {event.status === 'pending' && (
                       <span style={{ fontSize: '13px', color: '#f59e0b', padding: '8px' }}>
-                        ⏳ Awaiting approval
+                        <Clock3 size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />Awaiting approval
                       </span>
                     )}
                     {event.status === 'rejected' && (
                       <span style={{ fontSize: '13px', color: '#ef4444', padding: '8px' }}>
-                        ❌ Rejected — edit and resubmit
+                        <XCircle size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />Rejected — edit and resubmit
                       </span>
                     )}
                   </div>

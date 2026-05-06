@@ -6,6 +6,20 @@ import { useAuth }         from '../contexts/AuthContext';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { ticketsAPI }      from '../services/api.js';
 import blockchainService   from '../services/blockchain.js';
+import {
+  BarChart3,
+  CalendarDays,
+  Ticket,
+  ShoppingBag,
+  FileText,
+  Briefcase,
+  ListChecks,
+  Wallet,
+  ShieldCheck,
+  LogOut,
+  ChevronRight,
+  ChevronLeft,
+} from 'lucide-react';
 import "../AvailableEvents.css";
 import "../Common.css";
 
@@ -19,16 +33,16 @@ const ProfessionalSidebar = ({ isCollapsed = false, onToggleCollapse }) => {
   // ── Role-based menu items ──────────────────────────────────────────────────
   // Each item has a `roles` array. Items are shown only when userRole is in that array.
   const ALL_MENU_ITEMS = [
-    { id: 'dashboard',         icon: '📊', label: 'Dashboard',        path: '/dashboard',         roles: ['user', 'organizer', 'admin'] },
-    { id: 'events',            icon: '📅', label: 'Browse Events',    path: '/events',             roles: ['user', 'organizer', 'admin'] },
-    { id: 'tickets',           icon: '🎫', label: 'My Tickets',       path: '/tickets',            roles: ['user', 'organizer', 'admin'] },
-    { id: 'marketplace',       icon: '🛒', label: 'Marketplace',      path: '/marketplace/browse', roles: ['user', 'organizer', 'admin'] },
-    { id: 'apply-organizer', icon: '📝', label: 'Become Organizer', path: '/apply-organizer', roles: ['user'] },
+    { id: 'dashboard', icon: BarChart3, label: 'Dashboard', path: '/dashboard', roles: ['user', 'organizer', 'admin'] },
+    { id: 'events', icon: CalendarDays, label: 'Browse Events', path: '/events', roles: ['user', 'organizer', 'admin'] },
+    { id: 'tickets', icon: Ticket, label: 'My Tickets', path: '/tickets', roles: ['user', 'organizer', 'admin'] },
+    { id: 'marketplace', icon: ShoppingBag, label: 'Marketplace', path: '/marketplace/browse', roles: ['user', 'organizer', 'admin'] },
+    { id: 'apply-organizer', icon: FileText, label: 'Become Organizer', path: '/apply-organizer', roles: ['user'] },
     // Organizer+ only
-    { id: 'organizer',         icon: '🏢', label: 'Organizer Hub',    path: '/organizer',          roles: ['organizer', 'admin'] },
-    { id: 'organizer-events',  icon: '📋', label: 'My Events',        path: '/organizer/events',   roles: ['organizer', 'admin'] },
-{ id: 'marketplace-sell',  icon: '💰', label: 'Sell Tickets',     path: '/marketplace/sell',   roles: ['user', 'organizer', 'admin'] },    // Admin only
-    { id: 'admin',             icon: '⚙️',  label: 'Admin Panel',     path: '/admin',              roles: ['admin'] },
+    { id: 'organizer', icon: Briefcase, label: 'Organizer Hub', path: '/organizer', roles: ['organizer', 'admin'] },
+    { id: 'organizer-events', icon: ListChecks, label: 'My Events', path: '/organizer/events', roles: ['organizer', 'admin'] },
+    { id: 'marketplace-sell', icon: Wallet, label: 'Sell Tickets', path: '/marketplace/sell', roles: ['user', 'organizer', 'admin'] },
+    { id: 'admin', icon: ShieldCheck, label: 'Admin Panel', path: '/admin', roles: ['admin'] },
   ];
 
   // Filter by current role
@@ -80,7 +94,11 @@ const ProfessionalSidebar = ({ isCollapsed = false, onToggleCollapse }) => {
         padding: '20px 0', display: 'flex', flexDirection: 'column', alignItems: 'center',
       }}>
         <div style={{ fontSize: '30px', marginBottom: '30px', cursor: 'pointer' }}
-          onClick={() => navigate('/dashboard')}>🎫</div>
+          onClick={() => navigate('/dashboard')}>
+          <span className="icon-chip icon-chip--ticket icon-chip--on-dark icon-chip--lg">
+            <Ticket size={18} strokeWidth={1.8} aria-hidden="true" />
+          </span>
+        </div>
         <div style={{ flex: 1, width: '100%' }}>
           {menuItems.map(item => (
             <button key={item.id} onClick={() => handleNavigation(item.path)} title={item.label}
@@ -88,15 +106,17 @@ const ProfessionalSidebar = ({ isCollapsed = false, onToggleCollapse }) => {
                 width: '100%', padding: '15px 0',
                 background: getActiveTab() === item.id ? '#6366f1' : 'transparent',
                 border: 'none', color: 'white', cursor: 'pointer',
-                fontSize: '20px', display: 'flex', justifyContent: 'center',
+                display: 'flex', justifyContent: 'center',
               }}>
-              {item.icon}
+              <span className="icon-chip icon-chip--on-dark icon-chip--sm">
+                <item.icon size={14} strokeWidth={1.8} aria-hidden="true" />
+              </span>
             </button>
           ))}
         </div>
         <button onClick={onToggleCollapse}
           style={{ background: 'transparent', border: 'none', color: 'white', cursor: 'pointer', padding: '10px', fontSize: '20px' }}>
-          →
+          <ChevronRight size={20} strokeWidth={1.8} aria-hidden="true" />
         </button>
       </div>
     );
@@ -113,7 +133,11 @@ const ProfessionalSidebar = ({ isCollapsed = false, onToggleCollapse }) => {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}
             onClick={() => navigate('/dashboard')}>
-            <div style={{ fontSize: '30px' }}>🎫</div>
+            <div>
+              <span className="icon-chip icon-chip--ticket icon-chip--on-dark icon-chip--lg">
+                <Ticket size={18} strokeWidth={1.8} aria-hidden="true" />
+              </span>
+            </div>
             <div>
               <h3 style={{ margin: 0 }}>BlockPass</h3>
               <p style={{ margin: 0, fontSize: '12px', opacity: 0.8 }}>NFT Ticketing</p>
@@ -121,7 +145,7 @@ const ProfessionalSidebar = ({ isCollapsed = false, onToggleCollapse }) => {
           </div>
           <button onClick={onToggleCollapse}
             style={{ background: 'transparent', border: 'none', color: 'white', cursor: 'pointer', padding: '5px' }}>
-            ←
+            <ChevronLeft size={18} strokeWidth={1.8} aria-hidden="true" />
           </button>
         </div>
 
@@ -176,7 +200,9 @@ const ProfessionalSidebar = ({ isCollapsed = false, onToggleCollapse }) => {
               outline: item.id === 'admin' && getActiveTab() !== 'admin'
                 ? '1px solid rgba(245,158,11,0.3)' : 'none',
             }}>
-            <span style={{ fontSize: '18px' }}>{item.icon}</span>
+            <span className={`icon-chip icon-chip--sm icon-chip--on-dark ${item.id === 'admin' ? 'icon-chip--admin' : item.id.includes('marketplace') ? 'icon-chip--market' : item.id === 'events' ? 'icon-chip--event' : item.id === 'tickets' ? 'icon-chip--ticket' : ''}`}>
+              <item.icon size={14} strokeWidth={1.8} aria-hidden="true" />
+            </span>
             {item.label}
             {/* NEW: Subtle 'Admin' label next to admin panel item */}
             {item.id === 'admin' && (
@@ -199,7 +225,9 @@ const ProfessionalSidebar = ({ isCollapsed = false, onToggleCollapse }) => {
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               gap: '8px', fontSize: '14px',
             }}>
-            <span>🚪</span>
+            <span className="icon-chip icon-chip--sm icon-chip--danger icon-chip--on-dark">
+              <LogOut size={13} strokeWidth={1.8} aria-hidden="true" />
+            </span>
             Logout
           </button>
         )}

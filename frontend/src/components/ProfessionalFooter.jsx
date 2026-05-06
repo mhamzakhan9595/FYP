@@ -1,5 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import { Ticket, Send, Code2, MessageCircle, BriefcaseBusiness } from 'lucide-react';
 
 const ProfessionalFooter = () => {
   const currentYear = new Date().getFullYear();
@@ -47,7 +48,7 @@ const ProfessionalFooter = () => {
             transition={{ duration: 0.5 }}
           >
             <div className="footer-logo">
-              <div className="footer-logo-icon">🎫</div>
+              <div className="footer-logo-icon"><Ticket size={20} strokeWidth={1.8} aria-hidden="true" /></div>
               <div className="footer-logo-text">
                 <h3 className="footer-logo-title">BlockPass</h3>
                 <p className="footer-logo-subtitle">Revolutionizing Ticketing</p>
@@ -69,10 +70,10 @@ const ProfessionalFooter = () => {
                   whileTap={{ scale: 0.95 }}
                 >
                   <span className="social-icon">
-                    {platform === 'Twitter' && '𝕏'}
-                    {platform === 'GitHub' && '🐙'}
-                    {platform === 'Discord' && '💬'}
-                    {platform === 'LinkedIn' && '👔'}
+                    {platform === 'Twitter' && <Send size={16} strokeWidth={1.8} aria-hidden="true" />}
+                    {platform === 'GitHub' && <Code2 size={16} strokeWidth={1.8} aria-hidden="true" />}
+                    {platform === 'Discord' && <MessageCircle size={16} strokeWidth={1.8} aria-hidden="true" />}
+                    {platform === 'LinkedIn' && <BriefcaseBusiness size={16} strokeWidth={1.8} aria-hidden="true" />}
                   </span>
                 </motion.a>
               ))}

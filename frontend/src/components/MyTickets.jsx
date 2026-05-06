@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { eventsAPI, ticketsAPI } from '../services/api.js';
 import TicketCard from './TicketCard';
+import { RefreshCw, Ticket, CheckCircle2, Inbox, ShoppingBag, Wallet, BarChart3, CalendarDays } from 'lucide-react';
 import "../AvailableEvents.css";
 import "../Common.css";
 import "../MyTickets.css";
@@ -135,7 +136,7 @@ const MyTickets = () => {
             <p>Used Tickets</p>
           </div>
           <div className="stat-item" onClick={fetchTickets}>
-            <div className="stat-value">🔄</div>
+            <div className="stat-value"><RefreshCw size={16} strokeWidth={1.8} aria-hidden="true" /></div>
             <p>Refresh Data</p>
           </div>
         </div>
@@ -185,7 +186,7 @@ const MyTickets = () => {
         {filteredTickets.length === 0 ? (
           <div className="empty-state ticket-empty-state">
             <div className="empty-icon">
-              {filter === 'active' ? '🎫' : filter === 'used' ? '✅' : '📭'}
+              {filter === 'active' ? <Ticket size={34} strokeWidth={1.8} aria-hidden="true" /> : filter === 'used' ? <CheckCircle2 size={34} strokeWidth={1.8} aria-hidden="true" /> : <Inbox size={34} strokeWidth={1.8} aria-hidden="true" />}
             </div>
             <p className="empty-title">
               {filter === 'all' && 'No tickets yet'}
@@ -228,7 +229,7 @@ const MyTickets = () => {
             className="btn btn-secondary"
             onClick={() => navigate('/marketplace')}
           >
-            <span className="action-icon">🛒</span>
+            <span className="action-icon"><ShoppingBag size={16} strokeWidth={1.8} aria-hidden="true" /></span>
             Buy More Tickets
           </button>
           <button 
@@ -236,21 +237,21 @@ const MyTickets = () => {
             onClick={() => navigate('/marketplace?tab=sell')}
             disabled={stats.active === 0}
           >
-            <span className="action-icon">💰</span>
+            <span className="action-icon"><Wallet size={16} strokeWidth={1.8} aria-hidden="true" /></span>
             Sell Tickets
           </button>
           <button 
             className="btn btn-secondary"
             onClick={() => navigate('/dashboard')}
           >
-            <span className="action-icon">📊</span>
+            <span className="action-icon"><BarChart3 size={16} strokeWidth={1.8} aria-hidden="true" /></span>
             View Dashboard
           </button>
           <button 
             className="btn btn-secondary"
             onClick={() => navigate('/events')}
           >
-            <span className="action-icon">📅</span>
+            <span className="action-icon"><CalendarDays size={16} strokeWidth={1.8} aria-hidden="true" /></span>
             Browse Events
           </button>
         </div>

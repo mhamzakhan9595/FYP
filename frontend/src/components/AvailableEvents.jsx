@@ -9,6 +9,7 @@ import { useAuth }     from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { motion }      from 'framer-motion';
 import { eventsAPI }   from '../services/api.js';
+import { Search, CalendarDays, Clock3, RefreshCw, ShoppingBag } from 'lucide-react';
 import '../AvailableEvents.css';
 import '../Common.css';
 
@@ -115,31 +116,31 @@ const AvailableEvents = () => {
       {/* Stats */}
       <div className="stats-overview card" style={{ marginBottom: '24px' }}>
         <div className="stat-item">
-          <span className="stat-icon">🔍</span>
+          <span className="stat-icon"><Search size={16} strokeWidth={1.8} aria-hidden="true" /></span>
           <span className="stat-value">{events.length}</span>
           <span className="stat-label">All Events</span>
         </div>
         <div className="stat-item">
-          <span className="stat-icon">📅</span>
+          <span className="stat-icon"><CalendarDays size={16} strokeWidth={1.8} aria-hidden="true" /></span>
           <span className="stat-value">{upcomingCount}</span>
           <span className="stat-label">Upcoming</span>
         </div>
         <div className="stat-item">
-          <span className="stat-icon">🕐</span>
+          <span className="stat-icon"><Clock3 size={16} strokeWidth={1.8} aria-hidden="true" /></span>
           <span className="stat-value">{pastCount}</span>
           <span className="stat-label">Past Events</span>
         </div>
         {/* NEW: Show pending count for organizers */}
         {isOrganizer && myDraftEvents.length > 0 && (
           <div className="stat-item">
-            <span className="stat-icon">⏳</span>
+            <span className="stat-icon"><Clock3 size={16} strokeWidth={1.8} aria-hidden="true" /></span>
             <span className="stat-value" style={{ color: '#f59e0b' }}>{myDraftEvents.length}</span>
             <span className="stat-label">Awaiting Approval</span>
           </div>
         )}
         <div className="stat-item">
           <button className="btn btn-outline" onClick={fetchEvents} style={{ fontSize: '12px', padding: '6px 12px' }}>
-            🔄 Refresh
+            <RefreshCw size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />Refresh
           </button>
         </div>
       </div>
@@ -148,7 +149,7 @@ const AvailableEvents = () => {
       {isOrganizer && myDraftEvents.length > 0 && (
         <div style={{ marginBottom: '32px' }}>
           <h3 style={{ color: 'var(--text-primary)', marginBottom: '12px', fontSize: '1rem' }}>
-            ⏳ Your Pending Events
+            <Clock3 size={16} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />Your Pending Events
           </h3>
           <p style={{ color: '#94a3b8', fontSize: '13px', margin: '0 0 16px' }}>
             These events are awaiting admin approval before they become visible to users.
@@ -231,7 +232,7 @@ const AvailableEvents = () => {
       <div className="events-grid">
         {filteredEvents.length === 0 ? (
           <div style={{ gridColumn: '1/-1', textAlign: 'center', padding: '48px', color: '#64748b' }}>
-            <div style={{ fontSize: '3rem', marginBottom: '12px' }}>📅</div>
+            <div style={{ fontSize: '3rem', marginBottom: '12px' }}><CalendarDays size={44} strokeWidth={1.8} aria-hidden="true" /></div>
             <p>{search ? 'No events match your search.' : 'No events found.'}</p>
           </div>
         ) : (
@@ -285,7 +286,7 @@ const AvailableEvents = () => {
                   <div className="event-actions">
                     {user ? (
                       <button className="btn btn-primary" onClick={() => handleBrowseTickets(event)}>
-                        🛒 Browse Tickets on Marketplace
+                        <ShoppingBag size={16} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />Browse Tickets on Marketplace
                       </button>
                     ) : (
                       <button className="btn btn-secondary" onClick={() => navigate('/connect')}>

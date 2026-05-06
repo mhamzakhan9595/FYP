@@ -1115,6 +1115,217 @@ select.form-control,
   font-family: 'SF Mono', 'Monaco', 'Inconsolata', monospace;
 }
 
+/* ========== SEMANTIC ICON COLOR SYSTEM ========== */
+:root {
+  --icon-neutral: #5b6474;
+  --icon-muted: #8a94a6;
+  --icon-admin: #5b58d6;
+  --icon-security: #4c51bf;
+  --icon-success: #1f9d6a;
+  --icon-warning: #cc7a16;
+  --icon-danger: #d14343;
+  --icon-market: #b58a0f;
+  --icon-ticket: #7b5ad9;
+  --icon-event: #0f8fa6;
+  --icon-analytics: #2b7fc2;
+  --icon-chain: #3a63d9;
+  --icon-qr: #12908f;
+  --icon-bg-glass: rgba(255, 255, 255, 0.8);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --icon-neutral: #cbd5e1;
+    --icon-muted: #94a3b8;
+    --icon-bg-glass: rgba(15, 23, 42, 0.65);
+  }
+}
+
+/* shared icon wrappers for cards/buttons/statuses */
+.stat-icon,
+.action-icon,
+.activity-icon,
+.status-icon,
+.tip-icon,
+.empty-icon,
+.nav-item-icon,
+.mobile-nav-icon,
+.badge-icon,
+.balance-icon,
+.search-icon,
+.btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--icon-neutral);
+}
+
+.stat-icon,
+.action-icon,
+.activity-icon,
+.status-icon,
+.tip-icon,
+.empty-icon {
+  border-radius: 0.75rem;
+  box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.2);
+  background: linear-gradient(135deg, var(--icon-bg-glass), rgba(241, 245, 249, 0.72));
+}
+
+.btn-icon,
+.badge-icon,
+.search-icon {
+  transition: color var(--transition-fast), transform var(--transition-fast);
+}
+
+/* explicit icon containers for places without card wrappers */
+.icon-chip {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.65rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.85), rgba(241, 245, 249, 0.78));
+  box-shadow: 0 8px 20px -16px rgba(15, 23, 42, 0.45);
+  color: var(--icon-neutral);
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.icon-chip--sm { width: 1.7rem; height: 1.7rem; border-radius: 0.55rem; }
+.icon-chip--lg { width: 2.25rem; height: 2.25rem; border-radius: 0.75rem; }
+.icon-chip--on-dark {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.2);
+  box-shadow: none;
+  color: #e2e8f0;
+}
+
+.icon-chip--ticket { color: var(--icon-ticket); background: linear-gradient(145deg, rgba(124, 58, 237, 0.16), rgba(99, 102, 241, 0.1)); border-color: rgba(124, 58, 237, 0.28); }
+.icon-chip--event { color: var(--icon-event); background: linear-gradient(145deg, rgba(14, 165, 233, 0.16), rgba(6, 182, 212, 0.1)); border-color: rgba(14, 165, 233, 0.28); }
+.icon-chip--market { color: var(--icon-market); background: linear-gradient(145deg, rgba(250, 204, 21, 0.17), rgba(234, 179, 8, 0.1)); border-color: rgba(202, 138, 4, 0.28); }
+.icon-chip--admin { color: var(--icon-admin); background: linear-gradient(145deg, rgba(99, 102, 241, 0.18), rgba(129, 140, 248, 0.1)); border-color: rgba(99, 102, 241, 0.28); }
+.icon-chip--success { color: var(--icon-success); background: linear-gradient(145deg, rgba(16, 185, 129, 0.16), rgba(52, 211, 153, 0.1)); border-color: rgba(16, 185, 129, 0.28); }
+.icon-chip--danger { color: var(--icon-danger); background: linear-gradient(145deg, rgba(239, 68, 68, 0.16), rgba(251, 113, 133, 0.1)); border-color: rgba(239, 68, 68, 0.28); }
+
+.icon-chip:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 22px -16px rgba(15, 23, 42, 0.55);
+}
+
+.btn-icon svg,
+.badge-icon svg,
+.search-icon svg,
+.stat-icon svg,
+.action-icon svg,
+.activity-icon svg,
+.status-icon svg,
+.tip-icon svg,
+.empty-icon svg,
+.nav-item-icon svg,
+.mobile-nav-icon svg,
+.balance-icon svg {
+  stroke-width: 1.9;
+}
+
+.btn:hover .btn-icon,
+.tab-btn:hover .btn-icon,
+.action-button:hover .action-icon {
+  transform: translateY(-1px);
+}
+
+/* map common semantic contexts */
+.stat-card.primary .stat-icon,
+.action-card.primary .action-icon {
+  color: var(--icon-ticket);
+}
+
+.stat-card.success .stat-icon,
+.status-dot.connected + .status-text,
+.listing-badge.verified .badge-icon {
+  color: var(--icon-success);
+}
+
+.stat-card.warning .stat-icon,
+.status-badge.pending,
+.listing-badge.status .badge-icon {
+  color: var(--icon-warning);
+}
+
+.stat-card.info .stat-icon,
+.action-card.info .action-icon {
+  color: var(--icon-event);
+}
+
+.stat-card.secondary .stat-icon,
+.action-card.secondary .action-icon {
+  color: var(--icon-admin);
+}
+
+.action-card.dark .action-icon,
+.status-item .status-icon {
+  color: var(--icon-analytics);
+}
+
+.listing-badge.own .badge-icon,
+.seller-address .address-icon {
+  color: var(--icon-admin);
+}
+
+.event-icon,
+.ticket-venue-icon {
+  color: var(--icon-event);
+}
+
+.wallet-balance .balance-icon,
+.price-value,
+.listing-price .price-value {
+  color: var(--icon-market);
+}
+
+.error-icon,
+.notice-icon,
+.status-badge.rejected {
+  color: var(--icon-danger);
+}
+
+.success-icon,
+.status-badge.approved {
+  color: var(--icon-success);
+}
+
+/* navigation icon behavior */
+.nav-item-icon,
+.mobile-nav-icon {
+  color: var(--icon-muted);
+  transition: color var(--transition-fast), transform var(--transition-fast);
+}
+
+.nav-item:hover .nav-item-icon,
+.mobile-nav-item:hover .mobile-nav-icon {
+  color: var(--icon-neutral);
+  transform: translateY(-1px);
+}
+
+.nav-item.active .nav-item-icon,
+.mobile-nav-item.active .mobile-nav-icon {
+  color: var(--icon-chain);
+}
+
+/* empty/offline states */
+.empty-state .empty-icon {
+  color: var(--icon-muted);
+  background: linear-gradient(135deg, rgba(226, 232, 240, 0.45), rgba(241, 245, 249, 0.75));
+}
+
+.error-message .error-icon {
+  color: var(--icon-danger);
+}
+
+.success-message .success-icon {
+  color: var(--icon-success);
+}
+
 /* ========== RESPONSIVE ========== */
 @media (max-width: 1024px) {
   .stats-grid {

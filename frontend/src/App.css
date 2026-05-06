@@ -2529,15 +2529,25 @@ body {
   color: var(--secondary);
 }
 
-/* TEMPORARY DEBUG - Add at the end of App.css */
-.navbar {
-  border: 3px solid red !important;
+/* Icon color accents for nav/footer surfaces */
+.logo-icon,
+.footer-logo-icon {
+  box-shadow: 0 10px 22px -14px rgba(79, 70, 229, 0.55);
 }
 
-.app-content {
-  border: 3px solid blue !important;
+.social-link .social-icon {
+  color: var(--icon-neutral, #64748b);
 }
 
-.professional-sidebar {
-  border: 3px solid green !important;
+.social-link:hover .social-icon {
+  color: var(--icon-chain, #2563eb);
+}
+
+.wallet-icon {
+  color: var(--icon-chain, #2563eb);
+}
+
+.disconnect-btn:hover .btn-icon,
+.mobile-disconnect-btn:hover .btn-icon {
+  color: var(--icon-danger, #dc2626);
 }

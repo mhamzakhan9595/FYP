@@ -3,6 +3,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { motion } from 'framer-motion';
 import { marketplaceAPI, ticketsAPI } from '../services/api.js';
 import blockchainService from '../services/blockchain.js';
+import { Search, Wallet, Store, Trash2 } from 'lucide-react';
 import "../AvailableEvents.css";
 import "../Common.css";
 import "../Marketplace.css";
@@ -201,7 +202,7 @@ const Marketplace = () => {
             </span>
             {realBalance && (
               <span className="badge success">
-                <span>💰</span>
+                <Wallet size={14} strokeWidth={1.8} aria-hidden="true" />
                 Balance: {realBalance} ETH
               </span>
             )}
@@ -221,14 +222,14 @@ const Marketplace = () => {
           className={`tab-btn ${activeTab === 'browse' ? 'active' : ''}`} 
           onClick={() => setActiveTab('browse')}
         >
-          <span>🔍</span>
+          <Search size={14} strokeWidth={1.8} aria-hidden="true" />
           Browse Listings
         </button>
         <button 
           className={`tab-btn ${activeTab === 'sell' ? 'active' : ''}`} 
           onClick={() => setActiveTab('sell')}
         >
-          <span>💰</span>
+          <Wallet size={14} strokeWidth={1.8} aria-hidden="true" />
           Sell Tickets
         </button>
       </div>
@@ -240,7 +241,7 @@ const Marketplace = () => {
 
           {listings.length === 0 ? (
             <div className="empty-state ticket-empty-state">
-              <div className="empty-icon">🏪</div>
+              <div className="empty-icon"><Store size={34} strokeWidth={1.8} aria-hidden="true" /></div>
               <p className="empty-title">No tickets available</p>
               <p className="empty-description">
                 Check back later or list your own tickets
@@ -282,7 +283,7 @@ const Marketplace = () => {
                         onClick={() => handleCancelListing(listing.tokenId)}
                         disabled={loading}
                       >
-                        🗑️ Cancel Listing
+                        <Trash2 size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />Cancel Listing
                       </button>
                     ) : (
                       <button
@@ -315,7 +316,7 @@ const Marketplace = () => {
 
           {tickets.length === 0 ? (
             <div className="empty-state ticket-empty-state">
-              <div className="empty-icon">🎟️</div>
+              <div className="empty-icon"><Store size={34} strokeWidth={1.8} aria-hidden="true" /></div>
               <p className="empty-title">No tickets available for sale</p>
               <p className="empty-description">
                 Purchase tickets from events to list them here

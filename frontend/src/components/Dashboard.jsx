@@ -4,6 +4,23 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ticketsAPI, eventsAPI, marketplaceAPI } from '../services/api.js';
 import blockchainService from '../services/blockchain.js';
+import {
+  Ticket,
+  CalendarDays,
+  ShoppingBag,
+  Wallet,
+  Briefcase,
+  BarChart3,
+  RefreshCw,
+  AlertTriangle,
+  X,
+  CheckCircle2,
+  ArrowRight,
+  Link2,
+  Zap,
+  ShieldCheck,
+  LogOut,
+} from 'lucide-react';
 import "../AvailableEvents.css";
 import "../Common.css";
 import "../TicketDesignSystem.css";
@@ -115,7 +132,7 @@ const Dashboard = () => {
       id: 'my-tickets',
       title: 'View My Tickets',
       description: 'Manage all your tickets',
-      icon: '🎫',
+      icon: Ticket,
       path: '/tickets',
       color: 'primary',
       count: quickStats.totalTickets
@@ -124,7 +141,7 @@ const Dashboard = () => {
       id: 'browse-events',
       title: 'Browse Events',
       description: 'Discover events to attend',
-      icon: '📅',
+      icon: CalendarDays,
       path: '/events',
       color: 'success',
       count: quickStats.totalEvents
@@ -133,7 +150,7 @@ const Dashboard = () => {
       id: 'buy-tickets',
       title: 'Buy Tickets',
       description: 'Purchase from marketplace',
-      icon: '🛒',
+      icon: ShoppingBag,
       path: '/marketplace/browse',
       color: 'warning',
       count: quickStats.activeListings
@@ -142,7 +159,7 @@ const Dashboard = () => {
       id: 'sell-tickets',
       title: 'Sell Tickets',
       description: 'List tickets for sale',
-      icon: '💰',
+      icon: Wallet,
       path: '/marketplace/sell',
       color: 'info',
       count: quickStats.activeTickets
@@ -151,7 +168,7 @@ const Dashboard = () => {
       id: 'organizer',
       title: 'Organizer Tools',
       description: 'Manage your events',
-      icon: '🏢',
+      icon: Briefcase,
       path: '/organizer',
       color: 'secondary',
       count: 0
@@ -160,7 +177,7 @@ const Dashboard = () => {
       id: 'analytics',
       title: 'Analytics',
       description: 'View insights & reports',
-      icon: '📊',
+      icon: BarChart3,
       path: '#',
       color: 'dark',
       count: 0
@@ -189,7 +206,7 @@ const Dashboard = () => {
       <div className="dashboard-header">
         <div className="header-content">
           <div className="welcome-section">
-            <h2>Welcome back, {formatAddress(user?.wallet)} 👋</h2>
+            <h2>Welcome back, {formatAddress(user?.wallet)}</h2>
             <p className="welcome-subtitle">Here's what's happening with your tickets today</p>
           </div>
           
@@ -198,7 +215,7 @@ const Dashboard = () => {
               <div className="wallet-info">
                 <div className="status-dot connected" />
                 <span className="wallet-balance">
-                  <span className="balance-icon">💰</span>
+                  <span className="balance-icon"><Wallet size={16} strokeWidth={1.8} aria-hidden="true" /></span>
                   {realBalance} ETH
                 </span>
               </div>
@@ -207,7 +224,7 @@ const Dashboard = () => {
               className="btn btn-outline" 
               onClick={fetchDashboardData}
             >
-              <span className="btn-icon">🔄</span>
+              <span className="btn-icon"><RefreshCw size={16} strokeWidth={1.8} aria-hidden="true" /></span>
               Refresh
             </button>
           </div>
@@ -217,14 +234,14 @@ const Dashboard = () => {
       {error && (
         <div className="error-message">
           <div className="error-content">
-            <span className="error-icon">⚠️</span>
+            <span className="error-icon"><AlertTriangle size={16} strokeWidth={1.8} aria-hidden="true" /></span>
             {error}
           </div>
           <button 
             className="error-close"
             onClick={() => setError('')}
           >
-            ✕
+            <X size={14} strokeWidth={1.8} aria-hidden="true" />
           </button>
         </div>
       )}
@@ -233,7 +250,7 @@ const Dashboard = () => {
       <div className="quick-stats-overview">
         <div className="stats-grid">
           <div className="stat-card primary">
-            <div className="stat-icon">🎫</div>
+            <div className="stat-icon"><Ticket size={18} strokeWidth={1.8} aria-hidden="true" /></div>
             <div className="stat-content">
               <div className="stat-value">{formatNumber(quickStats.totalTickets)}</div>
               <div className="stat-label">Total Tickets</div>
@@ -241,7 +258,7 @@ const Dashboard = () => {
           </div>
           
           <div className="stat-card success">
-            <div className="stat-icon">✅</div>
+            <div className="stat-icon"><CheckCircle2 size={18} strokeWidth={1.8} aria-hidden="true" /></div>
             <div className="stat-content">
               <div className="stat-value">{formatNumber(quickStats.activeTickets)}</div>
               <div className="stat-label">Active Tickets</div>
@@ -249,7 +266,7 @@ const Dashboard = () => {
           </div>
           
           <div className="stat-card warning">
-            <div className="stat-icon">📅</div>
+            <div className="stat-icon"><CalendarDays size={18} strokeWidth={1.8} aria-hidden="true" /></div>
             <div className="stat-content">
               <div className="stat-value">{formatNumber(quickStats.totalEvents)}</div>
               <div className="stat-label">Available Events</div>
@@ -257,7 +274,7 @@ const Dashboard = () => {
           </div>
           
           <div className="stat-card info">
-            <div className="stat-icon">🛒</div>
+            <div className="stat-icon"><ShoppingBag size={18} strokeWidth={1.8} aria-hidden="true" /></div>
             <div className="stat-content">
               <div className="stat-value">{formatNumber(quickStats.activeListings)}</div>
               <div className="stat-label">Market Listings</div>
@@ -265,7 +282,7 @@ const Dashboard = () => {
           </div>
           
           <div className="stat-card secondary">
-            <div className="stat-icon">💰</div>
+            <div className="stat-icon"><Wallet size={18} strokeWidth={1.8} aria-hidden="true" /></div>
             <div className="stat-content">
               <div className="stat-value">{quickStats.walletBalance}</div>
               <div className="stat-label">Wallet Balance (ETH)</div>
@@ -292,7 +309,7 @@ const Dashboard = () => {
               style={{ cursor: action.path !== '#' ? 'pointer' : 'default' }}
             >
               <div className="action-header">
-                <div className="action-icon">{action.icon}</div>
+                <div className="action-icon"><action.icon size={18} strokeWidth={1.8} aria-hidden="true" /></div>
                 {action.count > 0 && (
                   <div className="action-badge">{action.count}</div>
                 )}
@@ -304,7 +321,7 @@ const Dashboard = () => {
               </div>
               
               <div className="action-footer">
-                <span className="action-arrow">→</span>
+                <span className="action-arrow"><ArrowRight size={16} strokeWidth={1.8} aria-hidden="true" /></span>
               </div>
             </motion.div>
           ))}
@@ -330,7 +347,7 @@ const Dashboard = () => {
               <div className="activity-list">
                 {getRecentTickets().map(ticket => (
                   <div key={ticket.tokenId} className="activity-item">
-                    <div className="activity-icon">🎫</div>
+                    <div className="activity-icon"><Ticket size={16} strokeWidth={1.8} aria-hidden="true" /></div>
                     <div className="activity-content">
                       <div className="activity-title">
                         Ticket #{ticket.tokenId}
@@ -349,7 +366,7 @@ const Dashboard = () => {
               </div>
             ) : (
               <div className="empty-activity">
-                <div className="empty-icon">🎫</div>
+                <div className="empty-icon"><Ticket size={34} strokeWidth={1.8} aria-hidden="true" /></div>
                 <p>No tickets yet</p>
                 <button 
                   className="btn btn-sm btn-primary"
@@ -377,7 +394,7 @@ const Dashboard = () => {
               <div className="activity-list">
                 {getUpcomingEvents().map(event => (
                   <div key={event.eventId} className="activity-item">
-                    <div className="activity-icon">📅</div>
+                    <div className="activity-icon"><CalendarDays size={16} strokeWidth={1.8} aria-hidden="true" /></div>
                     <div className="activity-content">
                       <div className="activity-title">
                         {event.name}
@@ -394,7 +411,7 @@ const Dashboard = () => {
               </div>
             ) : (
               <div className="empty-activity">
-                <div className="empty-icon">📅</div>
+                <div className="empty-icon"><CalendarDays size={34} strokeWidth={1.8} aria-hidden="true" /></div>
                 <p>No upcoming events</p>
                 <button 
                   className="btn btn-sm btn-primary"
@@ -420,7 +437,7 @@ const Dashboard = () => {
         
         <div className="status-grid">
           <div className="status-item">
-            <div className="status-icon">🔗</div>
+            <div className="status-icon"><Link2 size={16} strokeWidth={1.8} aria-hidden="true" /></div>
             <div className="status-content">
               <div className="status-title">Blockchain Network</div>
               <div className="status-value">Connected</div>
@@ -428,7 +445,7 @@ const Dashboard = () => {
           </div>
           
           <div className="status-item">
-            <div className="status-icon">⚡</div>
+            <div className="status-icon"><Zap size={16} strokeWidth={1.8} aria-hidden="true" /></div>
             <div className="status-content">
               <div className="status-title">Backend API</div>
               <div className="status-value">Online</div>
@@ -436,7 +453,7 @@ const Dashboard = () => {
           </div>
           
           <div className="status-item">
-            <div className="status-icon">🛡️</div>
+            <div className="status-icon"><ShieldCheck size={16} strokeWidth={1.8} aria-hidden="true" /></div>
             <div className="status-content">
               <div className="status-title">Security</div>
               <div className="status-value">Protected</div>
@@ -444,7 +461,7 @@ const Dashboard = () => {
           </div>
           
           <div className="status-item">
-            <div className="status-icon">📊</div>
+            <div className="status-icon"><BarChart3 size={16} strokeWidth={1.8} aria-hidden="true" /></div>
             <div className="status-content">
               <div className="status-title">Performance</div>
               <div className="status-value">Optimal</div>
@@ -459,7 +476,7 @@ const Dashboard = () => {
           className="btn btn-outline logout-btn"
           onClick={handleLogout}
         >
-          <span className="btn-icon">🚪</span>
+          <span className="btn-icon"><LogOut size={16} strokeWidth={1.8} aria-hidden="true" /></span>
           Logout
         </button>
       </div>

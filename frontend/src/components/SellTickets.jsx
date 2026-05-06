@@ -5,6 +5,21 @@ import { motion } from 'framer-motion';
 import { eventsAPI, ticketsAPI } from '../services/api.js';
 import blockchainService from '../services/blockchain.js';
 import { sanitizeDecimalInput, isValidEthLikePrice } from '../utils/formValidation.js';
+import {
+  Wallet,
+  ShoppingBag,
+  XCircle,
+  X,
+  CheckCircle2,
+  Ticket,
+  RefreshCw,
+  List,
+  TrendingUp,
+  Trash2,
+  Clock3,
+  BarChart3,
+  CalendarDays,
+} from 'lucide-react';
 import "../AvailableEvents.css";
 import "../Common.css";
 import "../TicketDesignSystem.css";
@@ -292,7 +307,7 @@ const SellTickets = () => {
         <div className="header-actions">
           {realBalance && (
             <div className="balance-display">
-              <span className="balance-icon">💰</span>
+              <span className="balance-icon"><Wallet size={16} strokeWidth={1.8} aria-hidden="true" /></span>
               Balance: {realBalance} ETH
             </div>
           )}
@@ -300,7 +315,7 @@ const SellTickets = () => {
             className="btn btn-primary"
             onClick={() => navigate('/marketplace/browse')}
           >
-            <span className="btn-icon">🛒</span>
+            <span className="btn-icon"><ShoppingBag size={16} strokeWidth={1.8} aria-hidden="true" /></span>
             Browse Market
           </button>
         </div>
@@ -309,14 +324,14 @@ const SellTickets = () => {
       {error && (
         <div className="error-message">
           <div className="error-content">
-            <span className="error-icon">❌</span>
+            <span className="error-icon"><XCircle size={16} strokeWidth={1.8} aria-hidden="true" /></span>
             {error}
           </div>
           <button 
             className="error-close"
             onClick={() => setError('')}
           >
-            ✕
+            <X size={14} strokeWidth={1.8} aria-hidden="true" />
           </button>
         </div>
       )}
@@ -324,14 +339,14 @@ const SellTickets = () => {
       {success && (
         <div className="success-message">
           <div className="success-content">
-            <span className="success-icon">✅</span>
+            <span className="success-icon"><CheckCircle2 size={16} strokeWidth={1.8} aria-hidden="true" /></span>
             {success}
           </div>
           <button 
             className="success-close"
             onClick={() => setSuccess('')}
           >
-            ✕
+            <X size={14} strokeWidth={1.8} aria-hidden="true" />
           </button>
         </div>
       )}
@@ -341,28 +356,28 @@ const SellTickets = () => {
         <h3>Selling Dashboard</h3>
         <div className="stats-grid">
           <div className="stat-card" onClick={() => setFilter('available')}>
-            <div className="stat-icon">🎫</div>
+            <div className="stat-icon"><Ticket size={18} strokeWidth={1.8} aria-hidden="true" /></div>
             <div className="stat-content">
               <div className="stat-value">{stats.available}</div>
               <div className="stat-label">Available to Sell</div>
             </div>
           </div>
           <div className="stat-card" onClick={() => setFilter('listed')}>
-            <div className="stat-icon">💰</div>
+            <div className="stat-icon"><Wallet size={18} strokeWidth={1.8} aria-hidden="true" /></div>
             <div className="stat-content">
               <div className="stat-value">{stats.listed}</div>
               <div className="stat-label">Currently Listed</div>
             </div>
           </div>
           <div className="stat-card" onClick={() => setFilter('used')}>
-            <div className="stat-icon">✅</div>
+            <div className="stat-icon"><CheckCircle2 size={18} strokeWidth={1.8} aria-hidden="true" /></div>
             <div className="stat-content">
               <div className="stat-value">{stats.used}</div>
               <div className="stat-label">Used Tickets</div>
             </div>
           </div>
           <div className="stat-card" onClick={fetchTickets}>
-            <div className="stat-icon">🔄</div>
+            <div className="stat-icon"><RefreshCw size={18} strokeWidth={1.8} aria-hidden="true" /></div>
             <div className="stat-content">
               <div className="stat-value">Refresh</div>
               <div className="stat-label">Update Data</div>
@@ -378,28 +393,28 @@ const SellTickets = () => {
             className={`tab-btn ${filter === 'available' ? 'active' : ''}`}
             onClick={() => setFilter('available')}
           >
-            <span className="tab-icon">🎫</span>
+            <span className="tab-icon"><Ticket size={14} strokeWidth={1.8} aria-hidden="true" /></span>
             Available ({stats.available})
           </button>
           <button 
             className={`tab-btn ${filter === 'listed' ? 'active' : ''}`}
             onClick={() => setFilter('listed')}
           >
-            <span className="tab-icon">💰</span>
+            <span className="tab-icon"><Wallet size={14} strokeWidth={1.8} aria-hidden="true" /></span>
             Listed ({stats.listed})
           </button>
           <button 
             className={`tab-btn ${filter === 'used' ? 'active' : ''}`}
             onClick={() => setFilter('used')}
           >
-            <span className="tab-icon">✅</span>
+            <span className="tab-icon"><CheckCircle2 size={14} strokeWidth={1.8} aria-hidden="true" /></span>
             Used ({stats.used})
           </button>
           <button 
             className={`tab-btn ${filter === 'all' ? 'active' : ''}`}
             onClick={() => setFilter('all')}
           >
-            <span className="tab-icon">📋</span>
+            <span className="tab-icon"><List size={14} strokeWidth={1.8} aria-hidden="true" /></span>
             All ({stats.total})
           </button>
         </div>
@@ -428,7 +443,7 @@ const SellTickets = () => {
                 </>
               ) : (
                 <>
-                  <span className="btn-icon">🔄</span>
+                  <span className="btn-icon"><RefreshCw size={14} strokeWidth={1.8} aria-hidden="true" /></span>
                   Refresh
                 </>
               )}
@@ -439,9 +454,9 @@ const SellTickets = () => {
         {filteredTickets.length === 0 ? (
           <div className="empty-state card ticket-empty-state">
             <div className="empty-icon">
-              {filter === 'available' ? '🎫' : 
-               filter === 'listed' ? '💰' : 
-               filter === 'used' ? '✅' : '📋'}
+              {filter === 'available' ? <Ticket size={34} strokeWidth={1.8} aria-hidden="true" /> : 
+               filter === 'listed' ? <Wallet size={34} strokeWidth={1.8} aria-hidden="true" /> : 
+               filter === 'used' ? <CheckCircle2 size={34} strokeWidth={1.8} aria-hidden="true" /> : <List size={34} strokeWidth={1.8} aria-hidden="true" />}
             </div>
             <p className="empty-title">
               {filter === 'available' ? 'No tickets available for sale' :
@@ -472,17 +487,17 @@ const SellTickets = () => {
                     <div className="ticket-status">
                       {ticket.isListed ? (
                         <span className="status-badge listed">
-                          <span className="badge-icon">💰</span>
+                          <span className="badge-icon"><Wallet size={12} strokeWidth={1.8} aria-hidden="true" /></span>
                           Listed
                         </span>
                       ) : ticket.isUsed ? (
                         <span className="status-badge used">
-                          <span className="badge-icon">✅</span>
+                          <span className="badge-icon"><CheckCircle2 size={12} strokeWidth={1.8} aria-hidden="true" /></span>
                           Used
                         </span>
                       ) : (
                         <span className="status-badge available">
-                          <span className="badge-icon">🎫</span>
+                          <span className="badge-icon"><Ticket size={12} strokeWidth={1.8} aria-hidden="true" /></span>
                           Available
                         </span>
                       )}
@@ -601,7 +616,7 @@ const SellTickets = () => {
                                 </>
                               ) : (
                                 <>
-                                  <span className="btn-icon">📈</span>
+                                  <span className="btn-icon"><TrendingUp size={14} strokeWidth={1.8} aria-hidden="true" /></span>
                                   Update Price
                                 </>
                               )}
@@ -612,7 +627,7 @@ const SellTickets = () => {
                               onClick={() => handleCancelListing(ticket)}
                               disabled={selling && activeTokenAction === ticket.tokenId}
                             >
-                              <span className="btn-icon">🗑️</span>
+                              <span className="btn-icon"><Trash2 size={14} strokeWidth={1.8} aria-hidden="true" /></span>
                               Cancel Listing
                             </button>
                           </div>
@@ -681,7 +696,7 @@ const SellTickets = () => {
                             </>
                           ) : (
                             <>
-                              <span className="btn-icon">💰</span>
+                              <span className="btn-icon"><Wallet size={14} strokeWidth={1.8} aria-hidden="true" /></span>
                               List for Sale
                             </>
                           )}
@@ -694,7 +709,7 @@ const SellTickets = () => {
                 {ticket.isUsed && (
                   <div className="used-notice">
                     <div className="notice-content">
-                      <span className="notice-icon">✅</span>
+                      <span className="notice-icon"><CheckCircle2 size={16} strokeWidth={1.8} aria-hidden="true" /></span>
                       <div className="notice-text">
                         <strong>Ticket Already Used</strong>
                         <p>This ticket cannot be listed as it has already been used for entry.</p>
@@ -710,31 +725,31 @@ const SellTickets = () => {
 
       {/* Selling Tips */}
       <div className="selling-tips card">
-        <h4>💡 Selling Tips</h4>
+        <h4>Selling Tips</h4>
         <div className="tips-grid">
           <div className="tip-item">
-            <div className="tip-icon">💰</div>
+            <div className="tip-icon"><Wallet size={16} strokeWidth={1.8} aria-hidden="true" /></div>
             <div className="tip-content">
               <strong>Price Competitively</strong>
               <p>Check similar tickets to set competitive prices</p>
             </div>
           </div>
           <div className="tip-item">
-            <div className="tip-icon">⏰</div>
+            <div className="tip-icon"><Clock3 size={16} strokeWidth={1.8} aria-hidden="true" /></div>
             <div className="tip-content">
               <strong>Timing Matters</strong>
               <p>List closer to event date for better prices</p>
             </div>
           </div>
           <div className="tip-item">
-            <div className="tip-icon">🔄</div>
+            <div className="tip-icon"><RefreshCw size={16} strokeWidth={1.8} aria-hidden="true" /></div>
             <div className="tip-content">
               <strong>Resale Limits</strong>
               <p>Each ticket has a maximum resale limit</p>
             </div>
           </div>
           <div className="tip-item">
-            <div className="tip-icon">📈</div>
+            <div className="tip-icon"><TrendingUp size={16} strokeWidth={1.8} aria-hidden="true" /></div>
             <div className="tip-content">
               <strong>Price Updates</strong>
               <p>Adjust prices based on demand and time</p>
@@ -751,28 +766,28 @@ const SellTickets = () => {
             className="btn btn-secondary"
             onClick={() => navigate('/marketplace/browse')}
           >
-            <span className="action-icon">🛒</span>
+            <span className="action-icon"><ShoppingBag size={16} strokeWidth={1.8} aria-hidden="true" /></span>
             Browse Market
           </button>
           <button 
             className="btn btn-secondary"
             onClick={() => navigate('/dashboard')}
           >
-            <span className="action-icon">📊</span>
+            <span className="action-icon"><BarChart3 size={16} strokeWidth={1.8} aria-hidden="true" /></span>
             Dashboard
           </button>
           <button 
             className="btn btn-secondary"
             onClick={() => navigate('/events')}
           >
-            <span className="action-icon">📅</span>
+            <span className="action-icon"><CalendarDays size={16} strokeWidth={1.8} aria-hidden="true" /></span>
             Buy More Tickets
           </button>
           <button 
             className="btn btn-secondary"
             onClick={() => navigate('/tickets')}
           >
-            <span className="action-icon">🎫</span>
+            <span className="action-icon"><Ticket size={16} strokeWidth={1.8} aria-hidden="true" /></span>
             View All Tickets
           </button>
         </div>

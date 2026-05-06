@@ -5,6 +5,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth }    from '../contexts/AuthContext';
 import { adminAPI }   from '../services/api.js';
 import { motion }     from 'framer-motion';
+import { Settings, BarChart3, CalendarDays, FileText, Users, CheckCircle2, Clock3, XCircle, Ticket, ShoppingBag, ShieldCheck, RefreshCw, Lock } from 'lucide-react';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const fmt = (addr) => addr ? `${addr.slice(0, 8)}...${addr.slice(-6)}` : '';
@@ -43,14 +44,14 @@ const AdminDashboard = () => {
           padding: '12px 20px', borderRadius: '10px',
           boxShadow: '0 4px 20px rgba(0,0,0,0.3)', fontSize: '14px',
         }}>
-          ✅ {toast}
+          <CheckCircle2 size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />{toast}
         </div>
       )}
 
       {/* Header */}
       <div style={{ marginBottom: '24px' }}>
         <h1 style={{ margin: 0, fontSize: '1.8rem', fontWeight: 700 }}>
-          ⚙️ Admin Dashboard
+          <Settings size={22} strokeWidth={1.8} style={{ marginRight: 8, verticalAlign: 'text-bottom' }} aria-hidden="true" />Admin Dashboard
         </h1>
         <p style={{ margin: '6px 0 0', color: 'var(--text-secondary, #94a3b8)', fontSize: '14px' }}>
           Signed in as <strong>{fmt(user?.wallet)}</strong> — Admin
@@ -60,11 +61,10 @@ const AdminDashboard = () => {
       {/* Tabs */}
       <div style={{ display: 'flex', gap: '8px', marginBottom: '24px', flexWrap: 'wrap' }}>
         {[
-          { id: 'analytics', label: '📊 Analytics' },
-          { id: 'events',    label: '📅 Event Approvals' },
-              { id: 'applications', label: '📝 Organizer Applications' },
-
-          { id: 'users',     label: '👥 Users' },
+          { id: 'analytics', label: 'Analytics' },
+          { id: 'events', label: 'Event Approvals' },
+          { id: 'applications', label: 'Organizer Applications' },
+          { id: 'users', label: 'Users' },
         ].map(tab => (
           <button
             key={tab.id}
@@ -77,6 +77,10 @@ const AdminDashboard = () => {
               transition: 'all 0.2s',
             }}
           >
+            {tab.id === 'analytics' && <BarChart3 size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />}
+            {tab.id === 'events' && <CalendarDays size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />}
+            {tab.id === 'applications' && <FileText size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />}
+            {tab.id === 'users' && <Users size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />}
             {tab.label}
           </button>
         ))}
@@ -109,18 +113,18 @@ const AnalyticsTab = () => {
   if (!data)   return <ErrorMsg msg="Failed to load analytics." />;
 
   const cards = [
-    { label: 'Total Users',       value: data.users.total,            icon: '👥', color: '#6366f1' },
-    { label: 'Organizers',        value: data.users.organizers,       icon: '🏢', color: '#10b981' },
-    { label: 'Blocked Users',     value: data.users.blocked,          icon: '🚫', color: '#ef4444' },
-    { label: 'New This Week',     value: data.users.recentWeek,       icon: '🆕', color: '#f59e0b' },
-    { label: 'Approved Events',   value: data.events.approved,        icon: '✅', color: '#10b981' },
-    { label: 'Pending Approval',  value: data.events.pending,         icon: '⏳', color: '#f59e0b' },
-    { label: 'Rejected Events',   value: data.events.rejected,        icon: '❌', color: '#ef4444' },
-    { label: 'Total Tickets',     value: data.tickets.total,          icon: '🎫', color: '#6366f1' },
-    { label: 'Active Tickets',    value: data.tickets.active,         icon: '✅', color: '#10b981' },
-    { label: 'Used Tickets',      value: data.tickets.used,           icon: '🏷️',  color: '#94a3b8' },
-    { label: 'Active Listings',   value: data.marketplace.activeListings, icon: '🛒', color: '#6366f1' },
-    { label: 'Total Listings',    value: data.marketplace.totalListings,  icon: '📋', color: '#94a3b8' },
+    { label: 'Total Users', value: data.users.total, icon: Users, color: '#6366f1' },
+    { label: 'Organizers', value: data.users.organizers, icon: Users, color: '#10b981' },
+    { label: 'Blocked Users', value: data.users.blocked, icon: Lock, color: '#ef4444' },
+    { label: 'New This Week', value: data.users.recentWeek, icon: RefreshCw, color: '#f59e0b' },
+    { label: 'Approved Events', value: data.events.approved, icon: CheckCircle2, color: '#10b981' },
+    { label: 'Pending Approval', value: data.events.pending, icon: Clock3, color: '#f59e0b' },
+    { label: 'Rejected Events', value: data.events.rejected, icon: XCircle, color: '#ef4444' },
+    { label: 'Total Tickets', value: data.tickets.total, icon: Ticket, color: '#6366f1' },
+    { label: 'Active Tickets', value: data.tickets.active, icon: CheckCircle2, color: '#10b981' },
+    { label: 'Used Tickets', value: data.tickets.used, icon: ShieldCheck, color: '#94a3b8' },
+    { label: 'Active Listings', value: data.marketplace.activeListings, icon: ShoppingBag, color: '#6366f1' },
+    { label: 'Total Listings', value: data.marketplace.totalListings, icon: FileText, color: '#94a3b8' },
   ];
 
   return (
@@ -146,7 +150,7 @@ const AnalyticsTab = () => {
               textAlign: 'center',
             }}
           >
-            <div style={{ fontSize: '28px', marginBottom: '8px' }}>{card.icon}</div>
+            <div style={{ fontSize: '28px', marginBottom: '8px' }}><card.icon size={22} strokeWidth={1.8} aria-hidden="true" /></div>
             <div style={{ fontSize: '2rem', fontWeight: 700, color: card.color }}>
               {card.value}
             </div>

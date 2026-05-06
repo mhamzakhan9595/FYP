@@ -5,6 +5,21 @@ import { motion } from 'framer-motion';
 import { eventsAPI, marketplaceAPI } from '../services/api.js';
 import blockchainService from '../services/blockchain.js';
 import { sanitizeText } from '../utils/formValidation.js';
+import {
+  Wallet,
+  Store,
+  CheckCircle2,
+  RefreshCw,
+  Search,
+  Zap,
+  User,
+  Trash2,
+  ShoppingBag,
+  Eye,
+  ShieldCheck,
+  MapPin,
+  Sparkles,
+} from 'lucide-react';
 import "../AvailableEvents.css";
 import "../Common.css";
 import "../TicketDesignSystem.css";
@@ -238,7 +253,7 @@ const BrowseListings = () => {
             <>
               {realBalance && (
                 <div className="balance-display">
-                  <span className="balance-icon">💰</span>
+                  <span className="balance-icon"><Wallet size={16} strokeWidth={1.8} aria-hidden="true" /></span>
                   Balance: {realBalance} ETH
                 </div>
               )}
@@ -246,7 +261,7 @@ const BrowseListings = () => {
                 className="btn btn-primary"
                 onClick={() => navigate('/marketplace/sell')}
               >
-                <span className="btn-icon">💰</span>
+                <span className="btn-icon"><Wallet size={16} strokeWidth={1.8} aria-hidden="true" /></span>
                 Sell Tickets
               </button>
             </>
@@ -268,28 +283,28 @@ const BrowseListings = () => {
       <div className="marketplace-stats-overview card">
         <div className="stats-grid">
           <div className="stat-card">
-            <div className="stat-icon">🏪</div>
+            <div className="stat-icon"><Store size={18} strokeWidth={1.8} aria-hidden="true" /></div>
             <div className="stat-content">
               <div className="stat-value">{stats.total}</div>
               <div className="stat-label">Total Listings</div>
             </div>
           </div>
           <div className="stat-card">
-            <div className="stat-icon">✅</div>
+            <div className="stat-icon"><CheckCircle2 size={18} strokeWidth={1.8} aria-hidden="true" /></div>
             <div className="stat-content">
               <div className="stat-value">{stats.active}</div>
               <div className="stat-label">Active</div>
             </div>
           </div>
           <div className="stat-card">
-            <div className="stat-icon">💰</div>
+            <div className="stat-icon"><Wallet size={18} strokeWidth={1.8} aria-hidden="true" /></div>
             <div className="stat-content">
               <div className="stat-value">{stats.averagePrice} ETH</div>
               <div className="stat-label">Average Price</div>
             </div>
           </div>
           <div className="stat-card">
-            <div className="stat-icon">🔄</div>
+            <div className="stat-icon"><RefreshCw size={18} strokeWidth={1.8} aria-hidden="true" /></div>
             <div className="stat-content">
               <div className="stat-value" onClick={fetchListings} style={{cursor: 'pointer'}}>
                 Refresh
@@ -311,7 +326,7 @@ const BrowseListings = () => {
               onChange={(e) => setSearch(sanitizeText(e.target.value, { maxLength: 80 }))}
               className="search-input"
             />
-            <span className="search-icon">🔍</span>
+            <span className="search-icon"><Search size={14} strokeWidth={1.8} aria-hidden="true" /></span>
           </div>
           
           <div className="filters-row">
@@ -374,7 +389,7 @@ const BrowseListings = () => {
                 </>
               ) : (
                 <>
-                  <span className="btn-icon">🔄</span>
+                  <span className="btn-icon"><RefreshCw size={14} strokeWidth={1.8} aria-hidden="true" /></span>
                   Refresh
                 </>
               )}
@@ -385,7 +400,7 @@ const BrowseListings = () => {
         {filteredListings.length === 0 ? (
           <div className="empty-state card ticket-empty-state">
             <div className="empty-icon">
-              {search || Object.values(filters).some(f => f !== true) ? '🔍' : '🏪'}
+              {search || Object.values(filters).some(f => f !== true) ? <Search size={34} strokeWidth={1.8} aria-hidden="true" /> : <Store size={34} strokeWidth={1.8} aria-hidden="true" />}
             </div>
             <p className="empty-title">
               {search ? 'No listings match your search' : 'No tickets available'}
@@ -429,16 +444,16 @@ const BrowseListings = () => {
                   <div className="listing-header">
                     <div className="listing-badge-row">
                       <span className="listing-badge verified">
-                        <span className="badge-icon">✅</span>
+                        <span className="badge-icon"><CheckCircle2 size={12} strokeWidth={1.8} aria-hidden="true" /></span>
                         Verified
                       </span>
                       <span className="listing-badge status">
-                        <span className="badge-icon">⚡</span>
+                        <span className="badge-icon"><Zap size={12} strokeWidth={1.8} aria-hidden="true" /></span>
                         Active
                       </span>
                       {isOwnListing && (
                         <span className="listing-badge own">
-                          <span className="badge-icon">👤</span>
+                          <span className="badge-icon"><User size={12} strokeWidth={1.8} aria-hidden="true" /></span>
                           Your Listing
                         </span>
                       )}
@@ -454,12 +469,12 @@ const BrowseListings = () => {
                     
                     <div className="listing-event-card">
                       <p className="listing-event" title={listing.eventName || `Event #${listing.eventId || 'N/A'}`}>
-                        <span className="event-icon">🎵</span>
+                        <span className="event-icon"><Sparkles size={12} strokeWidth={1.8} aria-hidden="true" /></span>
                         <span className="listing-event-name">{listing.eventName || `Event #${listing.eventId || 'N/A'}`}</span>
                       </p>
                       {listing.eventVenue && (
                         <p className="listing-event-venue" title={listing.eventVenue}>
-                          📍 <span>{listing.eventVenue}</span>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><MapPin size={12} strokeWidth={1.8} aria-hidden="true" /><span>{listing.eventVenue}</span></span>
                         </p>
                       )}
                     </div>
@@ -469,7 +484,7 @@ const BrowseListings = () => {
                         <div className="detail-item">
                           <div className="detail-label">Seller</div>
                           <div className="detail-value seller-address">
-                            <span className="address-icon">👤</span>
+                            <span className="address-icon"><User size={12} strokeWidth={1.8} aria-hidden="true" /></span>
                             {formatAddress(listing.seller)}
                           </div>
                         </div>
@@ -505,7 +520,7 @@ const BrowseListings = () => {
                         onClick={() => handleCancelListing(listing.tokenId)}
                         disabled={loading && activeListingAction === listing.tokenId}
                       >
-                        <span className="btn-icon">🗑️</span>
+                        <span className="btn-icon"><Trash2 size={14} strokeWidth={1.8} aria-hidden="true" /></span>
                         Cancel Listing
                       </button>
                     ) : (
@@ -523,7 +538,7 @@ const BrowseListings = () => {
                           'Connect Wallet to Buy'
                         ) : (
                           <>
-                            <span className="btn-icon">🛒</span>
+                            <span className="btn-icon"><ShoppingBag size={14} strokeWidth={1.8} aria-hidden="true" /></span>
                             Buy for {formatPrice(listing.price)} ETH
                           </>
                         )}
@@ -534,7 +549,7 @@ const BrowseListings = () => {
                       className="btn btn-outline"
                       onClick={() => navigate(`/tickets?tokenId=${listing.tokenId}`)}
                     >
-                      <span className="btn-icon">👁️</span>
+                      <span className="btn-icon"><Eye size={14} strokeWidth={1.8} aria-hidden="true" /></span>
                       View Details
                     </button>
                   </div>
@@ -547,31 +562,31 @@ const BrowseListings = () => {
 
       {/* Marketplace Tips */}
       <div className="marketplace-tips card">
-        <h4>🎯 Marketplace Tips</h4>
+        <h4>Marketplace Tips</h4>
         <div className="tips-grid">
           <div className="tip-item">
-            <div className="tip-icon">✅</div>
+            <div className="tip-icon"><CheckCircle2 size={16} strokeWidth={1.8} aria-hidden="true" /></div>
             <div className="tip-content">
               <strong>Verified Listings</strong>
               <p>All listings are verified on-chain for authenticity</p>
             </div>
           </div>
           <div className="tip-item">
-            <div className="tip-icon">🛡️</div>
+            <div className="tip-icon"><ShieldCheck size={16} strokeWidth={1.8} aria-hidden="true" /></div>
             <div className="tip-content">
               <strong>Secure Transactions</strong>
               <p>Smart contracts ensure safe ticket transfers</p>
             </div>
           </div>
           <div className="tip-item">
-            <div className="tip-icon">💰</div>
+            <div className="tip-icon"><Wallet size={16} strokeWidth={1.8} aria-hidden="true" /></div>
             <div className="tip-content">
               <strong>Royalty Protection</strong>
               <p>Original organizers earn royalties on resales</p>
             </div>
           </div>
           <div className="tip-item">
-            <div className="tip-icon">⚡</div>
+            <div className="tip-icon"><Zap size={16} strokeWidth={1.8} aria-hidden="true" /></div>
             <div className="tip-content">
               <strong>Instant Delivery</strong>
               <p>Tickets transfer immediately after purchase</p>

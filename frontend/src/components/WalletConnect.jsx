@@ -15,6 +15,7 @@ import React, { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { Ticket, AlertTriangle, XCircle, CheckCircle2 } from 'lucide-react';
 
 const WalletConnect = () => {
   const { login, loading, backendStatus } = useAuth();
@@ -47,7 +48,7 @@ const WalletConnect = () => {
     >
       {/* Header */}
       <div style={{ marginBottom: '2rem' }}>
-        <div style={{ fontSize: '4rem', marginBottom: '1rem' }}>🎫</div>
+        <div style={{ marginBottom: '1rem' }}><Ticket size={56} strokeWidth={1.8} aria-hidden="true" /></div>
         <h1 style={{ fontSize: '2rem', marginBottom: '0.5rem' }}>BlockPass</h1>
         <p style={{ color: '#666', fontSize: '1rem' }}>NFT Event Ticketing Platform</p>
       </div>
@@ -58,7 +59,7 @@ const WalletConnect = () => {
           background: '#fff3cd', border: '1px solid #ffeaa7', borderRadius: '8px',
           padding: '1rem', marginBottom: '1.5rem', color: '#856404',
         }}>
-          <strong>⚠️ Backend Server Unavailable</strong>
+          <strong><AlertTriangle size={16} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />Backend Server Unavailable</strong>
           <p style={{ marginTop: '0.5rem', fontSize: '0.9rem' }}>
             Please make sure the backend server is running on port 3001
           </p>
@@ -71,7 +72,7 @@ const WalletConnect = () => {
           background: '#f8d7da', border: '1px solid #f5c6cb', borderRadius: '8px',
           padding: '1rem', marginBottom: '1.5rem', color: '#721c24',
         }}>
-          <strong>❌ Connection Error</strong>
+          <strong><XCircle size={16} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />Connection Error</strong>
           <p style={{ marginTop: '0.5rem' }}>{error}</p>
         </div>
       )}
@@ -141,17 +142,17 @@ const WalletConnect = () => {
         <p style={{ fontWeight: '600', marginBottom: '0.5rem' }}>Requirements:</p>
         <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
           <li style={{ display: 'flex', alignItems: 'center', marginBottom: '0.25rem' }}>
-            <span style={{ marginRight: '0.5rem' }}>{window.ethereum ? '✅' : '❌'}</span>
+            <span style={{ marginRight: '0.5rem' }}>{window.ethereum ? <CheckCircle2 size={14} strokeWidth={1.8} aria-hidden="true" /> : <XCircle size={14} strokeWidth={1.8} aria-hidden="true" />}</span>
             MetaMask installed
           </li>
           {/* FIX (ISSUE-09/17): Was "Hardhat Network (1337)".
               Hardhat local is chain ID 31337 (0x7A69). 1337 is wrong (Ganache). */}
           <li style={{ display: 'flex', alignItems: 'center', marginBottom: '0.25rem' }}>
-            <span style={{ marginRight: '0.5rem' }}>✅</span>
+            <span style={{ marginRight: '0.5rem' }}><CheckCircle2 size={14} strokeWidth={1.8} aria-hidden="true" /></span>
             Hardhat Network (31337 / 0x7A69)
           </li>
           <li style={{ display: 'flex', alignItems: 'center' }}>
-            <span style={{ marginRight: '0.5rem' }}>{backendStatus ? '✅' : '❌'}</span>
+            <span style={{ marginRight: '0.5rem' }}>{backendStatus ? <CheckCircle2 size={14} strokeWidth={1.8} aria-hidden="true" /> : <XCircle size={14} strokeWidth={1.8} aria-hidden="true" />}</span>
             Backend server running
           </li>
         </ul>

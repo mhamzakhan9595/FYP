@@ -26,6 +26,7 @@
 import React, { useState, useEffect } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { qrAPI } from '../services/api.js'; // FIX: was `import axios from 'axios'`
+import { MapPin, CalendarDays, XCircle, Ticket, RefreshCw } from 'lucide-react';
 import '../TicketDesignSystem.css';
 
 const TicketCard = ({ ticket, eventInfo, onRefresh }) => {
@@ -124,13 +125,13 @@ const TicketCard = ({ ticket, eventInfo, onRefresh }) => {
               </div>
               {eventInfo.venue && (
                 <div className="detail-value ticket-venue-line" title={eventInfo.venue}>
-                  <span className="ticket-venue-icon">📍</span>
+                  <span className="ticket-venue-icon"><MapPin size={12} strokeWidth={1.8} aria-hidden="true" /></span>
                   {eventInfo.venue}
                 </div>
               )}
               {eventInfo.date && (
                 <div className="ticket-subtle">
-                  🗓 {formatDate(eventInfo.date)}
+                  <CalendarDays size={12} strokeWidth={1.8} style={{ marginRight: 4 }} aria-hidden="true" />{formatDate(eventInfo.date)}
                 </div>
               )}
             </div>
@@ -164,7 +165,7 @@ const TicketCard = ({ ticket, eventInfo, onRefresh }) => {
       {/* QR Code Section */}
       {ticket.isUsed ? (
         <div className="ticket-qr-panel used-notice">
-          <div className="empty-icon">✗</div>
+          <div className="empty-icon"><XCircle size={32} strokeWidth={1.8} aria-hidden="true" /></div>
           <p className="empty-title">
             Ticket Already Used
           </p>
@@ -201,7 +202,7 @@ const TicketCard = ({ ticket, eventInfo, onRefresh }) => {
             </div>
           ) : (
             <div>
-              <div className="empty-icon">🎫</div>
+              <div className="empty-icon"><Ticket size={32} strokeWidth={1.8} aria-hidden="true" /></div>
               <p className="empty-title">
                 QR Code not available
               </p>
@@ -240,7 +241,7 @@ const TicketCard = ({ ticket, eventInfo, onRefresh }) => {
             disabled={loading}
             style={{ width: '100%', padding: '0.75rem 1.5rem' }}
           >
-            <span style={{ marginRight: '0.5rem' }}>🔄</span>
+            <span style={{ marginRight: '0.5rem' }}><RefreshCw size={14} strokeWidth={1.8} aria-hidden="true" /></span>
             Refresh QR Code
           </button>
         </div>
