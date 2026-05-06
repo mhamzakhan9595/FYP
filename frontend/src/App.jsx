@@ -19,6 +19,7 @@ import EventManagement       from './components/EventManagement';
 import BrowseListings        from './components/BrowseListings';
 import SellTickets           from './components/SellTickets';
 import AdminDashboard        from './components/AdminDashboard';     // NEW
+import AnalyticsDashboard    from './components/AnalyticsDashboard';
 import './App.css';
 import OrganizerApplication from './components/OrganizerApplication';
 function App() {
@@ -124,6 +125,11 @@ function App() {
         <SellTickets />
     </MainLayout>
 } />
+              <Route path="/analytics" element={
+                <MainLayout isSidebarCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar}>
+                  <AnalyticsDashboard />
+                </MainLayout>
+              } />
 
               {/* ── Admin only ───────────────────────────────────── */}
               <Route path="/admin" element={

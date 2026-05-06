@@ -68,26 +68,37 @@ const BrowseListings = () => {
         eventMap[String(event.eventId)] = event;
       });
       
-      // Verify each listing on-chain
+      // Verify each listing on-chain. If direct RPC checks fail, keep cache data
+      // so newly listed tickets still appear instead of being hidden.
       const verifiedListings = [];
       for (const listing of listingsResponse.listings || []) {
         try {
-          const onChainListing = await blockchainService.getListing(listing.tokenId);
-          if (onChainListing && onChainListing.active) {
-            const resolvedEventId = listing.eventId ?? await blockchainService.getEventId(listing.tokenId);
-            const eventDetails = eventMap[String(resolvedEventId)] || {};
-            verifiedListings.push({
-              ...listing,
-              eventId: resolvedEventId,
-              eventName: listing.eventName || eventDetails.name || null,
-              eventVenue: listing.eventVenue || eventDetails.venue || null,
-              eventDate: listing.eventDate || eventDetails.date || null,
-              verified: true,
-              onChainData: onChainListing
-            });
-          }
+          const cachedOnChain = listing.blockchainVerified || null;
+          const directOnChain = await blockchainService.getListing(listing.tokenId).catch(() => null);
+          const onChainListing = directOnChain || cachedOnChain;
+          const isActive = Boolean(onChainListing?.active ?? listing.active);
+          if (!isActive) continue;
+
+          const resolvedEventId = listing.eventId ?? await blockchainService.getEventId(listing.tokenId).catch(() => null);
+          const eventDetails = eventMap[String(resolvedEventId)] || {};
+          verifiedListings.push({
+            ...listing,
+            eventId: resolvedEventId,
+            eventName: listing.eventName || eventDetails.name || null,
+            eventVenue: listing.eventVenue || eventDetails.venue || null,
+            eventDate: listing.eventDate || eventDetails.date || null,
+            verified: true,
+            onChainData: onChainListing || { active: listing.active }
+          });
         } catch (error) {
           console.error(`Error verifying listing ${listing.tokenId}:`, error);
+          if (listing.active) {
+            verifiedListings.push({
+              ...listing,
+              verified: false,
+              onChainData: { active: true }
+            });
+          }
         }
       }
       

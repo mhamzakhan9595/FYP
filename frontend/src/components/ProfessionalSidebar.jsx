@@ -7,6 +7,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { ticketsAPI }      from '../services/api.js';
 import blockchainService   from '../services/blockchain.js';
 import {
+  Activity,
   BarChart3,
   CalendarDays,
   Ticket,
@@ -34,6 +35,7 @@ const ProfessionalSidebar = ({ isCollapsed = false, onToggleCollapse }) => {
   // Each item has a `roles` array. Items are shown only when userRole is in that array.
   const ALL_MENU_ITEMS = [
     { id: 'dashboard', icon: BarChart3, label: 'Dashboard', path: '/dashboard', roles: ['user', 'organizer', 'admin'] },
+    { id: 'analytics', icon: Activity, label: 'Analytics', path: '/analytics', roles: ['user', 'organizer', 'admin'] },
     { id: 'events', icon: CalendarDays, label: 'Browse Events', path: '/events', roles: ['user', 'organizer', 'admin'] },
     { id: 'tickets', icon: Ticket, label: 'My Tickets', path: '/tickets', roles: ['user', 'organizer', 'admin'] },
     { id: 'marketplace', icon: ShoppingBag, label: 'Marketplace', path: '/marketplace/browse', roles: ['user', 'organizer', 'admin'] },

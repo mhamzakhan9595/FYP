@@ -178,7 +178,7 @@ const Dashboard = () => {
       title: 'Analytics',
       description: 'View insights & reports',
       icon: BarChart3,
-      path: '#',
+      path: '/analytics',
       color: 'dark',
       count: 0
     }
@@ -305,8 +305,8 @@ const Dashboard = () => {
               className={`action-card ${action.color}`}
               whileHover={{ scale: 1.02, y: -4 }}
               whileTap={{ scale: 0.98 }}
-              onClick={() => action.path !== '#' && navigate(action.path)}
-              style={{ cursor: action.path !== '#' ? 'pointer' : 'default' }}
+              onClick={() => navigate(action.path)}
+              style={{ cursor: 'pointer' }}
             >
               <div className="action-header">
                 <div className="action-icon"><action.icon size={18} strokeWidth={1.8} aria-hidden="true" /></div>
