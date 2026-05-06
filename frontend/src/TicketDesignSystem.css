@@ -152,6 +152,35 @@
   font-weight: 600;
 }
 
+.ticket-ui .sell-ticket-card .ticket-meta .meta-item {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 0.35rem;
+  margin-bottom: 0.45rem;
+}
+
+.ticket-ui .sell-ticket-card .ticket-meta .meta-item:last-child {
+  margin-bottom: 0;
+}
+
+.ticket-ui .sell-ticket-card .ticket-meta .meta-label {
+  line-height: 1.2;
+  margin: 0;
+}
+
+.ticket-ui .sell-ticket-card .ticket-meta .meta-value {
+  line-height: 1.25;
+}
+
+.ticket-ui .ticket-event-name {
+  display: inline-block;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .ticket-ui .listing-price .price-value,
 .ticket-ui .ticket-price-value {
   font-size: 1.45rem;

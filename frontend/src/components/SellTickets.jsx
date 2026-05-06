@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ticketsAPI } from '../services/api.js';
+import { eventsAPI, ticketsAPI } from '../services/api.js';
 import blockchainService from '../services/blockchain.js';
 import "../AvailableEvents.css";
 import "../Common.css";
@@ -19,6 +19,7 @@ const SellTickets = () => {
   const [filter, setFilter] = useState('available'); // 'available', 'listed', 'all'
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [priceInputs, setPriceInputs] = useState({});
+  const [eventNameMap, setEventNameMap] = useState({});
 
   useEffect(() => {
     if (user?.wallet) {
@@ -41,8 +42,16 @@ const SellTickets = () => {
   const fetchTickets = async () => {
     try {
       setLoading(true);
-      const ticketsResponse = await ticketsAPI.getOwnedTickets(user.wallet);
+      const [ticketsResponse, eventsResponse] = await Promise.all([
+        ticketsAPI.getOwnedTickets(user.wallet),
+        eventsAPI.getEvents(),
+      ]);
       const userTickets = ticketsResponse.tickets || [];
+      const eventMap = {};
+      (eventsResponse.events || []).forEach((event) => {
+        eventMap[String(event.eventId)] = event.name;
+      });
+      setEventNameMap(eventMap);
       
       // Check which tickets are already listed
       const ticketsWithListingStatus = await Promise.all(
@@ -464,6 +473,15 @@ const SellTickets = () => {
                   </div>
                   
                   <div className="ticket-meta">
+                    <div className="meta-item">
+                      <span className="meta-label">Event Name</span>
+                      <span
+                        className="meta-value ticket-event-name"
+                        title={eventNameMap[String(ticket.eventId)] || ticket.eventName || `Event #${ticket.eventId}`}
+                      >
+                        {eventNameMap[String(ticket.eventId)] || ticket.eventName || `Event #${ticket.eventId}`}
+                      </span>
+                    </div>
                     <div className="meta-item">
                       <span className="meta-label">Event ID</span>
                       <span className="meta-value">#{ticket.eventId}</span>
