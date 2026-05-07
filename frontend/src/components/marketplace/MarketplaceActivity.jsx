@@ -76,38 +76,38 @@ const MarketplaceActivity = () => {
 
       {error && <div className="error-message">{error}</div>}
 
-      <div className="card" style={{ padding: 0, overflow: 'hidden', borderRadius: 12 }}>
+      <div className="card mp-activity-card">
         {loading ? (
           <div className="mp-skeleton" style={{ margin: 16, minHeight: 200 }} />
         ) : rows.length === 0 ? (
-          <div className="ticket-empty-state" style={{ padding: '2.5rem', textAlign: 'center', color: '#94a3b8' }}>
+          <div className="ticket-empty-state" style={{ padding: '2.5rem', textAlign: 'center', color: '#176be1' }}>
             <Activity size={36} strokeWidth={1.8} style={{ marginBottom: 8 }} />
             <p>No listing activity to show.</p>
           </div>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8125rem' }}>
+          <div className="mp-activity-table-wrap">
+            <table className="mp-activity-table">
               <thead>
-                <tr style={{ textAlign: 'left', background: 'rgba(15,23,42,0.6)', color: '#94a3b8' }}>
-                  <th style={{ padding: '10px 12px' }}>Event</th>
-                  <th style={{ padding: '10px 12px' }}>Venue</th>
-                  <th style={{ padding: '10px 12px' }}>Price</th>
-                  <th style={{ padding: '10px 12px' }}>Seller</th>
-                  <th style={{ padding: '10px 12px' }}>Listed</th>
-                  <th style={{ padding: '10px 12px' }}>Token</th>
+                <tr>
+                  <th>Event</th>
+                  <th>Venue</th>
+                  <th>Price</th>
+                  <th>Seller</th>
+                  <th>Listed</th>
+                  <th>Token</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((l) => (
-                  <tr key={`${l.tokenId}-${l.createdAt}`} style={{ borderTop: '1px solid rgba(148,163,184,0.15)', color: '#e2e8f0' }}>
-                    <td style={{ padding: '10px 12px', fontWeight: 600 }}>{l.eventName || '—'}</td>
-                    <td style={{ padding: '10px 12px', color: '#94a3b8' }}>{l.eventVenue || '—'}</td>
-                    <td style={{ padding: '10px 12px' }}>{parseFloat(l.price || 0).toFixed(4)} ETH</td>
-                    <td style={{ padding: '10px 12px' }}>{formatAddr(l.seller)}</td>
-                    <td style={{ padding: '10px 12px', color: '#94a3b8' }}>
+                  <tr  key={`${l.tokenId}-${l.createdAt}`}>
+                    <td style={{ color: '#070707' }}>{l.eventName || '—'}</td>
+                    <td style={{ color: '#070707' }}>{l.eventVenue || '—'}</td>
+                    <td style={{ color: '#010101' }}>{parseFloat(l.price || 0).toFixed(4)} ETH</td>
+                    <td style={{ color: '#070707' }}>{formatAddr(l.seller)}</td>
+                    <td style={{ color: '#070707' }}>
                       {l.createdAt ? new Date(l.createdAt).toLocaleString() : '—'}
                     </td>
-                    <td style={{ padding: '10px 12px' }}>
+                    <td>
                       <button type="button" className="btn btn-outline" style={{ padding: '2px 8px', fontSize: '0.75rem' }} onClick={() => navigate('/marketplace/browse')}>
                         #{l.tokenId}
                       </button>

@@ -30,11 +30,12 @@ const ProfessionalNavbar = () => {
 
   const navItems = [
     { id: 'dashboard', label: 'Dashboard', icon: BarChart3, path: '/dashboard', roles: ['user', 'organizer', 'admin'] },
-    { id: 'tickets', label: 'My Tickets', icon: Ticket, path: '/tickets', roles: ['user', 'organizer', 'admin'] },
-    { id: 'events', label: 'Events', icon: CalendarDays, path: '/events', roles: ['user', 'organizer', 'admin'] },
-    { id: 'marketplace', label: 'Marketplace', icon: ShoppingBag, path: '/marketplace', roles: ['user', 'organizer', 'admin'] },
+        { id: 'organizer', label: 'Organizer Hub', icon: Briefcase, path: '/organizer', roles: ['organizer', 'admin'] },
     { id: 'organizer-events', label: 'My Events', icon: CalendarDays, path: '/organizer/events', roles: ['organizer', 'admin'] },
-    { id: 'organizer', label: 'Organizer', icon: Briefcase, path: '/organizer', roles: ['organizer', 'admin'] },
+    { id: 'tickets', label: 'My Tickets', icon: Ticket, path: '/tickets', roles: ['user', 'organizer', 'admin'] },
+   // { id: 'events', label: 'ALL Events', icon: CalendarDays, path: '/events', roles: ['user', 'organizer', 'admin'] },
+        { id: 'marketplace', label: 'Marketplace', icon: ShoppingBag, path: '/marketplace', roles: ['user', 'organizer', 'admin'] },
+
   ];
 
   const visibleNavItems = navItems.filter((item) => !userRole || item.roles.includes(userRole));

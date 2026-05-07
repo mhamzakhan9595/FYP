@@ -73,13 +73,40 @@ function App() {
 
               <Route path="/tickets" element={
                 <MainLayout isSidebarCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar}>
-                  <MyTickets />
+                  <MyTickets mode="chooser" />
+                </MainLayout>
+              } />
+
+              <Route path="/tickets/upcoming" element={
+                <MainLayout isSidebarCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar}>
+                  <MyTickets mode="upcoming" />
+                </MainLayout>
+              } />
+
+              <Route path="/tickets/past" element={
+                <MainLayout isSidebarCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar}>
+                  <MyTickets mode="past" />
+                </MainLayout>
+              } />
+              <Route path="/tickets/event/:eventId" element={
+                <MainLayout isSidebarCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar}>
+                  <MyTickets mode="event" />
                 </MainLayout>
               } />
 
               <Route path="/events" element={
                 <MainLayout isSidebarCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar}>
-                  <AvailableEvents />
+                  <AvailableEvents mode="chooser" />
+                </MainLayout>
+              } />
+              <Route path="/events/upcoming" element={
+                <MainLayout isSidebarCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar}>
+                  <AvailableEvents mode="upcoming" pageTitle="Upcoming / Ongoing Events" />
+                </MainLayout>
+              } />
+              <Route path="/events/past" element={
+                <MainLayout isSidebarCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar}>
+                  <AvailableEvents mode="past" pageTitle="Past Events Archive" />
                 </MainLayout>
               } />
 
@@ -96,18 +123,43 @@ function App() {
                 </MainLayout>
               }>
                 <Route index element={<MarketplaceHub />} />
-                <Route path="browse" element={<BrowseListings />} />
+                <Route path="browse" element={<BrowseListings showSegmentChooser />} />
+                <Route path="browse/official" element={<BrowseListings forcedListingType="official" />} />
+                <Route path="browse/official/event/:eventId" element={<BrowseListings forcedListingType="official" />} />
+                <Route path="browse/resale" element={<BrowseListings forcedListingType="resale" />} />
+                <Route path="browse/resale/event/:eventId" element={<BrowseListings forcedListingType="resale" />} />
                 <Route path="listings" element={<Navigate to="/marketplace/browse" replace />} />
                 <Route path="events" element={
                   <AvailableEvents
                     eventDetailBasePath="/marketplace/event"
                     pageTitle="Discover events"
                     pageSubtitle="Browse drops, venues, and resale in one connected flow."
+                    mode="chooser"
+                  />
+                } />
+                <Route path="events/upcoming" element={
+                  <AvailableEvents
+                    eventDetailBasePath="/marketplace/event"
+                    pageTitle="Discover events · Upcoming / Ongoing"
+                    pageSubtitle="Browse drops, venues, and resale in one connected flow."
+                    mode="upcoming"
+                  />
+                } />
+                <Route path="events/past" element={
+                  <AvailableEvents
+                    eventDetailBasePath="/marketplace/event"
+                    pageTitle="Discover events · Past Archive"
+                    pageSubtitle="Browse drops, venues, and resale in one connected flow."
+                    mode="past"
                   />
                 } />
                 <Route path="event/:eventId" element={<EventDetailPage />} />
-                <Route path="sell" element={<SellTickets />} />
+                <Route path="sell" element={<SellTickets mode="upcoming" />} />
+                <Route path="sell/upcoming" element={<SellTickets mode="upcoming" />} />
+                <Route path="sell/past" element={<Navigate to="/marketplace/sell/upcoming" replace />} />
+                <Route path="sell/event/:eventId" element={<SellTickets mode="event" />} />
                 <Route path="my-listings" element={<BrowseListings myListingsOnly />} />
+                <Route path="my-listings/event/:eventId" element={<BrowseListings myListingsOnly />} />
                 <Route path="activity" element={<MarketplaceActivity />} />
                 <Route path="analytics" element={<Navigate to="/analytics" replace />} />
               </Route>
@@ -129,7 +181,23 @@ function App() {
               <Route path="/organizer/events" element={
                 <MainLayout isSidebarCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar}>
                   <RoleRoute allowedRoles={['organizer', 'admin']}>
-                    <MyEvents />
+                    <MyEvents mode="chooser" />
+                  </RoleRoute>
+                </MainLayout>
+              } />
+
+              <Route path="/organizer/events/upcoming" element={
+                <MainLayout isSidebarCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar}>
+                  <RoleRoute allowedRoles={['organizer', 'admin']}>
+                    <MyEvents mode="upcoming" />
+                  </RoleRoute>
+                </MainLayout>
+              } />
+
+              <Route path="/organizer/events/past" element={
+                <MainLayout isSidebarCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar}>
+                  <RoleRoute allowedRoles={['organizer', 'admin']}>
+                    <MyEvents mode="past" />
                   </RoleRoute>
                 </MainLayout>
               } />

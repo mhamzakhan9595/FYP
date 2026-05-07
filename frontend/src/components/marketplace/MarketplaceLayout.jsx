@@ -14,15 +14,15 @@ import './MarketplaceLayout.css';
 
 const nav = [
   { to: '/marketplace', end: true, label: 'Hub', icon: LayoutGrid },
-  { to: '/marketplace/browse', end: false, label: 'Resale', icon: Search },
+  { to: '/marketplace/browse', end: false, label: 'Buy Ticket', icon: Search },
   {
     to: '/marketplace/events',
     end: false,
-    label: 'Events',
+    label: 'All Events',
     icon: CalendarDays,
     isActivePath: (p) => p === '/marketplace/events' || /^\/marketplace\/event\//.test(p),
   },
-  { to: '/marketplace/sell', end: false, label: 'Sell', icon: Tag },
+  { to: '/marketplace/sell', end: false, label: 'Sell Tickets', icon: Tag },
   { to: '/marketplace/my-listings', end: false, label: 'My listings', icon: ListOrdered },
   { to: '/marketplace/activity', end: false, label: 'Activity', icon: Activity },
 ];

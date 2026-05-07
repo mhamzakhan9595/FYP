@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { eventsAPI, ticketsAPI } from '../services/api.js';
 import blockchainService from '../services/blockchain.js';
@@ -23,9 +23,15 @@ import {
 import "../AvailableEvents.css";
 import "../Common.css";
 import "../TicketDesignSystem.css";
-const SellTickets = () => {
+import "../ResaleDiscovery.css";
+import ExpandingEventCards from './ui/ExpandingEventCards';
+
+const SellTickets = ({
+  mode = 'upcoming', // upcoming | event
+} = {}) => {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const { eventId: routeEventId } = useParams();
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selling, setSelling] = useState(false);
@@ -38,7 +44,9 @@ const SellTickets = () => {
   const [priceErrors, setPriceErrors] = useState({});
   const [activeTokenAction, setActiveTokenAction] = useState(null);
   const [eventNameMap, setEventNameMap] = useState({});
+  const [eventDetailsMap, setEventDetailsMap] = useState({});
   const [selectedEventKey, setSelectedEventKey] = useState('');
+  const isEventMode = mode === 'event' && Boolean(routeEventId);
 
   useEffect(() => {
     if (user?.wallet) {
@@ -67,10 +75,13 @@ const SellTickets = () => {
       ]);
       const userTickets = ticketsResponse.tickets || [];
       const eventMap = {};
+      const eventDetails = {};
       (eventsResponse.events || []).forEach((event) => {
         eventMap[String(event.eventId)] = event.name;
+        eventDetails[String(event.eventId)] = event;
       });
       setEventNameMap(eventMap);
+      setEventDetailsMap(eventDetails);
       
       // Check which tickets are already listed
       const ticketsWithListingStatus = await Promise.all(
@@ -271,13 +282,30 @@ const SellTickets = () => {
     return true; // 'all'
   });
 
-  const groupedTickets = filteredTickets.reduce((acc, ticket) => {
+  const now = new Date();
+  const timelineTickets = filteredTickets.filter((ticket) => {
+    if (isEventMode) {
+      return String(ticket.eventId) === String(routeEventId);
+    }
+    if (mode === 'upcoming') {
+      const ev = eventDetailsMap[String(ticket.eventId)];
+      if (!ev?.date) return true;
+      return new Date(ev.date) > now;
+    }
+    // Past-event selling is intentionally disabled.
+    return true;
+  });
+
+  const groupedTickets = timelineTickets.reduce((acc, ticket) => {
     const name = eventNameMap[String(ticket.eventId)] || ticket.eventName || `Event #${ticket.eventId}`;
     const key = `${ticket.eventId ?? 'unknown'}::${name}`;
+    const details = eventDetailsMap[String(ticket.eventId)] || {};
     if (!acc[key]) {
       acc[key] = {
         eventId: ticket.eventId,
         eventName: name,
+        eventVenue: details.venue || null,
+        eventDate: details.date || null,
         items: [],
       };
     }
@@ -303,6 +331,13 @@ const SellTickets = () => {
     listed: tickets.filter(t => t.isListed).length,
     used: tickets.filter(t => t.isUsed).length
   };
+  const timelineStats = {
+    upcoming: tickets.filter((ticket) => {
+      const ev = eventDetailsMap[String(ticket.eventId)];
+      if (!ev?.date) return true;
+      return new Date(ev.date) > now;
+    }).length,
+  };
 
   if (loading && tickets.length === 0) {
     return (
@@ -325,27 +360,20 @@ const SellTickets = () => {
       <div className="page-header">
         <div>
           <h2>Sell Tickets</h2>
-          <p className="page-subtitle">List your tickets on the marketplace</p>
-          <div className="seller-info">
-            <div className="status-dot connected" />
-            <span className="seller-address">Seller: {formatAddress(user?.wallet)}</span>
+          <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            <div className="balance-display">
+              <div className="status-dot connected" />
+              Wallet: {formatAddress(user?.wallet)}
+            </div>
+            {realBalance && (
+              <div className="balance-display">
+                <span className="balance-icon"><Wallet size={16} strokeWidth={1.8} aria-hidden="true" /></span>
+                Balance: {realBalance} ETH
+              </div>
+            )}
           </div>
         </div>
-        <div className="header-actions">
-          {realBalance && (
-            <div className="balance-display">
-              <span className="balance-icon"><Wallet size={16} strokeWidth={1.8} aria-hidden="true" /></span>
-              Balance: {realBalance} ETH
-            </div>
-          )}
-          <button 
-            className="btn btn-primary"
-            onClick={() => navigate('/marketplace/browse')}
-          >
-            <span className="btn-icon"><ShoppingBag size={16} strokeWidth={1.8} aria-hidden="true" /></span>
-            Browse Market
-          </button>
-        </div>
+        <div className="header-actions" />
       </div>
 
       {error && (
@@ -378,84 +406,89 @@ const SellTickets = () => {
         </div>
       )}
 
-      {/* Selling Stats */}
-      <div className="selling-stats card">
-        <h3>Selling Dashboard</h3>
-        <div className="stats-grid">
-          <div className="stat-card" onClick={() => setFilter('available')}>
-            <div className="stat-icon"><Ticket size={18} strokeWidth={1.8} aria-hidden="true" /></div>
-            <div className="stat-content">
-              <div className="stat-value">{stats.available}</div>
-              <div className="stat-label">Available to Sell</div>
-            </div>
-          </div>
-          <div className="stat-card" onClick={() => setFilter('listed')}>
-            <div className="stat-icon"><Wallet size={18} strokeWidth={1.8} aria-hidden="true" /></div>
-            <div className="stat-content">
-              <div className="stat-value">{stats.listed}</div>
-              <div className="stat-label">Currently Listed</div>
-            </div>
-          </div>
-          <div className="stat-card" onClick={() => setFilter('used')}>
-            <div className="stat-icon"><CheckCircle2 size={18} strokeWidth={1.8} aria-hidden="true" /></div>
-            <div className="stat-content">
-              <div className="stat-value">{stats.used}</div>
-              <div className="stat-label">Used Tickets</div>
-            </div>
-          </div>
-          <div className="stat-card" onClick={fetchTickets}>
-            <div className="stat-icon"><RefreshCw size={18} strokeWidth={1.8} aria-hidden="true" /></div>
-            <div className="stat-content">
-              <div className="stat-value">Refresh</div>
-              <div className="stat-label">Update Data</div>
-            </div>
+      <div className="resale-discovery-panel card" style={{ marginBottom: 14 }}>
+        <div className="resale-discovery-head">
+          <div>
+            <h3>Resale Discovery Intelligence</h3>
+            <p>Selling inventory insights grouped by event timeline.</p>
           </div>
         </div>
-      </div>
-
-      {/* Filter Tabs */}
-      <div className="filter-tabs card">
-        <div className="tabs">
-          <button 
-            className={`tab-btn ${filter === 'available' ? 'active' : ''}`}
-            onClick={() => setFilter('available')}
-          >
-            <span className="tab-icon"><Ticket size={14} strokeWidth={1.8} aria-hidden="true" /></span>
-            Available ({stats.available})
-          </button>
-          <button 
-            className={`tab-btn ${filter === 'listed' ? 'active' : ''}`}
-            onClick={() => setFilter('listed')}
-          >
-            <span className="tab-icon"><Wallet size={14} strokeWidth={1.8} aria-hidden="true" /></span>
-            Listed ({stats.listed})
-          </button>
-          <button 
-            className={`tab-btn ${filter === 'used' ? 'active' : ''}`}
-            onClick={() => setFilter('used')}
-          >
-            <span className="tab-icon"><CheckCircle2 size={14} strokeWidth={1.8} aria-hidden="true" /></span>
-            Used ({stats.used})
-          </button>
-          <button 
-            className={`tab-btn ${filter === 'all' ? 'active' : ''}`}
-            onClick={() => setFilter('all')}
-          >
-            <span className="tab-icon"><List size={14} strokeWidth={1.8} aria-hidden="true" /></span>
-            All ({stats.total})
+        <div className="resale-discovery-grid">
+          <div className="resale-discovery-card">
+            <p>Available to Sell</p>
+            <strong>{stats.available}</strong>
+            <span>Owned tickets ready for listing</span>
+          </div>
+          <div className="resale-discovery-card">
+            <p>Currently Listed</p>
+            <strong>{stats.listed}</strong>
+            <span>Tickets already on market</span>
+          </div>
+          <div className="resale-discovery-card">
+            <p>Upcoming / Ongoing</p>
+            <strong>{timelineStats.upcoming}</strong>
+            <span>Tickets tied to upcoming events</span>
+          </div>
+        </div>
+        <div className="resale-benchmark-actions">
+          <button type="button" className="btn btn-outline" onClick={fetchTickets}>
+            <RefreshCw size={14} strokeWidth={1.8} aria-hidden="true" />Refresh
           </button>
         </div>
       </div>
 
-      {/* Tickets Grid */}
+      <>
+          <div className="filter-tabs card">
+            <div className="tabs">
+              <button 
+                className={`tab-btn ${filter === 'available' ? 'active' : ''}`}
+                onClick={() => setFilter('available')}
+              >
+                <span className="tab-icon"><Ticket size={14} strokeWidth={1.8} aria-hidden="true" /></span>
+                Available ({stats.available})
+              </button>
+              <button 
+                className={`tab-btn ${filter === 'listed' ? 'active' : ''}`}
+                onClick={() => setFilter('listed')}
+              >
+                <span className="tab-icon"><Wallet size={14} strokeWidth={1.8} aria-hidden="true" /></span>
+                Listed ({stats.listed})
+              </button>
+              <button 
+                className={`tab-btn ${filter === 'used' ? 'active' : ''}`}
+                onClick={() => setFilter('used')}
+              >
+                <span className="tab-icon"><CheckCircle2 size={14} strokeWidth={1.8} aria-hidden="true" /></span>
+                Used ({stats.used})
+              </button>
+              <button 
+                className={`tab-btn ${filter === 'all' ? 'active' : ''}`}
+                onClick={() => setFilter('all')}
+              >
+                <span className="tab-icon"><List size={14} strokeWidth={1.8} aria-hidden="true" /></span>
+                All ({stats.total})
+              </button>
+              {isEventMode && (
+                <button className="tab-btn" onClick={() => navigate('/marketplace/sell')}>
+                  Sell Home
+                </button>
+              )}
+            </div>
+          </div>
+
       <div className="sell-tickets-section">
         <div className="section-header">
           <h3>
-            {filter === 'available' && 'Tickets Available for Sale'}
-            {filter === 'listed' && 'Your Active Listings'}
-            {filter === 'used' && 'Used Tickets'}
-            {filter === 'all' && 'All Your Tickets'}
-            <span className="badge">{filteredTickets.length}</span>
+            {isEventMode
+              ? `Sell Tickets · ${eventNameMap[String(routeEventId)] || `Event #${routeEventId}`}`
+              : filter === 'available'
+                ? 'Tickets Available for Sale'
+                : filter === 'listed'
+                  ? 'Your Active Listings'
+                  : filter === 'used'
+                    ? 'Used Tickets'
+                    : 'All Your Tickets'}
+            <span className="badge">{timelineTickets.length}</span>
           </h3>
           <div className="section-actions">
             <button 
@@ -478,7 +511,7 @@ const SellTickets = () => {
           </div>
         </div>
         
-        {filteredTickets.length === 0 ? (
+        {timelineTickets.length === 0 ? (
           <div className="empty-state card ticket-empty-state">
             <div className="empty-icon">
               {filter === 'available' ? <Ticket size={34} strokeWidth={1.8} aria-hidden="true" /> : 
@@ -506,60 +539,35 @@ const SellTickets = () => {
           </div>
         ) : (
           <div>
-            <div className="sell-tickets-grid" style={{ marginBottom: '1rem' }}>
-              {groupedEntries.map(([key, group]) => (
-                <button
-                  key={key}
-                  type="button"
-                  className={`card event-card ${selectedEventKey === key ? 'selected-event-card' : ''}`}
-                  onClick={() => setSelectedEventKey(key)}
-                  style={{
-                    textAlign: 'left',
-                    padding: '1rem',
-                    border: selectedEventKey === key
-                      ? '2px solid rgba(99,102,241,0.9)'
-                      : '1px solid rgba(148,163,184,0.24)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <div className="event-header" style={{ marginBottom: '0.75rem' }}>
-                    <h4 title={group.eventName}>{group.eventName}</h4>
-                    <div className="event-status">
-                      <span className="status-badge upcoming">{filter === 'listed' ? 'Listed' : filter === 'available' ? 'Available' : 'Event'}</span>
-                      <span className="organizer-badge">{group.items.length} tickets</span>
-                    </div>
-                  </div>
-                  <div className="event-details">
-                    <div className="detail-item">
-                      <div className="detail-label">Event ID</div>
-                      <div className="detail-value">#{group.eventId ?? 'N/A'}</div>
-                    </div>
-                    <div className="detail-item">
-                      <div className="detail-label">Tickets</div>
-                      <div className="detail-value">{group.items.length}</div>
-                    </div>
-                    <div className="detail-item">
-                      <div className="detail-label">Filter</div>
-                      <div className="detail-value" style={{ textTransform: 'capitalize' }}>{filter}</div>
-                    </div>
-                  </div>
-                  <div className="event-actions">
-                    <span className="btn btn-primary" style={{ pointerEvents: 'none' }}>
-                      {selectedEventKey === key ? 'Selected' : 'Select Event'}
-                    </span>
-                  </div>
-                </button>
-              ))}
-            </div>
+            {!isEventMode && (
+              <div style={{ marginBottom: '1rem' }}>
+                <ExpandingEventCards
+                  items={groupedEntries.map(([key, group]) => ({
+                    id: key,
+                    eventId: group.eventId,
+                    eventName: group.eventName,
+                    eventVenue: group.eventVenue || 'Venue unavailable',
+                    eventDateLabel: group.eventDate ? new Date(group.eventDate).toLocaleString() : 'Date TBC',
+                    ticketsCount: group.items.length,
+                  }))}
+                  defaultButtonLabel="Sell Tickets"
+                  onSelect={(item) => navigate(`/marketplace/sell/event/${item.eventId}`)}
+                />
+              </div>
+            )}
 
-            {selectedGroup ? (
+            {isEventMode || selectedGroup ? (
               <>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '0 0 12px' }}>
-                  <h4 style={{ margin: 0, color: '#1f2937' }}>{selectedGroup.eventName}</h4>
-                  <span className="badge">{selectedGroup.items.length} tickets</span>
+                  <h4 style={{ margin: 0, color: '#1f2937' }}>
+                    {isEventMode
+                      ? (eventNameMap[String(routeEventId)] || `Event #${routeEventId}`)
+                      : selectedGroup.eventName}
+                  </h4>
+                  <span className="badge">{isEventMode ? timelineTickets.length : selectedGroup.items.length} tickets</span>
                 </div>
                 <div className="sell-tickets-grid">
-                  {selectedGroup.items.map(ticket => (
+                  {(isEventMode ? timelineTickets : selectedGroup.items).map(ticket => (
               <div key={ticket.tokenId} className="card sell-ticket-card">
                 <div className="ticket-header">
                   <div className="ticket-title-row">
@@ -809,6 +817,7 @@ const SellTickets = () => {
           </div>
         )}
       </div>
+      </>
 
       {/* Selling Tips */}
       <div className="selling-tips card">
@@ -854,7 +863,7 @@ const SellTickets = () => {
             onClick={() => navigate('/marketplace/browse')}
           >
             <span className="action-icon"><ShoppingBag size={16} strokeWidth={1.8} aria-hidden="true" /></span>
-            Browse Market
+            Browse Tickets
           </button>
           <button 
             className="btn btn-secondary"

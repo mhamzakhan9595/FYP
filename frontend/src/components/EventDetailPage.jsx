@@ -1,11 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { eventsAPI } from '../services/api.js';
 import { useAuth } from '../contexts/AuthContext';
-import { CalendarDays, MapPin, ShoppingBag, ChevronLeft, Ticket, RefreshCw } from 'lucide-react';
+import {
+  ShoppingBag,
+  ChevronLeft,
+  RefreshCw,
+  ChevronRight,
+  Star,
+  ArrowRight,
+} from 'lucide-react';
 import '../AvailableEvents.css';
 import '../Common.css';
+import '../ResaleDiscovery.css';
 
 const EventDetailPage = () => {
   const { eventId } = useParams();
@@ -15,6 +23,15 @@ const EventDetailPage = () => {
   const [event, setEvent] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [currentImage, setCurrentImage] = useState(0);
+  const galleryImages = useMemo(
+    () => [
+      'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&fit=crop&w=1200&q=80',
+      'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=1200&q=80',
+      'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=1200&q=80',
+    ],
+    []
+  );
 
   const marketplaceContext = location.pathname.startsWith('/marketplace');
   const eventsListPath = marketplaceContext ? '/marketplace/events' : '/events';
@@ -73,6 +90,8 @@ const EventDetailPage = () => {
 
   const eventDate = new Date(event.date);
   const isPast = eventDate <= new Date();
+  const nextImage = () => setCurrentImage((prev) => (prev + 1) % galleryImages.length);
+  const prevImage = () => setCurrentImage((prev) => (prev - 1 + galleryImages.length) % galleryImages.length);
 
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
@@ -98,45 +117,101 @@ const EventDetailPage = () => {
             <RefreshCw size={14} strokeWidth={1.8} style={{ marginRight: 6 }} />
             Refresh
           </button>
+          <button
+            type="button"
+            className="btn btn-outline"
+            onClick={() => navigate('/events')} 
+          >
+           Back
+          </button>
         </div>
       </div>
 
-      <div className="card" style={{ padding: '1.25rem', marginBottom: '1.25rem', borderRadius: 12 }}>
-        <p style={{ margin: '0 0 0.75rem', color: '#94a3b8', lineHeight: 1.6 }}>{event.description}</p>
-        <div style={{ display: 'grid', gap: '0.65rem', fontSize: '0.9rem', color: '#e2e8f0' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <CalendarDays size={16} strokeWidth={1.8} style={{ color: '#a5b4fc' }} />
-            {eventDate.toLocaleString()}
+      <div className="card resale-discovery-panel" style={{ overflow: 'hidden', marginBottom: '1.25rem' }}>
+        <div style={{ position: 'relative', minHeight: 320 }}>
+          <img
+            src={galleryImages[currentImage]}
+            alt={event.name}
+            style={{ width: '100%', height: 320, objectFit: 'cover', display: 'block' }}
+          />
+          <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(2,6,23,0.8), rgba(2,6,23,0.2))' }} />
+          <div style={{ position: 'absolute', top: 12, left: 12, display: 'flex', gap: 8 }}>
+            <span className="resale-chip">Event Spotlight</span>
+            <span className="resale-chip neutral">
+              <Star size={12} strokeWidth={1.8} aria-hidden="true" /> 4.8
+            </span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <MapPin size={16} strokeWidth={1.8} style={{ color: '#a5b4fc' }} />
-            {event.venue}
+          <div style={{ position: 'absolute', top: 12, right: 12, display: 'flex', gap: 8 }}>
+            <button type="button" className="btn btn-outline" onClick={prevImage}>
+              <ChevronLeft size={16} strokeWidth={1.8} />
+            </button>
+            <button type="button" className="btn btn-outline" onClick={nextImage}>
+              <ChevronRight size={16} strokeWidth={1.8} />
+            </button>
           </div>
-          {event.organizer && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Ticket size={16} strokeWidth={1.8} style={{ color: '#a5b4fc' }} />
-              Organizer {formatOrganizer(event.organizer)}
+          <div style={{ position: 'absolute', bottom: 14, left: 14, right: 14, color: '#fff' }}>
+            <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800 }}>{event.name}</h3>
+            <p style={{ margin: '4px 0 0', color: '#cbd5e1', fontSize: '0.85rem' }}>
+              {isPast ? 'Past event' : 'Upcoming'} · ID {event.eventId}
+            </p>
+          </div>
+        </div>
+
+        <div style={{ padding: '1rem 1.1rem 1.1rem' }}>
+          <p style={{ margin: '0 0 0.75rem', color: '#64748b', lineHeight: 1.6 }}>{event.description}</p>
+          <div className="event-details" style={{ marginBottom: 12 }}>
+            <div className="detail-item">
+              <div className="detail-label">Date & Time</div>
+              <div className="detail-value">{eventDate.toLocaleString()}</div>
             </div>
-          )}
-          <div><strong>{event.ticketPrice}</strong> ETH primary mint · capacity {event.maxTickets}</div>
-          {event.maxResales > 0 && (
-            <div>Max resales per ticket: {event.maxResales}</div>
-          )}
+            <div className="detail-item">
+              <div className="detail-label">Venue</div>
+              <div className="detail-value">{event.venue}</div>
+            </div>
+            <div className="detail-item">
+              <div className="detail-label">Organizer</div>
+              <div className="detail-value">{event.organizer ? formatOrganizer(event.organizer) : 'N/A'}</div>
+            </div>
+            <div className="detail-item">
+              <div className="detail-label">Ticket Price</div>
+              <div className="detail-value price">{event.ticketPrice} ETH</div>
+            </div>
+            <div className="detail-item">
+              <div className="detail-label">Max Capacity</div>
+              <div className="detail-value">{event.maxTickets} tickets</div>
+            </div>
+            <div className="detail-item">
+              <div className="detail-label">Max Resales</div>
+              <div className="detail-value">{event.maxResales > 0 ? `${event.maxResales} times` : 'N/A'}</div>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <p style={{ margin: 0, color: '#334155', fontWeight: 700 }}>
+              Buy from official listings first, then explore community resale.
+            </p>
+          </div>
         </div>
       </div>
 
       {!isPast ? (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem' }}>
-          {user ? (
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => navigate(`/marketplace/browse?eventId=${event.eventId}`)}
-            >
-              <ShoppingBag size={16} strokeWidth={1.8} style={{ marginRight: 6 }} />
-              Browse resale tickets
-            </button>
-          ) : (
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => navigate(`/marketplace/browse/official/event/${event.eventId}`)}
+          >
+            <ShoppingBag size={16} strokeWidth={1.8} style={{ marginRight: 6 }} />
+            Buy official tickets
+          </button>
+          <button
+            type="button"
+            className="btn btn-outline"
+            onClick={() => navigate(`/marketplace/browse/resale/event/${event.eventId}`)}
+          >
+            Browse community resale <ArrowRight size={15} strokeWidth={1.8} style={{ marginLeft: 6 }} />
+          </button>
+          {!user && (
             <button type="button" className="btn btn-secondary" onClick={() => navigate('/connect')}>
               Connect wallet
             </button>

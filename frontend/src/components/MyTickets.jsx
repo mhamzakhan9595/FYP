@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { eventsAPI, ticketsAPI } from '../services/api.js';
 import TicketCard from './TicketCard';
@@ -9,14 +9,25 @@ import "../AvailableEvents.css";
 import "../Common.css";
 import "../MyTickets.css";
 import "../TicketDesignSystem.css";
-const MyTickets = () => {
+import "../ResaleDiscovery.css";
+import ExpandingEventCards from './ui/ExpandingEventCards';
+import ResalePathCard from './ui/ResalePathCard';
+
+const MyTickets = ({
+  mode = 'chooser', // chooser | upcoming | past | all
+} = {}) => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const { eventId: routeEventId } = useParams();
+  const [searchParams] = useSearchParams();
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [filter, setFilter] = useState('all'); // 'all', 'active', 'used'
+  const [filter, setFilter] = useState('all'); // all | active | used
+  const [selectedEventKey, setSelectedEventKey] = useState('');
   const [eventMap, setEventMap] = useState({});
+  const tokenIdQuery = searchParams.get('tokenId');
+  const isEventMode = mode === 'event' && Boolean(routeEventId);
 
   useEffect(() => {
     if (user?.wallet) {
@@ -57,17 +68,64 @@ const MyTickets = () => {
     return `${address.slice(0, 10)}...${address.slice(-8)}`;
   };
 
-  const filteredTickets = tickets.filter(ticket => {
+  const now = new Date();
+  const timelineFilteredTickets = useMemo(() => {
+    if (tokenIdQuery) {
+      return tickets.filter((ticket) => String(ticket.tokenId) === String(tokenIdQuery));
+    }
+    if (isEventMode) {
+      return tickets.filter((ticket) => String(ticket.eventId) === String(routeEventId));
+    }
+    if (mode === 'upcoming') {
+      return tickets.filter((ticket) => {
+        const ev = eventMap[String(ticket.eventId)];
+        if (!ev?.date) return true;
+        return new Date(ev.date) > now;
+      });
+    }
+    if (mode === 'past') {
+      return tickets.filter((ticket) => {
+        const ev = eventMap[String(ticket.eventId)];
+        if (!ev?.date) return false;
+        return new Date(ev.date) <= now;
+      });
+    }
+    return tickets;
+  }, [tickets, eventMap, mode, tokenIdQuery, isEventMode, routeEventId]);
+
+  const filteredTickets = useMemo(() => timelineFilteredTickets.filter(ticket => {
     if (filter === 'active') return !ticket.isUsed;
     if (filter === 'used') return ticket.isUsed;
     return true;
-  });
+  }), [timelineFilteredTickets, filter]);
+
+  const groupedTickets = useMemo(() => filteredTickets.reduce((acc, ticket) => {
+    const ev = eventMap[String(ticket.eventId)] || {};
+    const key = `${ticket.eventId ?? 'unknown'}::${ev.name || `Event #${ticket.eventId || 'N/A'}`}`;
+    if (!acc[key]) {
+      acc[key] = {
+        eventId: ticket.eventId,
+        eventName: ev.name || `Event #${ticket.eventId || 'N/A'}`,
+        eventVenue: ev.venue || null,
+        eventDate: ev.date || null,
+        items: [],
+      };
+    }
+    acc[key].items.push(ticket);
+    return acc;
+  }, {}), [filteredTickets, eventMap]);
+  const groupedEntries = Object.entries(groupedTickets);
+
+  useEffect(() => {
+    if (!groupedEntries.length) setSelectedEventKey('');
+  }, [groupedEntries]);
 
   const stats = {
-    total: tickets.length,
-    active: tickets.filter(t => !t.isUsed).length,
-    used: tickets.filter(t => t.isUsed).length
+    total: timelineFilteredTickets.length,
+    active: timelineFilteredTickets.filter(t => !t.isUsed).length,
+    used: timelineFilteredTickets.filter(t => t.isUsed).length
   };
+  const ticketsBasePath = '/tickets';
 
   if (loading) {
     return (
@@ -119,107 +177,189 @@ const MyTickets = () => {
         </div>
       )}
 
-      {/* Stats Overview */}
-      <div className="stats-overview card">
-        <h3>Ticket Overview</h3>
-        <div className="stats-grid">
-          <div className="stat-item" onClick={() => setFilter('all')}>
-            <div className="stat-value">{stats.total}</div>
+      <div className="resale-discovery-panel card" style={{ marginBottom: 14 }}>
+        <div className="resale-discovery-head">
+          <div>
+            <h3>Resale Discovery Intelligence</h3>
+            <p>
+              {mode === 'past'
+                ? 'Past-event ticket ownership and redemption scope.'
+                : mode === 'upcoming'
+                  ? 'Upcoming-event tickets ready for entry or resale.'
+                  : 'Ticket portfolio intelligence grouped by event timelines.'}
+            </p>
+          </div>
+        </div>
+        <div className="resale-discovery-grid">
+          <div className="resale-discovery-card">
             <p>Total Tickets</p>
+            <strong>{stats.total}</strong>
+            <span>Tickets in current scope</span>
           </div>
-          <div className="stat-item" onClick={() => setFilter('active')}>
-            <div className="stat-value">{stats.active}</div>
+          <div className="resale-discovery-card">
             <p>Active Tickets</p>
+            <strong>{stats.active}</strong>
+            <span>Available for entry or transfer</span>
           </div>
-          <div className="stat-item" onClick={() => setFilter('used')}>
-            <div className="stat-value">{stats.used}</div>
+          <div className="resale-discovery-card">
             <p>Used Tickets</p>
+            <strong>{stats.used}</strong>
+            <span>Already redeemed</span>
           </div>
-          <div className="stat-item" onClick={fetchTickets}>
-            <div className="stat-value"><RefreshCw size={16} strokeWidth={1.8} aria-hidden="true" /></div>
-            <p>Refresh Data</p>
+          <div className="resale-discovery-card">
+            <p>Events Covered</p>
+            <strong>{groupedEntries.length}</strong>
+            <span>Distinct events in this view</span>
           </div>
         </div>
-      </div>
-
-      {/* Filter Tabs */}
-      <div className="filter-tabs card">
-        <div className="tabs">
-          <button 
-            className={`tab-btn ${filter === 'all' ? 'active' : ''}`}
-            onClick={() => setFilter('all')}
-          >
-            All Tickets ({stats.total})
-          </button>
-          <button 
-            className={`tab-btn ${filter === 'active' ? 'active' : ''}`}
-            onClick={() => setFilter('active')}
-          >
-            Active ({stats.active})
-          </button>
-          <button 
-            className={`tab-btn ${filter === 'used' ? 'active' : ''}`}
-            onClick={() => setFilter('used')}
-          >
-            Used ({stats.used})
+        <div className="resale-benchmark-actions">
+          <button type="button" className="btn btn-outline" onClick={fetchTickets}>
+            <RefreshCw size={14} strokeWidth={1.8} aria-hidden="true" />Refresh
           </button>
         </div>
       </div>
 
-      {/* Tickets Grid */}
-      <div className="tickets-section">
-        <div className="section-header">
-          <h3>
-            {filter === 'all' && 'All Tickets'}
-            {filter === 'active' && 'Active Tickets'}
-            {filter === 'used' && 'Used Tickets'}
-            <span className="badge">{filteredTickets.length}</span>
-          </h3>
-          <button 
-            className="btn btn-outline"
-            onClick={fetchTickets}
-          >
-            Refresh
-          </button>
-        </div>
-        
-        {filteredTickets.length === 0 ? (
-          <div className="empty-state ticket-empty-state">
-            <div className="empty-icon">
-              {filter === 'active' ? <Ticket size={34} strokeWidth={1.8} aria-hidden="true" /> : filter === 'used' ? <CheckCircle2 size={34} strokeWidth={1.8} aria-hidden="true" /> : <Inbox size={34} strokeWidth={1.8} aria-hidden="true" />}
+      {mode === 'chooser' && !tokenIdQuery ? (
+        <div className="resale-discovery-panel card" style={{ marginTop: 14 }}>
+          <div className="resale-discovery-head">
+            <div>
+              <h3>Choose Ticket Timeline</h3>
+              <p>Open upcoming/ongoing tickets or browse your past-event tickets.</p>
             </div>
-            <p className="empty-title">
-              {filter === 'all' && 'No tickets yet'}
-              {filter === 'active' && 'No active tickets'}
-              {filter === 'used' && 'No used tickets'}
-            </p>
-            <p className="empty-description">
-              {filter === 'all' && 'Purchase tickets from events to get started'}
-              {filter === 'active' && 'All your tickets have been used or check other filters'}
-              {filter === 'used' && 'Your used tickets will appear here'}
-            </p>
-            {filter !== 'all' && (
+          </div>
+          <div className="resale-destination-grid">
+            <ResalePathCard
+              variant="official"
+              title="Upcoming / Ongoing Tickets"
+              subtitle="Live + Future"
+              description="Tickets for events that are upcoming or ongoing"
+              ctaLabel="Explore ongoing"
+              onClick={() => navigate('/tickets/upcoming')}
+            />
+            <ResalePathCard
+              variant="resale"
+              title="Past Tickets Archive"
+              subtitle="Completed"
+              description="Tickets for events that already concluded"
+              ctaLabel="Explore past"
+              onClick={() => navigate('/tickets/past')}
+            />
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="filter-tabs card">
+            <div className="tabs">
               <button 
-                className="btn btn-primary"
+                className={`tab-btn ${filter === 'all' ? 'active' : ''}`}
                 onClick={() => setFilter('all')}
               >
-                View All Tickets
+                All Tickets ({stats.total})
               </button>
+              <button 
+                className={`tab-btn ${filter === 'active' ? 'active' : ''}`}
+                onClick={() => setFilter('active')}
+              >
+                Active ({stats.active})
+              </button>
+              <button 
+                className={`tab-btn ${filter === 'used' ? 'active' : ''}`}
+                onClick={() => setFilter('used')}
+              >
+                Used ({stats.used})
+              </button>
+              <button className="tab-btn" onClick={() => navigate(ticketsBasePath)}>
+                Tickets Home
+              </button>
+            </div>
+          </div>
+
+          <div className="tickets-section">
+            <div className="section-header">
+              <h3>
+                {isEventMode
+                  ? `Tickets for ${eventMap[String(routeEventId)]?.name || `Event #${routeEventId}`}`
+                  : mode === 'upcoming'
+                    ? 'My Upcoming / Ongoing Tickets'
+                    : mode === 'past'
+                      ? 'My Past Tickets'
+                      : 'My Tickets'}
+                <span className="badge">{filteredTickets.length}</span>
+              </h3>
+              <div style={{ display: 'flex', gap: 8 }}>
+                {isEventMode && (
+                  <button className="btn btn-outline" onClick={() => navigate('/tickets')}>
+                    Back to Events
+                  </button>
+                )}
+                <button 
+                  className="btn btn-outline"
+                  onClick={fetchTickets}
+                >
+                  Refresh
+                </button>
+              </div>
+            </div>
+            
+            {filteredTickets.length === 0 ? (
+              <div className="empty-state ticket-empty-state">
+                <div className="empty-icon">
+                  {filter === 'active' ? <Ticket size={34} strokeWidth={1.8} aria-hidden="true" /> : filter === 'used' ? <CheckCircle2 size={34} strokeWidth={1.8} aria-hidden="true" /> : <Inbox size={34} strokeWidth={1.8} aria-hidden="true" />}
+                </div>
+                <p className="empty-title">
+                  {filter === 'all' && 'No tickets yet'}
+                  {filter === 'active' && 'No active tickets'}
+                  {filter === 'used' && 'No used tickets'}
+                </p>
+                <p className="empty-description">
+                  {filter === 'all' && 'Purchase tickets from events to get started'}
+                  {filter === 'active' && 'All your tickets have been used or check other filters'}
+                  {filter === 'used' && 'Your used tickets will appear here'}
+                </p>
+                {filter !== 'all' && (
+                  <button 
+                    className="btn btn-primary"
+                    onClick={() => setFilter('all')}
+                  >
+                    View All Tickets
+                  </button>
+                )}
+              </div>
+            ) : isEventMode ? (
+              <div className="tickets-grid">
+                {filteredTickets.map(ticket => (
+                  <TicketCard 
+                    key={ticket.tokenId} 
+                    ticket={ticket} 
+                    eventInfo={eventMap[String(ticket.eventId)]}
+                    onRefresh={fetchTickets}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div>
+                <p style={{ margin: '0 0 14px', color: '#64748b', fontSize: '0.85rem' }}>
+                  Select an event card to open tickets on a dedicated page.
+                </p>
+                <div style={{ marginBottom: '1rem' }}>
+                  <ExpandingEventCards
+                    items={groupedEntries.map(([key, group]) => ({
+                      id: key,
+                      eventId: group.eventId,
+                      eventName: group.eventName,
+                      eventVenue: group.eventVenue || 'Venue unavailable',
+                      eventDateLabel: group.eventDate ? new Date(group.eventDate).toLocaleString() : 'Date TBC',
+                      ticketsCount: group.items.length,
+                    }))}
+                    defaultButtonLabel="View Tickets"
+                    onSelect={(item) => navigate(`/tickets/event/${item.eventId}`)}
+                  />
+                </div>
+              </div>
             )}
           </div>
-        ) : (
-          <div className="tickets-grid">
-            {filteredTickets.map(ticket => (
-              <TicketCard 
-                key={ticket.tokenId} 
-                ticket={ticket} 
-                eventInfo={eventMap[String(ticket.eventId)]}
-                onRefresh={fetchTickets}
-              />
-            ))}
-          </div>
-        )}
-      </div>
+        </>
+      )}
 
       {/* Quick Actions */}
       <div className="quick-actions card">

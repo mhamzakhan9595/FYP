@@ -363,6 +363,54 @@
   min-height: 88px;
 }
 
+/* Marketplace Activity table contrast fix */
+.mp-activity-card {
+  padding: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid rgba(71, 85, 105, 0.6);
+  background: #0f172a;
+}
+
+.mp-activity-table-wrap {
+  overflow-x: auto;
+}
+
+.mp-activity-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+  color: #e2e8f0;
+}
+
+.mp-activity-table thead tr {
+  text-align: left;
+  background: rgba(2, 6, 23, 0.9);
+  color: #cbd5e1;
+}
+
+.mp-activity-table th,
+.mp-activity-table td {
+  padding: 10px 12px;
+}
+
+.mp-activity-table tbody tr {
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.mp-activity-table tbody tr:nth-child(even) {
+  background: rgba(15, 23, 42, 0.75);
+}
+
+.mp-activity-primary {
+  font-weight: 600;
+  color: #f1f5f9;
+}
+
+.mp-activity-muted {
+  color: #94a3b8;
+}
+
 @keyframes mp-shimmer {
   0% {
     background-position: 200% 0;

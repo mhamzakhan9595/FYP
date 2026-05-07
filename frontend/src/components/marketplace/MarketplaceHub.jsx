@@ -38,6 +38,7 @@ async function buildTrendingListings(listingsRaw, eventMap, targetCount = 6) {
         eventVenue: listing.eventVenue || eventDetails.venue || null,
         eventDate: listing.eventDate || eventDetails.date || null,
         organizerLabel: eventDetails.organizer || listing.organizer || null,
+        basePrice: parseFloat(eventDetails.ticketPrice || listing.ticketPrice || 0),
       });
       if (out.length >= targetCount) break;
     } catch {
@@ -107,6 +108,31 @@ const MarketplaceHub = () => {
   const formatEth = (p) => (parseFloat(p || 0)).toFixed(4);
   const formatOrganizer = (address) =>
     address ? `${String(address).slice(0, 6)}…${String(address).slice(-4)}` : null;
+  const classifyListing = (listing) => {
+    const organizer = listing.organizerLabel?.toLowerCase();
+    const seller = listing.seller?.toLowerCase();
+    const resaleCount = Number(listing.resaleCount || 0);
+    const listingType = organizer && seller && organizer === seller && resaleCount === 0 ? 'official' : 'resale';
+    const basePrice = Number(listing.basePrice || 0);
+    const listPrice = Number(listing.price || 0);
+    const premiumPercent = basePrice > 0 ? ((listPrice - basePrice) / basePrice) * 100 : null;
+    return { ...listing, listingType, premiumPercent };
+  };
+  const trendingClassified = useMemo(() => trending.map(classifyListing), [trending]);
+  const trendingOfficial = useMemo(
+    () => trendingClassified.filter((l) => l.listingType === 'official'),
+    [trendingClassified]
+  );
+  const trendingResale = useMemo(
+    () => trendingClassified.filter((l) => l.listingType === 'resale'),
+    [trendingClassified]
+  );
+  const premiumLabel = (p) => {
+    if (p == null) return 'Base unavailable';
+    if (p > 30) return 'High premium';
+    if (p >= -5) return 'At/Fair price';
+    return 'Discount';
+  };
 
   return (
     <motion.div
@@ -269,38 +295,75 @@ const MarketplaceHub = () => {
           </div>
         ) : (
           <div>
-            {trending.map((listing) => (
-              <div key={listing.tokenId} className="mp-ticket-row">
-                <div className="mp-ticket-thumb" title="Event-first">
-                  {listing.eventName ? listing.eventName.slice(0, 28) : `Token ${listing.tokenId}`}
+            {trendingOfficial.length > 0 && (
+              <div style={{ marginBottom: '0.9rem' }}>
+                <div className="mp-section-head" style={{ marginBottom: '0.55rem' }}>
+                  <h3 style={{ fontSize: '0.95rem' }}><ShieldCheck size={16} strokeWidth={1.8} /> Primary Listings (Official)</h3>
                 </div>
-                <div className="mp-ticket-main">
-                  <p className="mp-ticket-title">{listing.eventName || `Event #${listing.eventId ?? '—'}`}</p>
-                  <p className="mp-ticket-sub">
-                    {listing.eventVenue && <>{listing.eventVenue} · </>}
-                    {listing.eventDate ? new Date(listing.eventDate).toLocaleString() : 'Date TBC'}
-                    {listing.organizerLabel && (
-                      <> · Org {formatOrganizer(listing.organizerLabel)}</>
-                    )}
-                  </p>
-                  <p className="mp-ticket-sub" style={{ marginTop: 4 }}>
-                    Listing #{listing.tokenId} · Seller {listing.seller ? formatOrganizer(listing.seller) : '—'}
-                  </p>
-                </div>
-                <div className="mp-ticket-price">
-                  <span className="eth">{formatEth(listing.price)} ETH</span>
-                  <span className="badge">On-chain</span>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    style={{ marginTop: 8, display: 'block', width: '100%' }}
-                    onClick={() => navigate('/marketplace/browse')}
-                  >
-                    Buy there
-                  </button>
-                </div>
+                {trendingOfficial.map((listing) => (
+                  <div key={listing.tokenId} className="mp-ticket-row">
+                    <div className="mp-ticket-thumb" title="Event-first">
+                      {listing.eventName ? listing.eventName.slice(0, 28) : `Token ${listing.tokenId}`}
+                    </div>
+                    <div className="mp-ticket-main">
+                      <p className="mp-ticket-title">{listing.eventName || `Event #${listing.eventId ?? '—'}`}</p>
+                      <p className="mp-ticket-sub">
+                        {listing.eventVenue && <>{listing.eventVenue} · </>}
+                        {listing.eventDate ? new Date(listing.eventDate).toLocaleString() : 'Date TBC'}
+                        {listing.organizerLabel && <> · Org {formatOrganizer(listing.organizerLabel)}</>}
+                      </p>
+                      <p className="mp-ticket-sub" style={{ marginTop: 4 }}>
+                        Listing #{listing.tokenId} · Seller {listing.seller ? formatOrganizer(listing.seller) : '—'}
+                      </p>
+                    </div>
+                    <div className="mp-ticket-price">
+                      <span className="eth">{formatEth(listing.price)} ETH</span>
+                      <span className="badge">Official Seller</span>
+                      <button type="button" className="btn btn-primary" style={{ marginTop: 8, display: 'block', width: '100%' }} onClick={() => navigate('/marketplace/browse')}>
+                        Buy there
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
-            ))}
+            )}
+            {trendingResale.length > 0 && (
+              <div>
+                <div className="mp-section-head" style={{ marginBottom: '0.55rem' }}>
+                  <h3 style={{ fontSize: '0.95rem' }}><TrendingUp size={16} strokeWidth={1.8} /> Resale Listings (Community)</h3>
+                </div>
+                {trendingResale.map((listing) => (
+                  <div key={listing.tokenId} className="mp-ticket-row">
+                    <div className="mp-ticket-thumb" title="Event-first">
+                      {listing.eventName ? listing.eventName.slice(0, 28) : `Token ${listing.tokenId}`}
+                    </div>
+                    <div className="mp-ticket-main">
+                      <p className="mp-ticket-title">{listing.eventName || `Event #${listing.eventId ?? '—'}`}</p>
+                      <p className="mp-ticket-sub">
+                        {listing.eventVenue && <>{listing.eventVenue} · </>}
+                        {listing.eventDate ? new Date(listing.eventDate).toLocaleString() : 'Date TBC'}
+                        {listing.organizerLabel && <> · Org {formatOrganizer(listing.organizerLabel)}</>}
+                      </p>
+                      <p className="mp-ticket-sub" style={{ marginTop: 4 }}>
+                        Listing #{listing.tokenId} · Seller {listing.seller ? formatOrganizer(listing.seller) : '—'}
+                      </p>
+                      <p className="mp-ticket-sub" style={{ marginTop: 2, color: listing.premiumPercent > 30 ? '#ef4444' : '#94a3b8' }}>
+                        {listing.premiumPercent == null
+                          ? 'Base unavailable'
+                          : `${listing.premiumPercent >= 0 ? '+' : ''}${listing.premiumPercent.toFixed(1)}% vs base`} ({premiumLabel(listing.premiumPercent)})
+                      </p>
+                    </div>
+                    <div className="mp-ticket-price">
+                      <span className="eth">{formatEth(listing.price)} ETH</span>
+                      <span className="badge">Resale</span>
+                      <button type="button" className="btn btn-primary" style={{ marginTop: 8, display: 'block', width: '100%' }} onClick={() => navigate('/marketplace/browse')}>
+                        Buy there
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </section>

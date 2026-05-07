@@ -9,16 +9,20 @@ import { useAuth }     from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { motion }      from 'framer-motion';
 import { eventsAPI }   from '../services/api.js';
+import blockchainService from '../services/blockchain.js';
 import { Search, CalendarDays, Clock3, RefreshCw, ShoppingBag } from 'lucide-react';
 import '../AvailableEvents.css';
 import '../Common.css';
+import '../ResaleDiscovery.css';
+import ExpandingEventCards from './ui/ExpandingEventCards';
+import ResalePathCard from './ui/ResalePathCard';
 
 const AvailableEvents = ({
   eventDetailBasePath = '/events',
   pageTitle = 'Available Events',
-  pageSubtitle,
+  mode = 'chooser',
 } = {}) => {
-  const { user, logout, userRole, isOrganizer } = useAuth(); // NEW: userRole, isOrganizer
+  const { user, isOrganizer } = useAuth();
   const navigate = useNavigate();
 
   const [events,  setEvents]  = useState([]);
@@ -27,8 +31,12 @@ const AvailableEvents = ({
   const [error,   setError]   = useState('');
   const [filter,  setFilter]  = useState('all');
   const [search,  setSearch]  = useState('');
+  const [realBalance, setRealBalance] = useState('');
 
   useEffect(() => { fetchEvents(); }, [user?.wallet]);
+  useEffect(() => {
+    if (user?.wallet) checkBalance();
+  }, [user?.wallet]);
 
   const fetchEvents = async () => {
     try {
@@ -57,17 +65,25 @@ const AvailableEvents = ({
     }
   };
 
+  const checkBalance = async () => {
+    try {
+      const balance = await blockchainService.getRealBalance();
+      setRealBalance(balance);
+    } catch (err) {
+      console.error('Balance fetch error:', err);
+    }
+  };
+
   const handleBrowseTickets = (event) => {
     navigate(`/marketplace/browse?eventId=${event.eventId}`);
   };
-
-  const handleLogout = () => { logout(); navigate('/connect'); };
 
   const formatAddress = (address) =>
     address ? `${address.slice(0, 10)}...${address.slice(-8)}` : '';
 
   const now = new Date();
 
+  const activeFilter = mode === 'upcoming' || mode === 'past' ? mode : filter;
   const filteredEvents = events.filter(event => {
     const eventDate  = new Date(event.date);
     const matchSearch = search === '' ||
@@ -76,8 +92,8 @@ const AvailableEvents = ({
       event.venue.toLowerCase().includes(search.toLowerCase());
 
     if (!matchSearch) return false;
-    if (filter === 'upcoming') return eventDate > now;
-    if (filter === 'past')     return eventDate <= now;
+    if (activeFilter === 'upcoming') return eventDate > now;
+    if (activeFilter === 'past')     return eventDate <= now;
     return true;
   });
 
@@ -85,6 +101,21 @@ const AvailableEvents = ({
   const pastCount     = events.filter(e => new Date(e.date) <= now).length;
 
   const statusColor = { pending: '#f59e0b', approved: '#10b981', rejected: '#ef4444' };
+  const eventsBasePath = eventDetailBasePath.startsWith('/marketplace/') ? '/marketplace/events' : '/events';
+  const highPremiumShare = 0;
+
+  const handleCopyEventSnapshot = async () => {
+    try {
+      const text = `Resale Discovery Intelligence
+All Events: ${events.length}
+Upcoming/Ongoing: ${upcomingCount}
+Past: ${pastCount}
+High-premium share: ${highPremiumShare.toFixed(1)}%`;
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // intentionally silent for UX consistency with existing pages
+    }
+  };
 
   if (loading) {
     return (
@@ -103,50 +134,78 @@ const AvailableEvents = ({
       <div className="page-header">
         <div className="header-content">
           <h2>{pageTitle}</h2>
-          <p style={{ color: 'var(--text-secondary)', margin: '4px 0 0' }}>
-            {pageSubtitle
-              ? `${pageSubtitle}${user ? ` · ${formatAddress(user.wallet)}` : ''}`
-              : (user ? `${formatAddress(user.wallet)}` : '')}
-          </p>
+          <div style={{ marginTop: 10, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            {user?.wallet && (
+              <div className="balance-display">
+                <div className="status-dot connected" />
+                Wallet: {formatAddress(user.wallet)}
+              </div>
+            )}
+            {realBalance && (
+              <div className="balance-display">
+                
+                Balance: {realBalance} ETH
+              </div>
+            )}
+              
+          </div>
         </div>
-        <div className="header-actions">
-          <button className="btn btn-outline" onClick={() => navigate('/dashboard')}>
-            Back to Dashboard
-          </button>
-          <button className="btn btn-secondary" onClick={handleLogout}>Logout</button>
-        </div>
+        <div className="header-actions" />
       </div>
 
       {error && <div className="error-message">{error}</div>}
 
-      {/* Stats */}
-      <div className="stats-overview card" style={{ marginBottom: '24px' }}>
-        <div className="stat-item">
-          <span className="stat-icon"><Search size={16} strokeWidth={1.8} aria-hidden="true" /></span>
-          <span className="stat-value">{events.length}</span>
-          <span className="stat-label">All Events</span>
-        </div>
-        <div className="stat-item">
-          <span className="stat-icon"><CalendarDays size={16} strokeWidth={1.8} aria-hidden="true" /></span>
-          <span className="stat-value">{upcomingCount}</span>
-          <span className="stat-label">Upcoming</span>
-        </div>
-        <div className="stat-item">
-          <span className="stat-icon"><Clock3 size={16} strokeWidth={1.8} aria-hidden="true" /></span>
-          <span className="stat-value">{pastCount}</span>
-          <span className="stat-label">Past Events</span>
-        </div>
-        {/* NEW: Show pending count for organizers */}
-        {isOrganizer && myDraftEvents.length > 0 && (
-          <div className="stat-item">
-            <span className="stat-icon"><Clock3 size={16} strokeWidth={1.8} aria-hidden="true" /></span>
-            <span className="stat-value" style={{ color: '#f59e0b' }}>{myDraftEvents.length}</span>
-            <span className="stat-label">Awaiting Approval</span>
+      <div className="resale-discovery-panel card" style={{ marginBottom: 14 }}>
+        <div className="resale-discovery-head">
+          <div>
+            <h3>Resale Discovery Intelligence</h3>
+            <p>
+              {mode === 'past'
+                ? 'Past-event timeline intelligence and archived market scope.'
+                : mode === 'upcoming'
+                  ? 'Upcoming and ongoing event market scope.'
+                  : 'Event market scope and timeline intelligence.'}
+            </p>
           </div>
-        )}
-        <div className="stat-item">
-          <button className="btn btn-outline" onClick={fetchEvents} style={{ fontSize: '12px', padding: '6px 12px' }}>
-            <RefreshCw size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />Refresh
+        </div>
+        <div className="resale-discovery-grid">
+          <div className="resale-discovery-card">
+            <p>All Events</p>
+            <strong>{events.length}</strong>
+            <span>Events in scope</span>
+          </div>
+          <div className="resale-discovery-card">
+            <p>Upcoming / Ongoing</p>
+            <strong>{upcomingCount}</strong>
+            <span>Live and future event inventory</span>
+          </div>
+          <div className="resale-discovery-card">
+            <p>Past Events</p>
+            <strong>{pastCount}</strong>
+            <span>Completed event archive</span>
+          </div>
+          <div className="resale-discovery-card warning">
+            <p>High Premium</p>
+            <strong>0</strong>
+            <span>{highPremiumShare.toFixed(1)}% high-premium share</span>
+          </div>
+          {isOrganizer && myDraftEvents.length > 0 && (
+            <div className="resale-discovery-card">
+              <p>Awaiting Approval</p>
+              <strong>{myDraftEvents.length}</strong>
+              <span>Organizer submissions pending review</span>
+            </div>
+          )}
+        </div>
+        <div className="resale-benchmark-actions">
+          <button type="button" className="btn btn-secondary" onClick={() => navigate(eventsBasePath)}>
+            Share view
+          </button>
+          <button type="button" className="btn btn-outline" onClick={handleCopyEventSnapshot}>
+            Copy snapshot
+          </button>
+          <button type="button" className="btn btn-outline" onClick={fetchEvents}>
+            <RefreshCw size={14} strokeWidth={1.8} aria-hidden="true" />Refresh
           </button>
         </div>
       </div>
@@ -196,127 +255,108 @@ const AvailableEvents = ({
         </div>
       )}
 
-      {/* Filter + Search */}
-      <div style={{ display: 'flex', gap: '12px', marginBottom: '20px', flexWrap: 'wrap', alignItems: 'center' }}>
-        <div style={{ display: 'flex', gap: '8px' }}>
-          {['all', 'upcoming', 'past'].map(f => (
-            <button key={f} onClick={() => setFilter(f)}
-              className={`btn ${filter === f ? 'btn-primary' : 'btn-outline'}`}
-              style={{ fontSize: '13px', padding: '6px 14px' }}>
-              {f === 'all' ? `All Events (${events.length})` : f === 'upcoming' ? `Upcoming (${upcomingCount})` : `Past Events (${pastCount})`}
-            </button>
-          ))}
-        </div>
-        <div style={{ position: 'relative', flex: 1, maxWidth: '300px' }}>
-          <input
-            type="text"
-            placeholder="Search events..."
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            style={{
-              width: '100%', padding: '8px 14px',
-              background: 'rgba(255,255,255,0.06)',
-              border: '1px solid rgba(255,255,255,0.15)',
-              borderRadius: '8px', color: '#e2e8f0', fontSize: '13px',
-              boxSizing: 'border-box',
-            }}
-          />
-        </div>
-        {search && (
-          <button onClick={() => setSearch('')} className="btn btn-outline" style={{ fontSize: '13px', padding: '6px 12px' }}>
-            Clear Search
-          </button>
-        )}
-      </div>
-
-      {/* Sort label */}
-      <div style={{ color: '#64748b', fontSize: '13px', marginBottom: '16px' }}>
-        {filter === 'upcoming' ? 'Upcoming Events' : filter === 'past' ? 'Past Events' : 'All Events'} ({filteredEvents.length})
-      </div>
-
-      {/* Event Cards */}
-      <div className="events-grid">
-        {filteredEvents.length === 0 ? (
-          <div style={{ gridColumn: '1/-1', textAlign: 'center', padding: '48px', color: '#64748b' }}>
-            <div style={{ fontSize: '3rem', marginBottom: '12px' }}><CalendarDays size={44} strokeWidth={1.8} aria-hidden="true" /></div>
-            <p>{search ? 'No events match your search.' : 'No events found.'}</p>
+      {mode !== 'chooser' && (
+        <div style={{ display: 'flex', gap: '12px', marginBottom: '20px', flexWrap: 'wrap', alignItems: 'center' }}>
+          {mode === 'all' && (
+            <div style={{ display: 'flex', gap: '8px' }}>
+              {['all', 'upcoming', 'past'].map(f => (
+                <button key={f} onClick={() => setFilter(f)}
+                  className={`btn ${filter === f ? 'btn-primary' : 'btn-outline'}`}
+                  style={{ fontSize: '13px', padding: '6px 14px' }}>
+                  {f === 'all' ? `All Events (${events.length})` : f === 'upcoming' ? `Upcoming (${upcomingCount})` : `Past Events (${pastCount})`}
+                </button>
+              ))}
+            </div>
+          )}
+          <div style={{ position: 'relative', flex: 1, maxWidth: '300px' }}>
+            <input
+              type="text"
+              placeholder="Search events..."
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              style={{
+                width: '100%', padding: '8px 14px',
+                background: 'rgba(255,255,255,0.06)',
+                border: '1px solid rgba(255,255,255,0.15)',
+                borderRadius: '8px', color: '#e2e8f0', fontSize: '13px',
+                boxSizing: 'border-box',
+              }}
+            />
           </div>
-        ) : (
-          filteredEvents.map(event => {
-            const eventDate = new Date(event.date);
-            const isPast    = eventDate <= now;
-            return (
-              <div key={event.eventId} className={`card event-card ${isPast ? 'past-event' : ''}`}>
-                <div className="event-header">
-                  <h4>{event.name}</h4>
-                  <p className="event-description">{event.description}</p>
-                  <div className="event-status">
-                    <span className={`status-badge ${isPast ? 'past' : 'upcoming'}`}>
-                      {isPast ? 'Past Event' : 'Upcoming'}
-                    </span>
-                    {event.organizer && (
-                      <span className="organizer-badge">Organizer: {formatAddress(event.organizer)}</span>
-                    )}
-                  </div>
-                </div>
+          {search && (
+            <button onClick={() => setSearch('')} className="btn btn-outline" style={{ fontSize: '13px', padding: '6px 12px' }}>
+              Clear Search
+            </button>
+          )}
+          <button onClick={() => navigate(eventsBasePath)} className="btn btn-outline" style={{ fontSize: '13px', padding: '6px 12px' }}>
+            Back to Events Home
+          </button>
+        </div>
+      )}
 
-                <div className="event-details">
-                  <div className="detail-item">
-                    <div className="detail-label">Date & Time</div>
-                    <div className="detail-value">
-                      {eventDate.toLocaleDateString()} at{' '}
-                      {eventDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    </div>
-                  </div>
-                  <div className="detail-item">
-                    <div className="detail-label">Venue</div>
-                    <div className="detail-value">{event.venue}</div>
-                  </div>
-                  <div className="detail-item">
-                    <div className="detail-label">Ticket Price</div>
-                    <div className="detail-value price">{event.ticketPrice} ETH</div>
-                  </div>
-                  <div className="detail-item">
-                    <div className="detail-label">Max Capacity</div>
-                    <div className="detail-value">{event.maxTickets} tickets</div>
-                  </div>
-                  {event.maxResales > 0 && (
-                    <div className="detail-item">
-                      <div className="detail-label">Max Resales</div>
-                      <div className="detail-value">{event.maxResales} times</div>
-                    </div>
-                  )}
-                </div>
+      {mode === 'chooser' ? (
+        <div className="resale-discovery-panel card" style={{ marginTop: 14 }}>
+          <div className="resale-discovery-head">
+            <div>
+              <h3>Choose Event Timeline</h3>
+              <p>
+                Open ongoing/upcoming events or browse archived past events on separate pages.
+              </p>
+            </div>
+          </div>
+          <div className="resale-destination-grid">
+            <ResalePathCard
+              variant="official"
+              title="Upcoming / Ongoing Events"
+              subtitle="Live + Future"
+              description="Active event cards ready for discovery and ticket browsing"
+              ctaLabel="Explore ongoing"
+              onClick={() => navigate(`${eventsBasePath}/upcoming`)}
+            />
+            <ResalePathCard
+              variant="resale"
+              title="Past Events Archive"
+              subtitle="Completed"
+              description="Historical events and completed timelines"
+              ctaLabel="Explore past"
+              onClick={() => navigate(`${eventsBasePath}/past`)}
+            />
+          </div>
+        </div>
+      ) : (
+        <>
+          <div style={{ color: '#64748b', fontSize: '13px', marginBottom: '16px' }}>
+            {activeFilter === 'upcoming' ? 'Upcoming / Ongoing Events' : activeFilter === 'past' ? 'Past Events' : 'All Events'} ({filteredEvents.length})
+          </div>
 
-                {!isPast ? (
-                  <div className="event-actions">
-                    {user ? (
-                      <button className="btn btn-primary" onClick={() => handleBrowseTickets(event)}>
-                        <ShoppingBag size={16} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />Browse Tickets on Marketplace
-                      </button>
-                    ) : (
-                      <button className="btn btn-secondary" onClick={() => navigate('/connect')}>
-                        Connect Wallet to Buy
-                      </button>
-                    )}
-                    <button className="btn btn-outline" onClick={() => navigate(`${eventDetailBasePath.replace(/\/$/, '')}/${event.eventId}`)}>
-                      View Details
-                    </button>
-                  </div>
-                ) : (
-                  <div style={{
-                    padding: '12px', background: 'rgba(255,255,255,0.03)',
-                    borderRadius: '8px', textAlign: 'center',
-                    color: '#64748b', fontSize: '13px',
-                  }}>
-                    This event has already taken place.
-                  </div>
-                )}
+          {filteredEvents.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '48px', color: '#64748b' }}>
+              <div style={{ fontSize: '3rem', marginBottom: '12px' }}><CalendarDays size={44} strokeWidth={1.8} aria-hidden="true" /></div>
+              <p>{search ? 'No events match your search.' : 'No events found.'}</p>
+            </div>
+          ) : (
+            <div>
+              <p style={{ margin: '0 0 14px', color: '#64748b', fontSize: '0.85rem' }}>
+                Select an event card above to view ticket and event details.
+              </p>
+              <div style={{ marginBottom: '1rem' }}>
+                <ExpandingEventCards
+                  items={filteredEvents.map((event) => ({
+                    id: String(event.eventId),
+                    eventId: event.eventId,
+                    eventName: event.name,
+                    eventVenue: event.venue || 'Venue unavailable',
+                    eventDateLabel: event.date ? new Date(event.date).toLocaleString() : 'Date TBC',
+                    ticketsCount: Number(event.maxTickets || 0),
+                  }))}
+                  defaultButtonLabel="Description"
+                  onSelect={(item) => navigate(`${eventDetailBasePath.replace(/\/$/, '')}/${item.eventId}`)}
+                />
               </div>
-            );
-          })
-        )}
-      </div>
+            </div>
+          )}
+        </>
+      )}
     </motion.div>
   );
 };

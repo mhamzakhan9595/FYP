@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { eventsAPI, marketplaceAPI, ticketsAPI } from '../services/api.js';
 import blockchainService from '../services/blockchain.js';
@@ -19,15 +19,28 @@ import {
   ShieldCheck,
   MapPin,
   Sparkles,
+  SlidersHorizontal,
+  TrendingUp,
+  CircleDollarSign,
 } from 'lucide-react';
 import "../AvailableEvents.css";
 import "../Common.css";
 import "../TicketDesignSystem.css";
-const BrowseListings = ({ lockedEventId: lockedEventProp, myListingsOnly } = {}) => {
+import "../ResaleDiscovery.css";
+import ResaleBenchmarkCard from './ui/ResaleBenchmarkCard';
+import ResalePathCard from './ui/ResalePathCard';
+import ExpandingEventCards from './ui/ExpandingEventCards';
+const BrowseListings = ({
+  lockedEventId: lockedEventProp,
+  myListingsOnly,
+  forcedListingType,
+  showSegmentChooser = false,
+} = {}) => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const lockedEventId = lockedEventProp ?? searchParams.get('eventId') ?? null;
+  const routeParams = useParams();
+  const lockedEventId = lockedEventProp ?? routeParams.eventId ?? searchParams.get('eventId') ?? null;
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -35,8 +48,8 @@ const BrowseListings = ({ lockedEventId: lockedEventProp, myListingsOnly } = {})
   const [activeListingAction, setActiveListingAction] = useState(null);
   const [realBalance, setRealBalance] = useState('');
   const [search, setSearch] = useState('');
-  const [sortBy, setSortBy] = useState('price-low'); // 'price-low', 'price-high', 'newest', 'oldest'
-  const [filters, setFilters] = useState({
+  const [sortBy, setSortBy] = useState('newest'); // 'newest', 'oldest', 'price-low', 'price-high'
+  const defaultFilters = {
     // Do not silently hide higher priced resale listings.
     priceRange: [0, Number.POSITIVE_INFINITY],
     // On My Listings we should show all of your on-chain listed tickets by default,
@@ -44,10 +57,19 @@ const BrowseListings = ({ lockedEventId: lockedEventProp, myListingsOnly } = {})
     verifiedOnly: myListingsOnly ? false : true,
     // For \"My listings\" we want to show everything the user has listed,
     // even if an on-chain check temporarily marks it inactive.
-    activeOnly: myListingsOnly ? false : true
-  });
+    activeOnly: myListingsOnly ? false : true,
+    listingType: forcedListingType || 'all', // all | official | resale
+    maxPremiumPercent: 1000
+  };
+  const [filters, setFilters] = useState(defaultFilters);
   const [lockedEventTitle, setLockedEventTitle] = useState('');
   const [selectedEventKey, setSelectedEventKey] = useState('');
+  const [benchmarkScope, setBenchmarkScope] = useState('all');
+  const isResaleChooserPage = Boolean(
+    !myListingsOnly && showSegmentChooser && !forcedListingType && !lockedEventId
+  );
+  const isEventResultPage = Boolean(!myListingsOnly && forcedListingType && lockedEventId);
+  const isMyListingsEventPage = Boolean(myListingsOnly && lockedEventId);
 
   useEffect(() => {
     fetchListings();
@@ -76,6 +98,33 @@ const BrowseListings = ({ lockedEventId: lockedEventProp, myListingsOnly } = {})
     })();
     return () => { cancelled = true; };
   }, [lockedEventId]);
+
+  useEffect(() => {
+    if (!forcedListingType) return;
+    setFilters((prev) => ({ ...prev, listingType: forcedListingType }));
+  }, [forcedListingType]);
+
+  useEffect(() => {
+    if (forcedListingType) {
+      setBenchmarkScope(forcedListingType);
+    } else {
+      setBenchmarkScope('all');
+    }
+  }, [forcedListingType]);
+
+  useEffect(() => {
+    if (!isEventResultPage) return;
+    setSearch('');
+    setSortBy('newest');
+    setSelectedEventKey('');
+    setFilters({
+      ...defaultFilters,
+      listingType: forcedListingType || 'all',
+      verifiedOnly: true,
+      activeOnly: true,
+      maxPremiumPercent: 1000,
+    });
+  }, [isEventResultPage, forcedListingType, lockedEventId]);
 
   const checkBalance = async () => {
     try {
@@ -277,7 +326,45 @@ const BrowseListings = ({ lockedEventId: lockedEventProp, myListingsOnly } = {})
     return parseFloat(price).toFixed(4);
   };
 
-  const filteredListings = listings.filter(listing => {
+  const enrichListing = (listing) => {
+    const basePrice = parseFloat(
+      listing.eventBasePrice ?? listing.ticketPrice ?? listing.basePrice ?? 0
+    );
+    const listingPrice = parseFloat(listing.price || 0);
+    const resaleCount = Number(listing.resaleCount || 0);
+    const sellerRole = listing.sellerRole || (
+      listing.eventOrganizer &&
+      listing.seller &&
+      listing.eventOrganizer.toLowerCase() === listing.seller.toLowerCase()
+        ? 'organizer'
+        : 'user'
+    );
+    const listingType = (sellerRole === 'organizer' || sellerRole === 'admin') && resaleCount === 0
+      ? 'official'
+      : 'resale';
+    const premiumPercent = basePrice > 0
+      ? ((listingPrice - basePrice) / basePrice) * 100
+      : null;
+    const premiumLabel = premiumPercent == null
+      ? 'Base unavailable'
+      : premiumPercent > 30
+        ? 'High premium'
+        : premiumPercent >= -5
+          ? 'At/Fair price'
+          : 'Discount';
+
+    return {
+      ...listing,
+      sellerRole,
+      listingType,
+      basePrice,
+      premiumPercent,
+      premiumLabel,
+      isHighPremium: premiumPercent != null && premiumPercent > 30,
+    };
+  };
+
+  const filteredListings = listings.map(enrichListing).filter(listing => {
     const matchesSearch = search === '' || 
       listing.tokenId.toString().includes(search) ||
       listing.eventName?.toLowerCase().includes(search.toLowerCase()) ||
@@ -299,17 +386,24 @@ const BrowseListings = ({ lockedEventId: lockedEventProp, myListingsOnly } = {})
         listing.seller &&
         listing.seller.toLowerCase() === user.wallet.toLowerCase()
       );
+    const activeListingType = forcedListingType || filters.listingType;
+    const matchListingType =
+      activeListingType === 'all' || listing.listingType === activeListingType;
+    const matchPremium =
+      listing.premiumPercent == null || listing.premiumPercent <= Number(filters.maxPremiumPercent);
     
-    return matchesSearch && inPriceRange && isVerified && isActive && matchEvent && matchMine;
+    return matchesSearch && inPriceRange && isVerified && isActive && matchEvent && matchMine && matchListingType && matchPremium;
   }).sort((a, b) => {
     const priceA = parseFloat(a.price);
     const priceB = parseFloat(b.price);
     
+    const timeA = new Date(a.createdAt || a.updatedAt || a.eventDate || 0).getTime();
+    const timeB = new Date(b.createdAt || b.updatedAt || b.eventDate || 0).getTime();
     switch (sortBy) {
       case 'price-low': return priceA - priceB;
       case 'price-high': return priceB - priceA;
-      case 'newest': return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
-      case 'oldest': return new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
+      case 'newest': return timeB - timeA;
+      case 'oldest': return timeA - timeB;
       default: return 0;
     }
   });
@@ -372,6 +466,54 @@ const BrowseListings = ({ lockedEventId: lockedEventProp, myListingsOnly } = {})
       })()
     : null;
 
+  const discoveryStats = (() => {
+    const source = selectedGroup?.items || filteredListings;
+    const official = source.filter((l) => l.listingType === 'official').length;
+    const resale = source.filter((l) => l.listingType === 'resale').length;
+    const highPremium = source.filter((l) => (l.premiumPercent ?? -999) > 30).length;
+    const fairOrBelow = source.filter((l) => (l.premiumPercent ?? 0) <= 30).length;
+    const prices = source.map((l) => parseFloat(l.price || 0)).filter((p) => Number.isFinite(p));
+    const floor = prices.length ? Math.min(...prices).toFixed(4) : '0.0000';
+    const ceiling = prices.length ? Math.max(...prices).toFixed(4) : '0.0000';
+    return { official, resale, highPremium, fairOrBelow, floor, ceiling };
+  })();
+
+  const benchmarkPool = (selectedGroup?.items || filteredListings).filter((l) =>
+    benchmarkScope === 'all' ? true : l.listingType === benchmarkScope
+  );
+  const benchmarkTotal = benchmarkPool.length;
+  const benchmarkAvgPrice = benchmarkTotal
+    ? benchmarkPool.reduce((sum, l) => sum + parseFloat(l.price || 0), 0) / benchmarkTotal
+    : 0;
+  const benchmarkAvgPremium = benchmarkTotal
+    ? benchmarkPool.reduce((sum, l) => sum + (l.premiumPercent ?? 0), 0) / benchmarkTotal
+    : 0;
+  const benchmarkHighPremiumRate = benchmarkTotal
+    ? (benchmarkPool.filter((l) => (l.premiumPercent ?? -999) > 30).length / benchmarkTotal) * 100
+    : 0;
+  const maxForBar = Math.max(1, benchmarkTotal, Math.round(benchmarkAvgPrice));
+
+  const handleCopyResaleSnapshot = async () => {
+    try {
+      const text = `Resale Snapshot
+Scope: ${benchmarkScope}
+Listings: ${benchmarkTotal}
+Floor: ${discoveryStats.floor} ETH
+Ceiling: ${discoveryStats.ceiling} ETH
+Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
+      await navigator.clipboard.writeText(text);
+      setSuccess('Resale snapshot copied to clipboard.');
+    } catch {
+      setError('Unable to copy snapshot.');
+    }
+  };
+
+  const hasActiveFilters = Boolean(
+    search ||
+    filters.verifiedOnly !== defaultFilters.verifiedOnly ||
+    filters.activeOnly !== defaultFilters.activeOnly
+  );
+
   const renderListingCard = (listing) => {
     const isOwnListing = user?.wallet.toLowerCase() === listing.seller.toLowerCase();
 
@@ -382,6 +524,10 @@ const BrowseListings = ({ lockedEventId: lockedEventProp, myListingsOnly } = {})
             <span className="listing-badge verified">
               <span className="badge-icon"><CheckCircle2 size={12} strokeWidth={1.8} aria-hidden="true" /></span>
               Verified
+            </span>
+            <span className={`listing-badge ${listing.listingType === 'official' ? 'status' : 'own'}`}>
+              <span className="badge-icon"><ShieldCheck size={12} strokeWidth={1.8} aria-hidden="true" /></span>
+              {listing.listingType === 'official' ? 'Official Seller' : 'Resale'}
             </span>
             <span className="listing-badge status">
               <span className="badge-icon"><Zap size={12} strokeWidth={1.8} aria-hidden="true" /></span>
@@ -408,6 +554,13 @@ const BrowseListings = ({ lockedEventId: lockedEventProp, myListingsOnly } = {})
           <p className="listing-event-venue" style={{ margin: '0 0 6px', fontSize: '0.8rem', color: '#94a3b8' }}>
             Ticket #{listing.tokenId}
             {listing.ticketType ? ` · ${listing.ticketType}` : ''}
+          </p>
+          <p className="listing-event-venue" style={{ margin: '0 0 6px', fontSize: '0.78rem', color: listing.isHighPremium ? '#dc2626' : '#334155' }}>
+            Base: {listing.basePrice > 0 ? `${formatPrice(listing.basePrice)} ETH` : 'N/A'} ·
+            {' '}Price delta:{' '}
+            {listing.premiumPercent == null
+              ? 'N/A'
+              : `${listing.premiumPercent >= 0 ? '+' : ''}${listing.premiumPercent.toFixed(1)}%`} ({listing.premiumLabel})
           </p>
 
           <div className="listing-event-card">
@@ -509,6 +662,52 @@ const BrowseListings = ({ lockedEventId: lockedEventProp, myListingsOnly } = {})
     );
   };
 
+  const renderListingsByType = (items) => {
+    const official = items.filter((i) => i.listingType === 'official');
+    const resale = items.filter((i) => i.listingType === 'resale');
+    return (
+      <>
+        {official.length > 0 && (
+          <div style={{ marginBottom: '1.1rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+              <h4 style={{ margin: 0, color: '#0f172a' }}>Primary Listings (Official)</h4>
+              <span className="badge primary">{official.length}</span>
+            </div>
+            <div className="listings-grid">
+              {official.map((listing) => renderListingCard(listing))}
+            </div>
+          </div>
+        )}
+        {resale.length > 0 && (
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+              <h4 style={{ margin: 0, color: '#0f172a' }}>Resale Listings (Community)</h4>
+              <span className="badge primary">{resale.length}</span>
+            </div>
+            <div className="listings-grid">
+              {resale.map((listing) => renderListingCard(listing))}
+            </div>
+          </div>
+        )}
+      </>
+    );
+  };
+
+  const handleEventCardSelect = (item) => {
+    const key = item.id;
+    const group = groupedListings[key];
+    if (!group) return;
+    if (myListingsOnly && group.eventId != null) {
+      navigate(`/marketplace/my-listings/event/${group.eventId}`);
+      return;
+    }
+    if (forcedListingType && group.eventId != null) {
+      navigate(`/marketplace/browse/${forcedListingType}/event/${group.eventId}`);
+      return;
+    }
+    setSelectedEventKey(key);
+  };
+
   if (loading && listings.length === 0) {
     return (
       <div className="loading-container">
@@ -533,56 +732,45 @@ const BrowseListings = ({ lockedEventId: lockedEventProp, myListingsOnly } = {})
             {myListingsOnly
               ? 'Your listings'
               : lockedEventId
-                ? `Resale tickets${lockedEventTitle ? `: ${lockedEventTitle}` : ''}`
+                ? `Buy tickets${lockedEventTitle ? `: ${lockedEventTitle}` : ''}`
                 : 'Browse tickets'}
           </h2>
-          <p className="page-subtitle">
-            {myListingsOnly
-              ? 'Tickets you currently have listed on-chain'
-              : lockedEventId
-                ? 'Listings scoped to this event — prices and availability are verified before purchase'
-                : 'Discover and purchase tickets from other users'}
-          </p>
           {lockedEventId && (
             <div style={{ marginTop: 8, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               <button type="button" className="btn btn-outline" onClick={() => navigate('/marketplace/browse')}>
                 Clear event filter
               </button>
+              {myListingsOnly && (
+                <button type="button" className="btn btn-outline" onClick={() => navigate('/marketplace/my-listings')}>
+                  Back to My Listings
+                </button>
+              )}
               <button type="button" className="btn btn-outline" onClick={() => navigate(`/marketplace/event/${lockedEventId}`)}>
                 Event details
               </button>
             </div>
           )}
-          <div className="marketplace-info">
-            <div className="status-dot connected" />
-            <span className="marketplace-stats">
-              {stats.active} active listings • Avg: {stats.averagePrice} ETH
-            </span>
+          <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            <div className="balance-display">
+              <div className="status-dot connected" />
+              Wallet: {formatAddress(user?.wallet)}
+            </div>
+            {realBalance && (
+              <div className="balance-display">
+                <span className="balance-icon"><Wallet size={16} strokeWidth={1.8} aria-hidden="true" /></span>
+                Balance: {realBalance} ETH
+              </div>
+            )}
           </div>
         </div>
         <div className="header-actions">
-          {user ? (
-            <>
-              {realBalance && (
-                <div className="balance-display">
-                  <span className="balance-icon"><Wallet size={16} strokeWidth={1.8} aria-hidden="true" /></span>
-                  Balance: {realBalance} ETH
-                </div>
-              )}
-              <button 
-                className="btn btn-primary"
-                onClick={() => navigate('/marketplace/sell')}
-              >
-                <span className="btn-icon"><Wallet size={16} strokeWidth={1.8} aria-hidden="true" /></span>
-                Sell Tickets
-              </button>
-            </>
-          ) : (
-            <button 
-              className="btn btn-primary"
-              onClick={() => navigate('/connect')}
+          {forcedListingType && (
+            <button
+              type="button"
+              className="btn btn-outline"
+              onClick={() => navigate(lockedEventId ? `/marketplace/browse/${forcedListingType}` : '/marketplace/browse')}
             >
-              Connect Wallet to Buy
+              {lockedEventId ? 'Back to Events' : 'Back to Buy Tickets'}
             </button>
           )}
         </div>
@@ -591,41 +779,20 @@ const BrowseListings = ({ lockedEventId: lockedEventProp, myListingsOnly } = {})
       {error && <div className="error-message">{error}</div>}
       {success && <div className="success-message">{success}</div>}
 
-      {/* Marketplace Stats */}
-      <div className="marketplace-stats-overview card">
-        <div className="stats-grid">
-          <div className="stat-card">
-            <div className="stat-icon"><Store size={18} strokeWidth={1.8} aria-hidden="true" /></div>
-            <div className="stat-content">
-              <div className="stat-value">{stats.total}</div>
-              <div className="stat-label">Total Listings</div>
-            </div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-icon"><CheckCircle2 size={18} strokeWidth={1.8} aria-hidden="true" /></div>
-            <div className="stat-content">
-              <div className="stat-value">{stats.active}</div>
-              <div className="stat-label">Active</div>
-            </div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-icon"><Wallet size={18} strokeWidth={1.8} aria-hidden="true" /></div>
-            <div className="stat-content">
-              <div className="stat-value">{stats.averagePrice} ETH</div>
-              <div className="stat-label">Average Price</div>
-            </div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-icon"><RefreshCw size={18} strokeWidth={1.8} aria-hidden="true" /></div>
-            <div className="stat-content">
-              <div className="stat-value" onClick={fetchListings} style={{cursor: 'pointer'}}>
-                Refresh
-              </div>
-              <div className="stat-label">Update Data</div>
-            </div>
-          </div>
-        </div>
-      </div>
+      {!myListingsOnly && (
+        <ResaleBenchmarkCard
+          benchmarkScope={benchmarkScope}
+          onScopeChange={setBenchmarkScope}
+          disableScopeSelect={Boolean(forcedListingType)}
+          benchmarkTotal={benchmarkTotal}
+          benchmarkAvgPrice={benchmarkAvgPrice}
+          benchmarkHighPremiumRate={benchmarkHighPremiumRate}
+          maxForBar={maxForBar}
+          discoveryStats={discoveryStats}
+          onShareView={() => navigate('/marketplace/browse')}
+          onCopySnapshot={handleCopyResaleSnapshot}
+        />
+      )}
 
       {myListingsOnly && myResaleInsights && (
         <div className="marketplace-stats-overview card" style={{ marginTop: 14 }}>
@@ -671,7 +838,39 @@ const BrowseListings = ({ lockedEventId: lockedEventProp, myListingsOnly } = {})
         </div>
       )}
 
+      {!myListingsOnly && showSegmentChooser && !lockedEventId && !forcedListingType && (
+        <div className="resale-discovery-panel card" style={{ marginTop: 14 }}>
+          <div className="resale-discovery-head">
+            <div>
+              <h3>Choose Your Buying Path</h3>
+              <p>
+                Start with official primary inventory or go directly to community resale.
+              </p>
+            </div>
+          </div>
+          <div className="resale-destination-grid">
+            <ResalePathCard
+              variant="official"
+              title="Official Tickets"
+              subtitle="Organizer/Admin"
+              description="Base pricing and highest trust priority"
+              ctaLabel="Explore official"
+              onClick={() => navigate('/marketplace/browse/official')}
+            />
+            <ResalePathCard
+              variant="resale"
+              title="Community Resale"
+              subtitle="User-to-User"
+              description="Secondary market with premium/discount insight"
+              ctaLabel="Explore resale"
+              onClick={() => navigate('/marketplace/browse/resale')}
+            />
+          </div>
+        </div>
+      )}
+
       {/* Search and Filters */}
+      {!isResaleChooserPage && !isEventResultPage && (
       <div className="marketplace-controls card">
         <div className="controls-grid">
           <div className="search-box">
@@ -693,10 +892,10 @@ const BrowseListings = ({ lockedEventId: lockedEventProp, myListingsOnly } = {})
                 onChange={(e) => setSortBy(e.target.value)}
                 className="filter-select"
               >
-                <option value="price-low">Price: Low to High</option>
-                <option value="price-high">Price: High to Low</option>
                 <option value="newest">Newest First</option>
                 <option value="oldest">Oldest First</option>
+                <option value="price-low">Price: Low to High</option>
+                <option value="price-high">Price: High to Low</option>
               </select>
             </div>
             
@@ -723,9 +922,26 @@ const BrowseListings = ({ lockedEventId: lockedEventProp, myListingsOnly } = {})
             </div>
           </div>
         </div>
+        {hasActiveFilters && (
+          <div className="resale-active-filter-note">
+            <span>Custom filters are enabled.</span>
+            <button
+              className="btn btn-secondary"
+              onClick={() => {
+                setSearch('');
+                setFilters({ ...defaultFilters, listingType: forcedListingType || defaultFilters.listingType });
+                setSortBy('newest');
+              }}
+            >
+              Reset Filters
+            </button>
+          </div>
+        )}
       </div>
+      )}
 
       {/* Listings Grid */}
+      {!isResaleChooserPage && (
       <div className="listings-section">
         <div className="section-header">
           <h3>
@@ -752,11 +968,7 @@ const BrowseListings = ({ lockedEventId: lockedEventProp, myListingsOnly } = {})
             </button>
           </div>
         </div>
-        {(myListingsOnly || !lockedEventId) && groupedEntries.length > 0 && (
-          <p style={{ margin: '0 0 14px', color: '#64748b', fontSize: '0.85rem' }}>
-            Select an event to view the related listed tickets.
-          </p>
-        )}
+        
         
         {filteredListings.length === 0 ? (
           <div className="empty-state card ticket-empty-state">
@@ -775,11 +987,7 @@ const BrowseListings = ({ lockedEventId: lockedEventProp, myListingsOnly } = {})
                   className="btn btn-secondary"
                   onClick={() => {
                     setSearch('');
-                    setFilters({
-                      priceRange: [0, Number.POSITIVE_INFINITY],
-                      verifiedOnly: myListingsOnly ? false : true,
-                      activeOnly: myListingsOnly ? false : true
-                    });
+                    setFilters(defaultFilters);
                   }}
                 >
                   Clear Filters
@@ -795,60 +1003,43 @@ const BrowseListings = ({ lockedEventId: lockedEventProp, myListingsOnly } = {})
               )}
             </div>
           </div>
-        ) : myListingsOnly || !lockedEventId ? (
+        ) : (myListingsOnly && !isMyListingsEventPage) || !lockedEventId ? (
           <div>
-            <div className="listings-grid" style={{ marginBottom: '1rem' }}>
-              {groupedEntries.map(([key, group]) => (
-                <button
-                  key={key}
-                  type="button"
-                  className={`card event-card ${selectedEventKey === key ? 'selected-event-card' : ''}`}
-                  onClick={() => setSelectedEventKey(key)}
-                  style={{
-                    textAlign: 'left',
-                    padding: '1rem',
-                    border: selectedEventKey === key
-                      ? '2px solid rgba(99,102,241,0.9)'
-                      : '1px solid rgba(148,163,184,0.24)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <div className="event-header" style={{ marginBottom: '0.75rem' }}>
-                    <h4 title={group.eventName}>{group.eventName}</h4>
-                    <div className="event-status">
-                      <span className="status-badge upcoming">Listed</span>
-                      <span className="organizer-badge">{group.items.length} tickets</span>
-                    </div>
+            <div style={{ marginBottom: '1rem' }}>
+              <ExpandingEventCards
+                items={groupedEntries.map(([key, group]) => ({
+                  id: key,
+                  eventId: group.eventId,
+                  eventName: group.eventName,
+                  eventVenue: group.eventVenue || 'Venue unavailable',
+                  eventDateLabel: group.eventDate ? new Date(group.eventDate).toLocaleString() : 'Date TBC',
+                  ticketsCount: group.items.length,
+                }))}
+                defaultButtonLabel={myListingsOnly ? "Cancel Listing" : "Buy Tickets"}
+                onSelect={handleEventCardSelect}
+                renderActions={(item) => (
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn btn-outline"
+                      onClick={() => navigate(`/events/${item.eventId}`)}
+                    >
+                      Description
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={() => handleEventCardSelect(item)}
+                    >
+                      {myListingsOnly ? 'Cancel Listing' : 'Buy Ticket'}
+                    </button>
                   </div>
-                  <div className="event-details">
-                    <div className="detail-item">
-                      <div className="detail-label">Date & Time</div>
-                      <div className="detail-value">
-                        {group.eventDate ? new Date(group.eventDate).toLocaleString() : 'Date TBC'}
-                      </div>
-                    </div>
-                    <div className="detail-item">
-                      <div className="detail-label">Venue</div>
-                      <div className="detail-value" title={group.eventVenue || ''}>
-                        {group.eventVenue || 'Venue unavailable'}
-                      </div>
-                    </div>
-                    <div className="detail-item">
-                      <div className="detail-label">Event ID</div>
-                      <div className="detail-value">#{group.eventId ?? 'N/A'}</div>
-                    </div>
-                  </div>
-                  <div className="event-actions">
-                    <span className="btn btn-primary" style={{ pointerEvents: 'none' }}>
-                      {selectedEventKey === key ? 'Selected' : 'Select Event'}
-                    </span>
-                  </div>
-                </button>
-              ))}
+                )}
+              />
             </div>
 
-            {selectedGroup && (
-              <div style={{ marginBottom: '1.2rem' }}>
+            {!myListingsOnly && selectedGroup && (
+              <div className="resale-discovery-panel card" style={{ marginBottom: '1.2rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
                   <h4 style={{ margin: 0, color: '#1f2937' }}>{selectedGroup.eventName}</h4>
                   <span className="badge primary">{selectedGroup.items.length} listed</span>
@@ -858,23 +1049,20 @@ const BrowseListings = ({ lockedEventId: lockedEventProp, myListingsOnly } = {})
                   {selectedGroup.eventVenue ? ` · ${selectedGroup.eventVenue}` : ''}
                   {selectedGroup.eventId ? ` · Event #${selectedGroup.eventId}` : ''}
                 </p>
-                <div className="listings-grid">
-                  {selectedGroup.items.map((listing) => renderListingCard(listing))}
-                </div>
+                {renderListingsByType(selectedGroup.items)}
               </div>
             )}
-            {!selectedGroup && groupedEntries.length > 0 && (
-              <div className="card" style={{ padding: '1.1rem', borderRadius: 12, color: '#475569' }}>
-                Select an event card above to view tickets for that event.
+            {!myListingsOnly && !selectedGroup && groupedEntries.length > 0 && (
+              <div className="resale-discovery-panel card" style={{ padding: '1rem', color: '#475569' }}>
+                Pick an event card above to view that event's listings.
               </div>
             )}
           </div>
         ) : (
-          <div className="listings-grid">
-            {filteredListings.map((listing) => renderListingCard(listing))}
-          </div>
+          renderListingsByType(filteredListings)
         )}
       </div>
+      )}
 
       {/* Marketplace Tips */}
       <div className="marketplace-tips card">
