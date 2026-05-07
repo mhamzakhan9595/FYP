@@ -5,7 +5,7 @@
 //     call it AFTER admin approves (from MyEvents page once approved)
 //   • handleCreateEvent now clearly separates backend-save from on-chain-register
 //   • Shows organizer's own events with status badges (pending/approved/rejected)
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth }                     from '../contexts/AuthContext';
 import { useNavigate, useLocation }    from 'react-router-dom';
 import { motion }                      from 'framer-motion';
@@ -28,10 +28,25 @@ import {
   Link2,
   CheckCircle2,
   XCircle,
+  ChevronDown,
+  Search,
+  Zap,
 } from 'lucide-react';
 import '../AvailableEvents.css';
 import '../Common.css';
 import '../EventManagement.css';
+
+const matchesMintEventSearch = (ev, rawQuery) => {
+  const q = String(rawQuery || '').trim().toLowerCase();
+  if (!q) return true;
+  const dateStr = ev.date ? new Date(ev.date).toLocaleDateString() : '';
+  return (
+    String(ev.eventId).toLowerCase().includes(q) ||
+    String(ev.name || '').toLowerCase().includes(q) ||
+    String(ev.venue || '').toLowerCase().includes(q) ||
+    dateStr.toLowerCase().includes(q)
+  );
+};
 
 const EventManagement = () => {
   const { user }    = useAuth();
@@ -57,20 +72,129 @@ const EventManagement = () => {
   const [mintTouched, setMintTouched] = useState({});
   const [eventErrors, setEventErrors] = useState({});
   const [mintErrors, setMintErrors] = useState({});
+  const [mintPickerOpen, setMintPickerOpen] = useState(false);
+  const [mintPickerQuery, setMintPickerQuery] = useState('');
+  const [registerOnlySearchQuery, setRegisterOnlySearchQuery] = useState('');
+  const mintComboRef = useRef(null);
+  const mintComboSearchRef = useRef(null);
+  const [mintConfirmOpen, setMintConfirmOpen] = useState(false);
+  const [mintConfirmData, setMintConfirmData] = useState(null);
+  const [mintConfirmLoading, setMintConfirmLoading] = useState(false);
 
-  // Read tab + eventId from URL (?tab=mint&eventId=5)
+  // Read tab + eventId + highlight from URL (?tab=mint&eventId=5 | ?tab=myevents&highlightEventId=5)
   useEffect(() => {
-    const params  = new URLSearchParams(location.search);
-    const tab     = params.get('tab');
+    const params = new URLSearchParams(location.search);
+    const tab = params.get('tab');
     const eventId = params.get('eventId');
-    if (tab)     setActiveTab(tab);
-    if (eventId) setMintForm(prev => ({ ...prev, eventId }));
+    const highlightEventId = params.get('highlightEventId');
+    if (tab) setActiveTab(tab);
+    else if (highlightEventId) setActiveTab('myevents');
+    if (eventId) setMintForm((prev) => ({ ...prev, eventId }));
   }, [location.search]);
+
+  // Drop mint selection if that event is approved but still not on-chain (after events load).
+  useEffect(() => {
+    if (!myEvents.length) return;
+    setMintForm((prev) => {
+      const id = prev.eventId;
+      if (!id) return prev;
+      const ev = myEvents.find((e) => e.status === 'approved' && String(e.eventId) === String(id));
+      if (ev && !ev.onChainRegistered) return { ...prev, eventId: '' };
+      return prev;
+    });
+  }, [myEvents]);
+
+  // Scroll to + highlight event card when arriving from Mint tab "Register".
+  useEffect(() => {
+    const highlightEventId = new URLSearchParams(location.search).get('highlightEventId');
+    if (!highlightEventId || activeTab !== 'myevents') return undefined;
+
+    const id = String(highlightEventId);
+    const frame = requestAnimationFrame(() => {
+      document.getElementById(`organizer-event-card-${id}`)?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+    });
+
+    const clearTimer = setTimeout(() => {
+      const params = new URLSearchParams(location.search);
+      if (!params.get('highlightEventId')) return;
+      params.delete('highlightEventId');
+      const qs = params.toString();
+      navigate(qs ? `/organizer?${qs}` : '/organizer', { replace: true });
+    }, 7000);
+
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(clearTimer);
+    };
+  }, [location.search, activeTab, myEvents.length, navigate]);
 
   // Load organizer's events
   useEffect(() => {
     if (user?.wallet) loadMyEvents();
   }, [user?.wallet]);
+
+  useEffect(() => {
+    setEventErrors(buildEventFormErrors(eventForm));
+  }, [eventForm]);
+
+  useEffect(() => {
+    const sel = myEvents
+      .filter((e) => e.status === 'approved')
+      .find(
+        (event) =>
+          String(event.eventId) === String(mintForm.eventId) && event.onChainRegistered
+      );
+    setMintErrors(buildMintFormErrors(mintForm, sel));
+  }, [mintForm, myEvents]);
+
+  useEffect(() => {
+    if (activeTab !== 'mint') {
+      setMintPickerOpen(false);
+      setMintPickerQuery('');
+      setRegisterOnlySearchQuery('');
+      setMintConfirmOpen(false);
+      setMintConfirmData(null);
+    }
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (!mintPickerOpen) return undefined;
+    const onDocMouseDown = (e) => {
+      if (mintComboRef.current && !mintComboRef.current.contains(e.target)) {
+        setMintPickerOpen(false);
+      }
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') setMintPickerOpen(false);
+    };
+    document.addEventListener('mousedown', onDocMouseDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDocMouseDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [mintPickerOpen]);
+
+  useEffect(() => {
+    if (mintPickerOpen && mintComboSearchRef.current) {
+      mintComboSearchRef.current.focus();
+    }
+  }, [mintPickerOpen]);
+
+  useEffect(() => {
+    if (!mintConfirmOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        setMintConfirmOpen(false);
+        setMintConfirmData(null);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [mintConfirmOpen]);
 
   const loadMyEvents = async () => {
     try {
@@ -229,10 +353,10 @@ if (result.success) {
 };
 
   // ── Mint Tickets ──────────────────────────────────────────────────────────
-  const handleMintTickets = async (e) => {
+  const handleMintPrepare = async (e) => {
     e.preventDefault();
     try {
-      setLoading(true);
+      setMintConfirmLoading(true);
       setMessage('');
 
       const selectedEvent = approvedEvents.find((event) => String(event.eventId) === String(mintForm.eventId));
@@ -242,19 +366,65 @@ if (result.success) {
         setMessage('❌ Please fix mint form validation errors.');
         return;
       }
-      const { eventId, count, maxResales, maxResalePrice } = mintForm;
+      const onChainPick = approvedEvents.find(
+        (ev) => String(ev.eventId) === String(mintForm.eventId) && ev.onChainRegistered
+      );
+      if (!onChainPick) {
+        setMessage('❌ Choose an event that is registered on-chain, or register it from My Events first.');
+        return;
+      }
 
-      setMessage(`⛓️ Minting ${count} tickets for event ${eventId}...`);
+      const preview = await blockchainService.previewMintTicketsGas(
+        Number(mintForm.eventId),
+        Number(mintForm.count),
+        Number(mintForm.maxResales),
+        mintForm.maxResalePrice || '0'
+      );
+
+      if (!preview.ok) {
+        setMessage(`❌ ${preview.error}`);
+        return;
+      }
+
+      setMintConfirmData({
+        preview,
+        snapshot: {
+          eventId: Number(mintForm.eventId),
+          count: Number(mintForm.count),
+          maxResales: Number(mintForm.maxResales),
+          maxResalePrice: mintForm.maxResalePrice || '0',
+        },
+      });
+      setMintConfirmOpen(true);
+    } catch (err) {
+      setMessage(`❌ ${err.message}`);
+    } finally {
+      setMintConfirmLoading(false);
+    }
+  };
+
+  const handleMintConfirmExecute = async () => {
+    if (!mintConfirmData?.snapshot) return;
+    const { preview, snapshot } = mintConfirmData;
+    if (preview.exceedsBlockLimit) return;
+
+    setMintConfirmOpen(false);
+    setMintConfirmData(null);
+
+    try {
+      setLoading(true);
+      setMessage('');
+      setMessage(`⛓️ Minting ${snapshot.count} tickets for event ${snapshot.eventId}…`);
+
       const result = await blockchainService.mintTickets(
-        Number(eventId),
-        // user.wallet,
-        Number(count),
-        Number(maxResales),
-        Number(maxResalePrice) || 0
+        snapshot.eventId,
+        snapshot.count,
+        snapshot.maxResales,
+        snapshot.maxResalePrice
       );
 
       if (result.success) {
-        setMessage(`✅ Successfully minted ${count} tickets! Check your tickets in My Tickets.`);
+        setMessage(`✅ Successfully minted ${snapshot.count} tickets! Check your tickets in My Tickets.`);
         setMintForm({ eventId: '', count: '10', maxResales: '3', maxResalePrice: '0' });
         setMintTouched({});
       } else {
@@ -265,6 +435,11 @@ if (result.success) {
     } finally {
       setLoading(false);
     }
+  };
+
+  const closeMintConfirmModal = () => {
+    setMintConfirmOpen(false);
+    setMintConfirmData(null);
   };
 
   const sanitizeValue = (form, field, value) => {
@@ -293,19 +468,42 @@ if (result.success) {
 
   const statusColor  = { pending: '#f59e0b', approved: '#10b981', rejected: '#ef4444' };
   const approvedEvents = myEvents.filter(e => e.status === 'approved');
-  const selectedMintEvent = approvedEvents.find((event) => String(event.eventId) === String(mintForm.eventId));
+  const approvedOnChainForMint = approvedEvents.filter((e) => e.onChainRegistered);
+  const approvedOffChain = approvedEvents.filter((e) => !e.onChainRegistered);
+  const highlightEventIdFromUrl = new URLSearchParams(location.search).get('highlightEventId');
+
+  const mintPickerFiltered = approvedEvents
+    .filter((ev) => matchesMintEventSearch(ev, mintPickerQuery))
+    .sort((a, b) => Number(a.eventId) - Number(b.eventId));
+
+  const registerOnlyFiltered = approvedOffChain
+    .filter((ev) => matchesMintEventSearch(ev, registerOnlySearchQuery))
+    .sort((a, b) => Number(a.eventId) - Number(b.eventId));
+
+  const mintTriggerSummary = (() => {
+    const id = mintForm.eventId;
+    if (!id) return '';
+    const ev = approvedOnChainForMint.find((e) => String(e.eventId) === String(id));
+    return ev ? `[${ev.eventId}] ${ev.name}` : '';
+  })();
+
+  const selectedMintEvent = approvedEvents.find(
+    (event) =>
+      String(event.eventId) === String(mintForm.eventId) &&
+      event.onChainRegistered
+  );
   const liveEventErrors = buildEventFormErrors(eventForm);
   const liveMintErrors = buildMintFormErrors(mintForm, selectedMintEvent);
   const isCreateSubmitDisabled = loading || Object.keys(liveEventErrors).length > 0;
-  const isMintSubmitDisabled = loading || Object.keys(liveMintErrors).length > 0;
+  const isMintSubmitDisabled =
+    loading ||
+    mintConfirmLoading ||
+    Object.keys(liveMintErrors).length > 0 ||
+    !selectedMintEvent;
 
-  useEffect(() => {
-    setEventErrors(buildEventFormErrors(eventForm));
-  }, [eventForm]);
-
-  useEffect(() => {
-    setMintErrors(buildMintFormErrors(mintForm, selectedMintEvent));
-  }, [mintForm, selectedMintEvent]);
+  const goRegisterFromMint = (ev) => {
+    navigate(`/organizer?tab=myevents&highlightEventId=${ev.eventId}`);
+  };
 
   return (
     <motion.div className="event-management-page web3-form-shell" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
@@ -437,33 +635,241 @@ if (result.success) {
                 <div style={{ fontSize: '2.5rem', marginBottom: '12px' }}><Clock3 size={38} strokeWidth={1.8} aria-hidden="true" /></div>
               <p>No approved events yet. Create an event and wait for admin approval.</p>
             </div>
+          ) : approvedOnChainForMint.length === 0 ? (
+            <div style={{ display: 'grid', gap: '16px' }}>
+              <p style={{ color: '#94a3b8', fontSize: '14px', margin: 0 }}>
+                None of your approved events are registered on-chain yet. Register first, then mint.
+              </p>
+              <div
+                style={{
+                  padding: '14px 16px',
+                  borderRadius: '12px',
+                  border: '1px solid rgba(245,158,11,0.4)',
+                  background: 'rgba(245,158,11,0.08)',
+                }}
+              >
+                <div style={{ fontSize: '13px', fontWeight: 700, color: '#fbbf24', marginBottom: '10px' }}>
+                  Register on-chain (required before minting)
+                </div>
+                <div className="mint-register-search">
+                  <Search size={17} strokeWidth={2} aria-hidden="true" />
+                  <input
+                    type="search"
+                    value={registerOnlySearchQuery}
+                    onChange={(e) => setRegisterOnlySearchQuery(e.target.value)}
+                    placeholder="Search events by name, ID, venue, or date…"
+                    aria-label="Search events awaiting registration"
+                  />
+                </div>
+                <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  {registerOnlyFiltered.length === 0 ? (
+                    <li style={{ fontSize: '13px', color: '#94a3b8', padding: '8px 0' }}>
+                      No events match your search.
+                    </li>
+                  ) : (
+                    registerOnlyFiltered.map((ev) => (
+                    <li
+                      key={ev.eventId}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '12px',
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <span style={{ fontSize: '14px', color: '#e2e8f0' }}>
+                        [{ev.eventId}] {ev.name}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => goRegisterFromMint(ev)}
+                        style={{
+                          padding: '8px 14px',
+                          background: 'rgba(245,158,11,0.2)',
+                          border: '1px solid #f59e0b',
+                          color: '#f59e0b',
+                          borderRadius: '8px',
+                          cursor: 'pointer',
+                          fontSize: '13px',
+                          fontWeight: 600,
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        <Link2 size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />
+                        Register on-chain
+                      </button>
+                    </li>
+                  ))
+                  )}
+                </ul>
+              </div>
+            </div>
           ) : (
-            <form className="web3-form" onSubmit={handleMintTickets} noValidate>
+            <form className="web3-form" onSubmit={handleMintPrepare} noValidate>
               <div className="web3-form-grid-single" style={{ display: 'grid', gap: '16px' }}>
                 <div>
-                  <label className="web3-form-label" style={{ display: 'block', fontSize: '13px', color: '#94a3b8', marginBottom: '6px' }}>
+                  <label
+                    className="web3-form-label"
+                    id="mint-event-picker-label"
+                    style={{ display: 'block', fontSize: '13px', color: '#94a3b8', marginBottom: '6px' }}
+                  >
                     Event *
                   </label>
-                  <select
-                    value={mintForm.eventId}
-                    onChange={e => handleChange('mint', 'eventId', e.target.value)}
-                    onBlur={() => handleBlur('mint', 'eventId')}
-                    aria-invalid={Boolean(mintTouched.eventId && mintErrors.eventId)}
-                    aria-describedby={mintTouched.eventId && mintErrors.eventId ? 'mint-event-error' : undefined}
-                    className="web3-form-input"
-                    style={inputStyle(Boolean(mintTouched.eventId && mintErrors.eventId))}
-                  >
-                    <option value="">Select an approved event...</option>
-                    {approvedEvents.map(ev => (
-                      <option key={ev.eventId} value={ev.eventId}>
-                        [{ev.eventId}] {ev.name} — {new Date(ev.date).toLocaleDateString()}
-                      </option>
-                    ))}
-                  </select>
+                  <div ref={mintComboRef} className="mint-event-combobox">
+                    <button
+                      type="button"
+                      id="mint-event-combobox-trigger"
+                      className={`mint-event-combobox__trigger ${
+                        mintTouched.eventId && mintErrors.eventId ? 'mint-event-combobox__trigger--error' : ''
+                      }`}
+                      aria-expanded={mintPickerOpen}
+                      aria-haspopup="listbox"
+                      aria-controls="mint-event-combobox-list"
+                      aria-labelledby="mint-event-picker-label"
+                      aria-invalid={Boolean(mintTouched.eventId && mintErrors.eventId)}
+                      onClick={() => setMintPickerOpen((open) => !open)}
+                    >
+                      <span
+                        className={`mint-event-combobox__trigger-text ${
+                          !mintTriggerSummary ? 'mint-event-combobox__trigger-placeholder' : ''
+                        }`}
+                      >
+                        {mintTriggerSummary || 'Open to search — all approved events (on-chain & not yet)'}
+                      </span>
+                      <ChevronDown
+                        className={`mint-event-combobox__chevron ${mintPickerOpen ? 'mint-event-combobox__chevron--open' : ''}`}
+                        size={18}
+                        strokeWidth={2}
+                        aria-hidden="true"
+                      />
+                    </button>
+                    {mintPickerOpen && (
+                      <div className="mint-event-combobox__panel" role="presentation">
+                        <div className="mint-event-combobox__search">
+                          <Search size={17} strokeWidth={2} aria-hidden="true" />
+                          <input
+                            ref={mintComboSearchRef}
+                            type="search"
+                            value={mintPickerQuery}
+                            onChange={(e) => setMintPickerQuery(e.target.value)}
+                            placeholder="Search name, ID, venue, or date…"
+                            aria-label="Filter approved events"
+                          />
+                        </div>
+                        <ul
+                          id="mint-event-combobox-list"
+                          role="listbox"
+                          aria-label="Approved events"
+                          className="mint-event-combobox__list"
+                        >
+                          {mintPickerFiltered.length === 0 ? (
+                            <li className="mint-event-combobox__empty" role="presentation">
+                              {mintPickerQuery.trim()
+                                ? `No events match “${mintPickerQuery.trim()}”.`
+                                : 'No approved events to show.'}
+                            </li>
+                          ) : (
+                            mintPickerFiltered.map((ev) => {
+                              const isChain = ev.onChainRegistered;
+                              const isActive =
+                                isChain && String(mintForm.eventId) === String(ev.eventId);
+                              if (isChain) {
+                                return (
+                                  <li
+                                    key={ev.eventId}
+                                    role="option"
+                                    aria-selected={isActive}
+                                    className={`mint-event-combobox__option mint-event-combobox__option--chain ${
+                                      isActive ? 'mint-event-combobox__option--active' : ''
+                                    }`}
+                                    onClick={() => {
+                                      handleChange('mint', 'eventId', String(ev.eventId));
+                                      setMintPickerOpen(false);
+                                      setMintPickerQuery('');
+                                    }}
+                                  >
+                                    <div className="mint-event-combobox__option-main">
+                                      <div className="mint-event-combobox__option-title">
+                                        [{ev.eventId}] {ev.name}
+                                      </div>
+                                      <div className="mint-event-combobox__option-meta">
+                                        {(ev.venue ? `${ev.venue} · ` : '') +
+                                          (ev.date ? new Date(ev.date).toLocaleString() : '')}
+                                      </div>
+                                    </div>
+                                    <span className="mint-event-combobox__badge mint-event-combobox__badge--chain">
+                                      On-chain
+                                    </span>
+                                  </li>
+                                );
+                              }
+                              return (
+                                <li
+                                  key={ev.eventId}
+                                  role="presentation"
+                                  className="mint-event-combobox__option mint-event-combobox__option--offchain"
+                                >
+                                  <div className="mint-event-combobox__option-main">
+                                    <div className="mint-event-combobox__option-title">
+                                      [{ev.eventId}] {ev.name}
+                                    </div>
+                                    <div className="mint-event-combobox__option-meta">
+                                      {(ev.venue ? `${ev.venue} · ` : '') +
+                                        (ev.date ? new Date(ev.date).toLocaleString() : '')}
+                                      {' · '}
+                                      <span style={{ color: '#fcd34d' }}>Not on-chain — register to mint</span>
+                                    </div>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    className="mint-event-combobox__register"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      goRegisterFromMint(ev);
+                                      setMintPickerOpen(false);
+                                    }}
+                                  >
+                                    <Link2 size={12} strokeWidth={2} aria-hidden="true" />
+                                    Register
+                                  </button>
+                                </li>
+                              );
+                            })
+                          )}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                  <p className="mint-event-combobox-hint">
+                    Search covers every approved event. Choose an{' '}
+                    <span style={{ color: '#34d399', fontWeight: 600 }}>On-chain</span> row to mint; other rows include{' '}
+                    <span style={{ color: '#fbbf24', fontWeight: 600 }}>Register</span> to jump to My Events with that
+                    card highlighted.
+                  </p>
                   {mintTouched.eventId && mintErrors.eventId && (
                     <div id="mint-event-error" style={fieldErrorStyle}>{mintErrors.eventId}</div>
                   )}
                 </div>
+
+                {approvedOffChain.length > 0 && (
+                  <p
+                    style={{
+                      margin: 0,
+                      padding: '10px 12px',
+                      fontSize: '12px',
+                      color: '#94a3b8',
+                      lineHeight: 1.45,
+                      borderRadius: '10px',
+                      border: '1px dashed rgba(245, 158, 11, 0.35)',
+                      background: 'rgba(245, 158, 11, 0.05)',
+                    }}
+                  >
+                    <strong style={{ color: '#fbbf24', fontWeight: 700 }}>{approvedOffChain.length}</strong> approved event
+                    {approvedOffChain.length === 1 ? '' : 's'} still need on-chain registration — find them via search
+                    above or use Register on each row.
+                  </p>
+                )}
                 {[
                   { label: 'Number of Tickets *', field: 'count',           type: 'number' },
                   { label: 'Max Resales',          field: 'maxResales',      type: 'number' },
@@ -492,10 +898,126 @@ if (result.success) {
               </div>
               <button type="submit" className="web3-primary-submit" disabled={isMintSubmitDisabled}
                 style={{ marginTop: '20px', padding: '12px 28px', background: isMintSubmitDisabled ? '#4b4f7c' : '#6366f1', color: '#fff', border: 'none', borderRadius: '10px', fontWeight: 600, cursor: isMintSubmitDisabled ? 'not-allowed' : 'pointer', fontSize: '15px' }}>
-                {loading ? 'Minting...' : (<><Ticket size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />Mint Tickets</>)}
+                {mintConfirmLoading ? (
+                  <>Estimating gas…</>
+                ) : loading ? (
+                  'Minting…'
+                ) : (
+                  <><Ticket size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />Review fee & mint</>
+                )}
               </button>
             </form>
           )}
+        </div>
+      )}
+
+      {mintConfirmOpen && mintConfirmData && (
+        <div
+          className="mint-gas-modal-overlay"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closeMintConfirmModal();
+          }}
+        >
+          <div
+            className="mint-gas-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="mint-gas-modal-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h4 id="mint-gas-modal-title">Confirm mint & network fee</h4>
+
+            <div className="mint-gas-modal__fee-alert">
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+                <Zap size={20} strokeWidth={2} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+                <div>
+                  <span style={{ fontWeight: 700, display: 'block', marginBottom: 6, color: '#fef3c7' }}>
+                    Network fee (gas) will be deducted from your wallet
+                  </span>
+                  Executing this mint on-chain costs gas. Your wallet will charge you in ETH (or this chain’s native
+                  token). That fee pays validators — it is not the ticket sale price. Unused gas is partially refunded
+                  on many networks; the wallet shows the final upper bound before you sign.
+                </div>
+              </div>
+            </div>
+
+            <dl className="mint-gas-modal__stats">
+              <dt>Tickets to mint</dt>
+              <dd>{mintConfirmData.snapshot.count}</dd>
+              <dt>Estimated gas (simulation)</dt>
+              <dd>{Number(mintConfirmData.preview.estimatedGas).toLocaleString()} units</dd>
+              <dt>Gas limit we’ll request</dt>
+              <dd>{Number(mintConfirmData.preview.gasLimitWithBuffer).toLocaleString()} units (includes safety buffer)</dd>
+              <dt>Approximate max network fee</dt>
+              <dd>
+                {mintConfirmData.preview.approxFeeEth != null
+                  ? `${Number(mintConfirmData.preview.approxFeeEth).toLocaleString(undefined, {
+                      maximumFractionDigits: 8,
+                      minimumFractionDigits: 0,
+                    })} ETH`
+                  : '— your wallet will show the exact amount before signing'}
+              </dd>
+              <dt>Network gas ceiling (per transaction)</dt>
+              <dd>{Number(mintConfirmData.preview.safeGasCeiling).toLocaleString()} units</dd>
+            </dl>
+
+            <p style={{ fontSize: 12, color: '#94a3b8', lineHeight: 1.45, margin: '0 0 14px' }}>
+              {mintConfirmData.preview.feeDetailNote}
+            </p>
+
+            {mintConfirmData.preview.exceedsBlockLimit && (
+              <div className="mint-gas-modal__block-error">
+                This batch is too large for a single transaction on this network (gas would exceed the block limit).
+                {mintConfirmData.preview.suggestedMaxTickets != null && (
+                  <>
+                    {' '}
+                    Try minting about{' '}
+                    <strong>{mintConfirmData.preview.suggestedMaxTickets}</strong> tickets or fewer per transaction,
+                    then repeat until you reach your total.
+                  </>
+                )}
+              </div>
+            )}
+
+            <div className="mint-gas-modal__actions">
+              <button
+                type="button"
+                className="web3-primary-submit"
+                onClick={closeMintConfirmModal}
+                style={{
+                  padding: '10px 18px',
+                  background: 'rgba(51, 65, 85, 0.95)',
+                  border: '1px solid rgba(148,163,184,0.35)',
+                  color: '#e2e8f0',
+                  borderRadius: '10px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Cancel
+              </button>
+              {!mintConfirmData.preview.exceedsBlockLimit && (
+                <button
+                  type="button"
+                  className="web3-primary-submit"
+                  onClick={handleMintConfirmExecute}
+                  disabled={loading}
+                  style={{
+                    padding: '10px 22px',
+                    background: loading ? '#4b4f7c' : '#6366f1',
+                    border: 'none',
+                    color: '#fff',
+                    borderRadius: '10px',
+                    fontWeight: 600,
+                    cursor: loading ? 'not-allowed' : 'pointer',
+                  }}
+                >
+                  {loading ? 'Minting…' : 'Confirm & mint'}
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       )}
 
@@ -513,7 +1035,17 @@ if (result.success) {
             </div>
           ) : (
             myEvents.map(event => (
-              <div key={event.eventId} style={{
+              <div
+                key={event.eventId}
+                id={`organizer-event-card-${event.eventId}`}
+                className={
+                  highlightEventIdFromUrl &&
+                  activeTab === 'myevents' &&
+                  String(highlightEventIdFromUrl) === String(event.eventId)
+                    ? 'organizer-event-card--highlight'
+                    : undefined
+                }
+                style={{
                 background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)',
                 borderRadius: '12px', padding: '20px', marginBottom: '12px',
               }}>

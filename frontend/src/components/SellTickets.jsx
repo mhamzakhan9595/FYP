@@ -3,7 +3,10 @@ import { useAuth } from '../contexts/AuthContext';
 import { useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { eventsAPI, ticketsAPI } from '../services/api.js';
-import blockchainService from '../services/blockchain.js';
+import blockchainService, {
+  MARKETPLACE_MAX_LIST_BATCH,
+  LEGACY_BULK_LIST_MAX_TICKETS,
+} from '../services/blockchain.js';
 import { sanitizeDecimalInput, isValidEthLikePrice } from '../utils/formValidation.js';
 import { navigateToPrevious } from '../utils/navigation.js';
 import {
@@ -21,7 +24,10 @@ import {
   Clock3,
   BarChart3,
   CalendarDays,
+  Layers,
+  Zap,
 } from 'lucide-react';
+import '../EventManagement.css';
 import "../AvailableEvents.css";
 import "../Common.css";
 import "../TicketDesignSystem.css";
@@ -46,6 +52,13 @@ const SellTickets = ({
   const [priceInputs, setPriceInputs] = useState({});
   const [priceErrors, setPriceErrors] = useState({});
   const [activeTokenAction, setActiveTokenAction] = useState(null);
+  const [bulkSelectedTokenIds, setBulkSelectedTokenIds] = useState([]);
+  const [bulkPriceInput, setBulkPriceInput] = useState('');
+  const [bulkPriceError, setBulkPriceError] = useState('');
+  const [bulkListingProgress, setBulkListingProgress] = useState(null);
+  const [bulkListConfirmOpen, setBulkListConfirmOpen] = useState(false);
+  const [bulkListConfirmData, setBulkListConfirmData] = useState(null);
+  const [bulkListConfirmLoading, setBulkListConfirmLoading] = useState(false);
   const [eventNameMap, setEventNameMap] = useState({});
   const [eventDetailsMap, setEventDetailsMap] = useState({});
   const [selectedEventKey, setSelectedEventKey] = useState('');
@@ -134,48 +147,42 @@ const SellTickets = ({
     }
   };
 
+  const validateTicketReadyToList = async (ticket, price) => {
+    if (ticket.isListed) {
+      return { ok: false, error: 'Ticket already listed. Cancel the existing listing first.' };
+    }
+    if (ticket.isUsed) {
+      return { ok: false, error: 'Ticket already used.' };
+    }
+    const currentResaleCount = await blockchainService.getResaleCount(ticket.tokenId);
+    const maxResales = await blockchainService.getMaxResales(ticket.tokenId);
+    if (currentResaleCount >= maxResales) {
+      return { ok: false, error: `Cannot list ticket. Maximum resales reached (${maxResales}).` };
+    }
+    const isValidPrice = await blockchainService.isPriceValid(ticket.tokenId, price);
+    if (!isValidPrice) {
+      return { ok: false, error: 'Invalid price. It exceeds maximum allowed resale price.' };
+    }
+    return { ok: true };
+  };
+
   const handleListTicket = async (ticket, price) => {
     try {
       setSelling(true);
       setActiveTokenAction(ticket.tokenId);
       setError('');
       setSuccess('');
-      
-      // Check if already listed
-      if (ticket.isListed) {
-        setError('Ticket already listed. Cancel the existing listing first.');
-        setSelling(false);
-        setActiveTokenAction(null);
+
+      const v = await validateTicketReadyToList(ticket, price);
+      if (!v.ok) {
+        setError(v.error);
         return;
       }
-      
-      // Check resale limits on-chain
-      const currentResaleCount = await blockchainService.getResaleCount(ticket.tokenId);
-      const maxResales = await blockchainService.getMaxResales(ticket.tokenId);
-      
-      if (currentResaleCount >= maxResales) {
-        setError(`Cannot list ticket. Maximum resales reached (${maxResales}).`);
-        setSelling(false);
-        setActiveTokenAction(null);
-        return;
-      }
-      
-      // Check price validity
-      const isValidPrice = await blockchainService.isPriceValid(ticket.tokenId, price);
-      if (!isValidPrice) {
-        setError('Invalid price. It exceeds maximum allowed resale price.');
-        setSelling(false);
-        setActiveTokenAction(null);
-        return;
-      }
-      
-      // REAL BLOCKCHAIN LISTING
+
       const result = await blockchainService.listTicket(ticket.tokenId, price);
 
       if (result.success) {
         setSuccess(`🎉 Ticket listed on blockchain!\nTransaction: ${result.transactionHash}`);
-        
-        // Refresh data
         setTimeout(() => {
           fetchTickets();
           checkBalance();
@@ -190,6 +197,16 @@ const SellTickets = ({
       setSelling(false);
       setActiveTokenAction(null);
     }
+  };
+
+  const handleBulkPriceChange = (value) => {
+    const sanitized = sanitizeDecimalInput(value, 6);
+    const errorText =
+      sanitized && !isValidEthLikePrice(sanitized)
+        ? 'Enter a valid positive ETH amount (max 6 decimals).'
+        : '';
+    setBulkPriceError(errorText);
+    setBulkPriceInput(sanitized);
   };
 
   const handleCancelListing = async (ticket) => {
@@ -351,6 +368,182 @@ const SellTickets = ({
       setSelectedEventKey('');
     }
   }, [selectedEventKey, groupedEntries.length, filter]);
+
+  const ticketsToShow =
+    isEventMode || selectedGroup
+      ? isEventMode
+        ? timelineTickets
+        : selectedGroup.items
+      : [];
+
+  const listableInView = ticketsToShow.filter((t) => !t.isUsed && !t.isListed);
+
+  const listableIdsKey = listableInView
+    .map((t) => t.tokenId)
+    .slice()
+    .sort((a, b) => a - b)
+    .join(',');
+
+  useEffect(() => {
+    const ids = listableIdsKey
+      ? listableIdsKey.split(',').map((n) => parseInt(n, 10)).filter((n) => !Number.isNaN(n))
+      : [];
+    const allowed = new Set(ids);
+    setBulkSelectedTokenIds((prev) => prev.filter((id) => allowed.has(id)));
+  }, [listableIdsKey]);
+
+  const toggleBulkToken = (tokenId) => {
+    setBulkSelectedTokenIds((prev) =>
+      prev.includes(tokenId) ? prev.filter((id) => id !== tokenId) : [...prev, tokenId]
+    );
+  };
+
+  const formatBulkFailureSummary = (arr, heading = '') => {
+    const detail = arr
+      .slice(0, 5)
+      .map((f) => `#${f.tokenId}: ${f.reason}`)
+      .join('; ');
+    const tail = arr.length > 5 ? `; …and ${arr.length - 5} more` : '';
+    return heading ? `${heading} ${detail}${tail}` : `${detail}${tail}`;
+  };
+
+  const closeBulkListConfirmModal = () => {
+    setBulkListConfirmOpen(false);
+    setBulkListConfirmData(null);
+  };
+
+  const handleBulkListPrepare = async () => {
+    const selectedTickets = bulkSelectedTokenIds
+      .map((id) => listableInView.find((t) => t.tokenId === id))
+      .filter(Boolean);
+
+    if (selectedTickets.length === 0) {
+      setError('Select at least one ticket to list.');
+      return;
+    }
+    if (!bulkPriceInput || bulkPriceError) {
+      setError('Enter a valid listing price for bulk listing.');
+      return;
+    }
+
+    try {
+      setBulkListConfirmLoading(true);
+      setError('');
+      setSuccess('');
+      const failures = [];
+      const validTickets = [];
+
+      for (const ticket of selectedTickets) {
+        const v = await validateTicketReadyToList(ticket, bulkPriceInput);
+        if (!v.ok) failures.push({ tokenId: ticket.tokenId, reason: v.error });
+        else validTickets.push(ticket);
+      }
+
+      if (validTickets.length === 0) {
+        setError(formatBulkFailureSummary(failures));
+        return;
+      }
+
+      const tokenIds = validTickets.map((t) => t.tokenId);
+      const prices = validTickets.map(() => bulkPriceInput);
+      const preview = await blockchainService.previewBulkListTicketsGas(tokenIds, prices);
+
+      if (!preview.ok) {
+        setError(preview.error || 'Could not estimate listing fees.');
+        return;
+      }
+
+      setBulkListConfirmData({
+        preview,
+        validTickets,
+        failures,
+        tokenIds,
+        prices,
+      });
+      setBulkListConfirmOpen(true);
+    } catch (err) {
+      console.error('Bulk list prepare error:', err);
+      setError(err?.message || 'Could not prepare bulk listing.');
+    } finally {
+      setBulkListConfirmLoading(false);
+    }
+  };
+
+  const handleBulkListConfirmExecute = async () => {
+    if (!bulkListConfirmData?.preview) return;
+    const { preview, failures, tokenIds, prices, validTickets } = bulkListConfirmData;
+    if (preview.mode === 'batch' && preview.exceedsBlockLimit) return;
+
+    setBulkListConfirmOpen(false);
+    setBulkListConfirmData(null);
+
+    if (preview.mode === 'legacy' && validTickets.length > LEGACY_BULK_LIST_MAX_TICKETS) {
+      setError(
+        `Without batch listing on-chain, bulk legacy listing is limited to ${LEGACY_BULK_LIST_MAX_TICKETS} tickets. Redeploy Marketplace with listTicketsBatch or select fewer tickets.`
+      );
+      return;
+    }
+
+    try {
+      setSelling(true);
+      setError('');
+      setSuccess('');
+
+      let result;
+      if (preview.mode === 'legacy') {
+        setBulkListingProgress({ current: 0, total: validTickets.length, mode: 'legacy' });
+        result = await blockchainService.listTicketsLegacySequential(
+          tokenIds,
+          prices,
+          (cur, tot) => setBulkListingProgress({ current: cur, total: tot, mode: 'legacy' })
+        );
+      } else {
+        const batchTotal = Math.ceil(validTickets.length / MARKETPLACE_MAX_LIST_BATCH);
+        setBulkListingProgress({ current: 0, total: batchTotal, mode: 'batch' });
+        result = await blockchainService.listTicketsBatchChunked(
+          tokenIds,
+          prices,
+          (batchIdx, total) =>
+            setBulkListingProgress({ current: batchIdx, total, mode: 'batch' })
+        );
+      }
+
+      setBulkSelectedTokenIds([]);
+
+      if (result.success) {
+        const txNote =
+          result.batchCount === 1 && result.transactionHashes?.[0]
+            ? ` Tx: ${result.transactionHashes[0].slice(0, 18)}…`
+            : preview.mode === 'legacy'
+              ? ` ${result.batchCount} wallet confirmation(s).`
+              : ` ${result.batchCount} batch confirmation(s).`;
+        setSuccess(`Listed ${validTickets.length} ticket(s).${txNote}`);
+        if (failures.length > 0) {
+          setError(formatBulkFailureSummary(failures, 'Skipped (validation):'));
+        }
+      } else {
+        const listed = typeof result.listedSoFar === 'number' ? result.listedSoFar : 0;
+        if (listed > 0) {
+          setSuccess(`Partially listed: ${listed} ticket(s) confirmed before the error.`);
+        }
+        let errMsg = result.error || 'Listing failed';
+        if (failures.length > 0) {
+          errMsg += `. ${formatBulkFailureSummary(failures, 'Skipped (validation):')}`;
+        }
+        setError(errMsg);
+      }
+
+      await fetchTickets();
+      checkBalance();
+    } catch (err) {
+      console.error('Bulk list error:', err);
+      setError('Bulk listing interrupted. Try again or list individually.');
+    } finally {
+      setSelling(false);
+      setActiveTokenAction(null);
+      setBulkListingProgress(null);
+    }
+  };
 
   const stats = {
     total: tickets.length,
@@ -686,12 +879,124 @@ const SellTickets = ({
                   </h4>
                   <span className="badge">{isEventMode ? timelineTickets.length : selectedGroup.items.length} tickets</span>
                 </div>
+                {listableInView.length > 0 && (
+                  <div
+                    className="bulk-list-toolbar card"
+                    style={{
+                      marginBottom: 14,
+                      padding: '14px 16px',
+                      borderRadius: 12,
+                      border: '1px solid rgba(79, 70, 229, 0.28)',
+                      background: 'rgba(79, 70, 229, 0.06)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <Layers size={18} strokeWidth={1.8} aria-hidden="true" />
+                        <strong style={{ fontSize: 14 }}>Bulk list</strong>
+                      </div>
+                      <label style={{ flex: '1 1 180px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                        <span style={{ fontSize: 12, color: '#64748b' }}>Same price for all selected (ETH)</span>
+                        <div className="input-with-symbol">
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={bulkPriceInput}
+                            onChange={(e) => handleBulkPriceChange(e.target.value)}
+                            placeholder="e.g. 0.1"
+                            disabled={selling}
+                            aria-invalid={Boolean(bulkPriceError)}
+                            aria-label="Bulk listing price in ETH"
+                          />
+                          <span className="input-symbol">ETH</span>
+                        </div>
+                        {bulkPriceError && (
+                          <span style={{ fontSize: 12, color: '#ef4444' }}>{bulkPriceError}</span>
+                        )}
+                      </label>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-secondary"
+                        onClick={() => setBulkSelectedTokenIds(listableInView.map((t) => t.tokenId))}
+                        disabled={selling || listableInView.length === 0}
+                      >
+                        Select all ({listableInView.length})
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline"
+                        onClick={() => setBulkSelectedTokenIds([])}
+                        disabled={selling || bulkSelectedTokenIds.length === 0}
+                      >
+                        Clear selection
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        onClick={handleBulkListPrepare}
+                        disabled={
+                          selling ||
+                          bulkListConfirmLoading ||
+                          bulkSelectedTokenIds.length === 0 ||
+                          !bulkPriceInput ||
+                          Boolean(bulkPriceError)
+                        }
+                      >
+                        {bulkListConfirmLoading ? (
+                          <>
+                            <span className="loading-spinner" />
+                            Estimating fee…
+                          </>
+                        ) : selling && bulkListingProgress ? (
+                          <>
+                            <span className="loading-spinner" />
+                            {bulkListingProgress.mode === 'legacy'
+                              ? `Listing ${bulkListingProgress.current}/${bulkListingProgress.total}`
+                              : `Batch ${bulkListingProgress.current}/${bulkListingProgress.total}`}
+                          </>
+                        ) : (
+                          <>
+                            List {bulkSelectedTokenIds.length} ticket{bulkSelectedTokenIds.length === 1 ? '' : 's'}
+                          </>
+                        )}
+                      </button>
+                    </div>
+                    <p style={{ margin: '12px 0 0', fontSize: 13, color: '#475569', lineHeight: 1.45 }}>
+                      The marketplace only needs your approval once per wallet (via “approve all” for this NFT contract)
+                      when needed. After you click List, you’ll review estimated network fees (like minting), then
+                      confirm. If your deployed Marketplace supports it, up to {MARKETPLACE_MAX_LIST_BATCH} tickets are
+                      listed per batch. If it does not, bulk listing is only offered for up to {LEGACY_BULK_LIST_MAX_TICKETS}{' '}
+                      tickets (one confirmation each); larger bundles require redeploying Marketplace with batch listing.
+                      Tickets that fail validation are skipped and summarized in the message area.
+                    </p>
+                  </div>
+                )}
                 <div className="sell-tickets-grid">
                   {(isEventMode ? timelineTickets : selectedGroup.items).map(ticket => (
               <div key={ticket.tokenId} className="card sell-ticket-card">
                 <div className="ticket-header">
-                  <div className="ticket-title-row">
-                    <h4>Ticket #{ticket.tokenId}</h4>
+                  <div className="ticket-title-row" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                    {!ticket.isUsed && !ticket.isListed && (
+                      <label
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          cursor: selling ? 'default' : 'pointer',
+                          margin: 0,
+                        }}
+                        title="Include in bulk list"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={bulkSelectedTokenIds.includes(ticket.tokenId)}
+                          onChange={() => toggleBulkToken(ticket.tokenId)}
+                          disabled={selling}
+                          aria-label={`Select ticket ${ticket.tokenId} for bulk listing`}
+                        />
+                      </label>
+                    )}
+                    <h4 style={{ margin: 0, flex: '1 1 auto' }}>Ticket #{ticket.tokenId}</h4>
                     <div className="ticket-status">
                       {ticket.isListed ? (
                         <span className="status-badge listed">
@@ -1009,6 +1314,159 @@ const SellTickets = ({
           </button>
         </div>
       </div>
+
+      {bulkListConfirmOpen && bulkListConfirmData?.preview && (
+        <div
+          className="mint-gas-modal-overlay"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closeBulkListConfirmModal();
+          }}
+        >
+          <div
+            className="mint-gas-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="bulk-list-gas-modal-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h4 id="bulk-list-gas-modal-title">Confirm bulk listing & network fee</h4>
+
+            <div className="mint-gas-modal__fee-alert">
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+                <Zap size={20} strokeWidth={2} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+                <div>
+                  <span style={{ fontWeight: 700, display: 'block', marginBottom: 6, color: '#fef3c7' }}>
+                    Network fee (gas) will be deducted from your wallet
+                  </span>
+                  Listing moves each NFT into the marketplace escrow on-chain. Gas is separate from your listing price.
+                  Your wallet shows the exact upper bound before each signature.
+                </div>
+              </div>
+            </div>
+
+            <dl className="mint-gas-modal__stats">
+              <dt>Tickets to list</dt>
+              <dd>{bulkListConfirmData.preview.tickets}</dd>
+
+              {bulkListConfirmData.preview.mode === 'batch' ? (
+                <>
+                  <dt>Wallet confirmations (batches)</dt>
+                  <dd>{bulkListConfirmData.preview.batches}</dd>
+                  <dt>Estimated gas (first batch simulation)</dt>
+                  <dd>{Number(bulkListConfirmData.preview.estimatedGas).toLocaleString()} units</dd>
+                  <dt>Gas limit we’ll request (first batch)</dt>
+                  <dd>
+                    {Number(bulkListConfirmData.preview.gasLimitWithBuffer).toLocaleString()} units (includes safety
+                    buffer)
+                  </dd>
+                  <dt>Approximate max network fee (all batches, rough)</dt>
+                  <dd>
+                    {bulkListConfirmData.preview.approxTotalFeeEth != null
+                      ? `${Number(bulkListConfirmData.preview.approxTotalFeeEth).toLocaleString(undefined, {
+                          maximumFractionDigits: 8,
+                          minimumFractionDigits: 0,
+                        })} ETH`
+                      : '— your wallet will show the exact amount before signing'}
+                  </dd>
+                </>
+              ) : (
+                <>
+                  <dt>Wallet confirmations</dt>
+                  <dd>{bulkListConfirmData.preview.walletConfirmations} (one per ticket)</dd>
+                  <dt>Estimated gas (single listing simulation)</dt>
+                  <dd>{Number(bulkListConfirmData.preview.estimatedGasPerTx).toLocaleString()} units</dd>
+                  <dt>Gas limit per listing (buffered)</dt>
+                  <dd>{Number(bulkListConfirmData.preview.gasLimitWithBufferPerTx).toLocaleString()} units</dd>
+                  <dt>Approximate max network fee (all listings, rough)</dt>
+                  <dd>
+                    {bulkListConfirmData.preview.approxTotalFeeEth != null
+                      ? `${Number(bulkListConfirmData.preview.approxTotalFeeEth).toLocaleString(undefined, {
+                          maximumFractionDigits: 8,
+                          minimumFractionDigits: 0,
+                        })} ETH`
+                      : '— your wallet will show each fee before signing'}
+                  </dd>
+                </>
+              )}
+
+              <dt>Network gas ceiling (per transaction)</dt>
+              <dd>{Number(bulkListConfirmData.preview.safeGasCeiling).toLocaleString()} units</dd>
+            </dl>
+
+            {bulkListConfirmData.preview.needsApprovalFirst && (
+              <p style={{ fontSize: 13, color: '#fcd34d', margin: '0 0 12px', lineHeight: 1.45 }}>
+                You may need to approve the marketplace for your NFTs first — that can be an extra transaction before
+                listings run.
+              </p>
+            )}
+
+            <p style={{ fontSize: 12, color: '#94a3b8', lineHeight: 1.45, margin: '0 0 14px' }}>
+              {bulkListConfirmData.preview.feeDetailNote}
+            </p>
+
+            {bulkListConfirmData.preview.mode === 'batch' && bulkListConfirmData.preview.exceedsBlockLimit && (
+              <div className="mint-gas-modal__block-error">
+                This batch is too large for one transaction on this network (gas would exceed the block limit).
+                {bulkListConfirmData.preview.suggestedMaxTickets != null && (
+                  <>
+                    {' '}
+                    Try selecting about <strong>{bulkListConfirmData.preview.suggestedMaxTickets}</strong> tickets or
+                    fewer per batch.
+                  </>
+                )}
+              </div>
+            )}
+
+            <div className="mint-gas-modal__actions">
+              <button
+                type="button"
+                className="web3-primary-submit"
+                onClick={closeBulkListConfirmModal}
+                style={{
+                  padding: '10px 18px',
+                  background: 'rgba(51, 65, 85, 0.95)',
+                  border: '1px solid rgba(148,163,184,0.35)',
+                  color: '#e2e8f0',
+                  borderRadius: '10px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="web3-primary-submit"
+                onClick={handleBulkListConfirmExecute}
+                disabled={
+                  bulkListConfirmData.preview.mode === 'batch' &&
+                  bulkListConfirmData.preview.exceedsBlockLimit
+                }
+                style={{
+                  padding: '10px 18px',
+                  background:
+                    bulkListConfirmData.preview.mode === 'batch' &&
+                    bulkListConfirmData.preview.exceedsBlockLimit
+                      ? '#4b4f7c'
+                      : '#6366f1',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: '10px',
+                  fontWeight: 600,
+                  cursor:
+                    bulkListConfirmData.preview.mode === 'batch' &&
+                    bulkListConfirmData.preview.exceedsBlockLimit
+                      ? 'not-allowed'
+                      : 'pointer',
+                }}
+              >
+                Proceed in wallet
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </motion.div>
   );
 };

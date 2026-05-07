@@ -42,6 +42,7 @@ export declare namespace Marketplace {
 export interface MarketplaceInterface extends Interface {
   getFunction(
     nameOrSignature:
+      | "MAX_LIST_BATCH"
       | "blockPassNFT"
       | "buyTicket"
       | "cancelListing"
@@ -49,6 +50,7 @@ export interface MarketplaceInterface extends Interface {
       | "isListed"
       | "isPriceValid"
       | "listTicket"
+      | "listTicketsBatch"
       | "listings"
       | "marketplaceFeeBps"
       | "owner"
@@ -77,6 +79,10 @@ export interface MarketplaceInterface extends Interface {
   ): EventFragment;
 
   encodeFunctionData(
+    functionFragment: "MAX_LIST_BATCH",
+    values?: undefined
+  ): string;
+  encodeFunctionData(
     functionFragment: "blockPassNFT",
     values?: undefined
   ): string;
@@ -103,6 +109,10 @@ export interface MarketplaceInterface extends Interface {
   encodeFunctionData(
     functionFragment: "listTicket",
     values: [BigNumberish, BigNumberish]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "listTicketsBatch",
+    values: [BigNumberish[], BigNumberish[]]
   ): string;
   encodeFunctionData(
     functionFragment: "listings",
@@ -139,6 +149,10 @@ export interface MarketplaceInterface extends Interface {
   encodeFunctionData(functionFragment: "withdraw", values?: undefined): string;
 
   decodeFunctionResult(
+    functionFragment: "MAX_LIST_BATCH",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
     functionFragment: "blockPassNFT",
     data: BytesLike
   ): Result;
@@ -154,6 +168,10 @@ export interface MarketplaceInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(functionFragment: "listTicket", data: BytesLike): Result;
+  decodeFunctionResult(
+    functionFragment: "listTicketsBatch",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(functionFragment: "listings", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "marketplaceFeeBps",
@@ -371,6 +389,8 @@ export interface Marketplace extends BaseContract {
     event?: TCEvent
   ): Promise<this>;
 
+  MAX_LIST_BATCH: TypedContractMethod<[], [bigint], "view">;
+
   blockPassNFT: TypedContractMethod<[], [string], "view">;
 
   buyTicket: TypedContractMethod<[tokenId: BigNumberish], [void], "payable">;
@@ -397,6 +417,12 @@ export interface Marketplace extends BaseContract {
 
   listTicket: TypedContractMethod<
     [tokenId: BigNumberish, price: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
+
+  listTicketsBatch: TypedContractMethod<
+    [tokenIds: BigNumberish[], prices: BigNumberish[]],
     [void],
     "nonpayable"
   >;
@@ -457,6 +483,9 @@ export interface Marketplace extends BaseContract {
   ): T;
 
   getFunction(
+    nameOrSignature: "MAX_LIST_BATCH"
+  ): TypedContractMethod<[], [bigint], "view">;
+  getFunction(
     nameOrSignature: "blockPassNFT"
   ): TypedContractMethod<[], [string], "view">;
   getFunction(
@@ -486,6 +515,13 @@ export interface Marketplace extends BaseContract {
     nameOrSignature: "listTicket"
   ): TypedContractMethod<
     [tokenId: BigNumberish, price: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
+  getFunction(
+    nameOrSignature: "listTicketsBatch"
+  ): TypedContractMethod<
+    [tokenIds: BigNumberish[], prices: BigNumberish[]],
     [void],
     "nonpayable"
   >;

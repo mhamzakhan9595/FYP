@@ -228,6 +228,46 @@
             
         });
 
+        describe("listTicketsBatch", function() {
+            it("lists multiple tokens in one transaction", async function() {
+                await nft.connect(organizer).createEvent(1, 100, 3, 0);
+                await nft.connect(organizer).mintTickets(1, user.address, 5, 0, 0);
+                await nft.connect(user).setApprovalForAll(await marketplace.getAddress(), true);
+
+                const ids = [0, 1, 2];
+                const prices = ids.map(() => ethers.parseEther("0.1"));
+                await marketplace.connect(user).listTicketsBatch(ids, prices);
+
+                for (let i = 0; i < ids.length; i++) {
+                    const L = await marketplace.listings(ids[i]);
+                    expect(L.active).to.equal(true);
+                    expect(L.price).to.equal(prices[i]);
+                }
+            });
+
+            it("reverts when batch exceeds MAX_LIST_BATCH", async function() {
+                await nft.connect(organizer).createEvent(1, 2000, 3, 0);
+                await nft.connect(organizer).mintTickets(1, user.address, 151, 0, 0);
+                await nft.connect(user).setApprovalForAll(await marketplace.getAddress(), true);
+
+                const ids = Array.from({ length: 151 }, (_, i) => i);
+                const prices = ids.map(() => ethers.parseEther("0.01"));
+                await expect(marketplace.connect(user).listTicketsBatch(ids, prices)).to.be.revertedWith(
+                    "batch max"
+                );
+            });
+
+            it("reverts on tokenIds/prices length mismatch", async function() {
+                await nft.connect(organizer).createEvent(1, 100, 3, 0);
+                await nft.connect(organizer).mintTickets(1, user.address, 2, 0, 0);
+                await nft.connect(user).setApprovalForAll(await marketplace.getAddress(), true);
+
+                await expect(
+                    marketplace.connect(user).listTicketsBatch([0, 1], [ethers.parseEther("0.1")])
+                ).to.be.revertedWith("len!");
+            });
+        });
+
 // ==================== OPTIONAL COVERAGE TESTS ====================
 describe("Event Info and Queries", function() {
     it("getEventId returns correct event for token", async function() {

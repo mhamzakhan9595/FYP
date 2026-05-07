@@ -23,6 +23,12 @@ const CONTRACT_ADDRESSES = {
   chainId:     CONFIG.chainId,
 };
 
+/** Keep in sync with `Marketplace.MAX_LIST_BATCH`. */
+export const MARKETPLACE_MAX_LIST_BATCH = 150;
+
+/** Above this count we refuse legacy one-tx-per-ticket bulk listing (too slow). Use batch-capable Marketplace. */
+export const LEGACY_BULK_LIST_MAX_TICKETS = 3;
+
 // ── ABI: BlockPassNFT ────────────────────────────────────────
 // FIX (ISSUE-02): Added createEvent() and grantOrganizerRole()
 // which are required by the new AccessControl-based contract.
@@ -42,6 +48,8 @@ const BLOCKPASS_NFT_ABI = [
   // ── Read functions ────────────────────────────────────────
   'function ownerOf(uint256 tokenId) external view returns (address)',
   'function balanceOf(address owner) external view returns (uint256)',
+  'function getApproved(uint256 tokenId) external view returns (address)',
+  'function isApprovedForAll(address owner, address operator) external view returns (bool)',
   'function getResaleCount(uint256 tokenId) external view returns (uint256)',
   'function getMaxResales(uint256 tokenId) external view returns (uint256)',
   'function getEffectiveMaxResalePrice(uint256 tokenId) external view returns (uint256)',
@@ -59,6 +67,7 @@ const BLOCKPASS_NFT_ABI = [
 const MARKETPLACE_ABI = [
   // Write
   'function listTicket(uint256 tokenId, uint256 price) external',
+  'function listTicketsBatch(uint256[] tokenIds, uint256[] prices) external',
   'function buyTicket(uint256 tokenId) external payable',
   'function cancelListing(uint256 tokenId) external',
 
@@ -260,6 +269,264 @@ async connect() {
     }
   }
 
+  /** Latest block gas limit with small safety margin (one tx cannot use 100% of block). */
+  async _safeTxGasCeiling() {
+    const block = await this.provider.getBlock('latest');
+    const blockLimit = block?.gasLimit ? BigInt(block.gasLimit) : 30_000_000n;
+    return (blockLimit * 95n) / 100n;
+  }
+
+  /** Flatten nested ethers / RPC errors for substring checks. */
+  _flattenErrorText(error, depth = 0) {
+    if (!error || depth > 8) return '';
+    const bits = [
+      error.message,
+      error.shortMessage,
+      error.reason,
+      error?.info?.error?.message,
+      error?.error?.message,
+      typeof error?.data === 'string' ? error.data : null,
+    ].filter(Boolean).map(String);
+    const nested = error.error || error.cause || error.info?.error;
+    return bits.join(' ') + (nested ? ` ${this._flattenErrorText(nested, depth + 1)}` : '');
+  }
+
+  /** True when the chain contract has no `listTicketsBatch` (old deployment / wrong address). */
+  _isMissingBatchListingSupport(error) {
+    const s = this._flattenErrorText(error).toLowerCase();
+    return (
+      s.includes('selector was not recognized') ||
+      s.includes('function selector was not recognized') ||
+      s.includes('no fallback function')
+    );
+  }
+
+  /**
+   * Detect whether connected Marketplace implements batch listing (cheap static probe).
+   */
+  async supportsMarketplaceListTicketsBatch() {
+    try {
+      await this._ensureProvider();
+      if (!this.marketplaceContract) this._initContracts();
+      await this.marketplaceContract.listTicketsBatch.staticCall([], []);
+      return true;
+    } catch (e) {
+      if (this._isMissingBatchListingSupport(e)) return false;
+      return true;
+    }
+  }
+
+  /**
+   * Gas / UX preview for bulk listing (batch or legacy). Does not send listing txs.
+   */
+  async previewBulkListTicketsGas(tokenIds, pricesAsEtherStrings) {
+    try {
+      await this._ensureSigner();
+      const n = tokenIds.length;
+      if (n === 0) return { ok: false, error: 'No tickets selected.' };
+      if (n !== pricesAsEtherStrings.length) return { ok: false, error: 'Price count mismatch.' };
+
+      const mp = CONTRACT_ADDRESSES.marketplace;
+      const approvedAll = await this.nftContract.isApprovedForAll(this.account, mp);
+      const t0 = Number(tokenIds[0]);
+      const appr = await this.nftContract.getApproved(t0);
+      const needsApprovalFirst =
+        !approvedAll && String(appr).toLowerCase() !== mp.toLowerCase();
+
+      const safeCeiling = await this._safeTxGasCeiling();
+      const feeData = await this.provider.getFeeData();
+      const gasPrice = feeData.gasPrice ?? feeData.maxFeePerGas ?? null;
+
+      const batchSupported = await this.supportsMarketplaceListTicketsBatch();
+
+      if (!batchSupported) {
+        if (n > LEGACY_BULK_LIST_MAX_TICKETS) {
+          return {
+            ok: false,
+            error:
+              `This Marketplace contract does not support batch listing. Listing ${n} tickets one-by-one would need ${n} wallet confirmations, which we skip for selections larger than ${LEGACY_BULK_LIST_MAX_TICKETS}. ` +
+              `Redeploy Marketplace from this project (with listTicketsBatch) and set VITE_MARKETPLACE_ADDRESS, or select at most ${LEGACY_BULK_LIST_MAX_TICKETS} tickets for bulk legacy listing.`,
+          };
+        }
+
+        const priceWei = ethers.parseEther(String(pricesAsEtherStrings[0]));
+        let estimatedOne;
+        try {
+          estimatedOne = await this.marketplaceContract.listTicket.estimateGas(t0, priceWei);
+        } catch (estErr) {
+          return {
+            ok: false,
+            error:
+              this.formatError(estErr) ||
+              'Could not estimate gas for listing. Check price, resale caps, and ownership.',
+          };
+        }
+        const gasLimitOne = (estimatedOne * 130n) / 100n + 80_000n;
+        if (gasLimitOne > safeCeiling) {
+          return {
+            ok: false,
+            error: 'Gas estimate for a single listing exceeds the network per-transaction ceiling.',
+          };
+        }
+        let approxTotalFeeEth = null;
+        if (gasPrice != null && gasPrice > 0n) {
+          approxTotalFeeEth = ethers.formatEther(gasLimitOne * gasPrice * BigInt(n));
+        }
+        return {
+          ok: true,
+          mode: 'legacy',
+          tickets: n,
+          walletConfirmations: n,
+          estimatedGasPerTx: estimatedOne.toString(),
+          gasLimitWithBufferPerTx: gasLimitOne.toString(),
+          safeGasCeiling: safeCeiling.toString(),
+          exceedsBlockLimit: false,
+          approxFeeEthPerTx:
+            gasPrice != null && gasPrice > 0n ? ethers.formatEther(gasLimitOne * gasPrice) : null,
+          approxTotalFeeEth,
+          needsApprovalFirst,
+          feeDetailNote: needsApprovalFirst
+            ? 'You may approve the marketplace for your NFTs first (often one “approve all” transaction). Each listing is still its own confirmation.'
+            : `No batch listing on this Marketplace — ${n} wallet confirmation(s) for ${n} ticket(s) (limit ${LEGACY_BULK_LIST_MAX_TICKETS}). Deploy Marketplace from this repo with listTicketsBatch for larger batches.`,
+        };
+      }
+
+      const chunkSize = Math.min(n, MARKETPLACE_MAX_LIST_BATCH);
+      const ids = tokenIds.slice(0, chunkSize).map(Number);
+      const wei = pricesAsEtherStrings.slice(0, chunkSize).map((p) => ethers.parseEther(String(p)));
+
+      let estimated;
+      try {
+        estimated = await this.marketplaceContract.listTicketsBatch.estimateGas(ids, wei);
+      } catch (estErr) {
+        if (this._isMissingBatchListingSupport(estErr)) {
+          return {
+            ok: false,
+            error:
+              n > LEGACY_BULK_LIST_MAX_TICKETS
+                ? `This Marketplace address does not support batch listing. For more than ${LEGACY_BULK_LIST_MAX_TICKETS} tickets, redeploy Marketplace from this project (with listTicketsBatch) and update VITE_MARKETPLACE_ADDRESS.`
+                : 'This Marketplace address does not support batch listing. Redeploy Marketplace from this project or fix VITE_MARKETPLACE_ADDRESS.',
+          };
+        }
+        return {
+          ok: false,
+          error:
+            this.formatError(estErr) ||
+            'Could not estimate gas (simulation failed). Check price caps and ownership.',
+        };
+      }
+
+      let gasLimit = (estimated * 130n) / 100n + 120_000n;
+      const exceedsBlockLimit = gasLimit > safeCeiling;
+      let suggestedMaxTickets = null;
+      if (exceedsBlockLimit && chunkSize > 1 && estimated > 0n) {
+        suggestedMaxTickets = Number((safeCeiling * 9n * BigInt(chunkSize)) / (estimated * 10n));
+        suggestedMaxTickets = Math.max(1, Math.min(suggestedMaxTickets, chunkSize - 1));
+      } else if (exceedsBlockLimit) {
+        suggestedMaxTickets = 1;
+      }
+
+      const batches = Math.ceil(n / MARKETPLACE_MAX_LIST_BATCH);
+      let approxFeeEth = null;
+      let approxTotalFeeEth = null;
+      if (gasPrice != null && gasPrice > 0n) {
+        approxFeeEth = ethers.formatEther(gasLimit * gasPrice);
+        approxTotalFeeEth = ethers.formatEther(gasLimit * gasPrice * BigInt(batches));
+      }
+
+      return {
+        ok: true,
+        mode: 'batch',
+        tickets: n,
+        batches,
+        ticketsFirstBatch: chunkSize,
+        estimatedGas: estimated.toString(),
+        gasLimitWithBuffer: gasLimit.toString(),
+        safeGasCeiling: safeCeiling.toString(),
+        exceedsBlockLimit,
+        suggestedMaxTickets,
+        approxFeeEth,
+        approxTotalFeeEth,
+        needsApprovalFirst,
+        feeDetailNote: needsApprovalFirst
+          ? 'You may need to approve the marketplace for all NFTs first (one transaction). Figures below are for listing batch(es) only.'
+          : `Each batch lists up to ${MARKETPLACE_MAX_LIST_BATCH} tickets — ${batches} wallet confirmation(s) for ${n} ticket(s).`,
+      };
+    } catch (e) {
+      console.error('previewBulkListTicketsGas:', e);
+      return { ok: false, error: e?.message || 'Gas preview failed.' };
+    }
+  }
+
+  /**
+   * Simulate mint gas + approximate network fee for UI disclosure before signing.
+   * Does not send a transaction.
+   */
+  async previewMintTicketsGas(eventId, count, maxResales, maxResalePrice = '0') {
+    try {
+      await this._ensureSigner();
+      const countNum = Math.max(1, Math.floor(Number(count)));
+      const maxResalePriceWei = ethers.parseEther(maxResalePrice.toString());
+
+      const safeCeiling = await this._safeTxGasCeiling();
+
+      let estimated = null;
+      let gasLimit;
+      try {
+        estimated = await this.nftContract.mintTickets.estimateGas(
+          eventId,
+          this.account,
+          countNum,
+          maxResales,
+          maxResalePriceWei
+        );
+        gasLimit = (estimated * 135n) / 100n + 50_000n;
+      } catch (estErr) {
+        return {
+          ok: false,
+          error: this.formatError(estErr) || 'Could not estimate gas (simulation failed). Check counts and contract state.',
+        };
+      }
+
+      const gasFloor = 400_000n;
+      if (gasLimit < gasFloor) gasLimit = gasFloor;
+
+      const exceedsBlockLimit = gasLimit > safeCeiling;
+      let suggestedMaxTickets = null;
+      if (exceedsBlockLimit && countNum > 1 && estimated != null && estimated > 0n) {
+        suggestedMaxTickets = Number((safeCeiling * 9n * BigInt(countNum)) / (estimated * 10n));
+        suggestedMaxTickets = Math.max(1, Math.min(suggestedMaxTickets, countNum - 1));
+      } else if (exceedsBlockLimit) {
+        suggestedMaxTickets = 1;
+      }
+
+      const feeData = await this.provider.getFeeData();
+      const gasPrice = feeData.gasPrice ?? feeData.maxFeePerGas ?? null;
+      let approxFeeEth = null;
+      if (gasPrice != null && gasPrice > 0n) {
+        approxFeeEth = ethers.formatEther(gasLimit * gasPrice);
+      }
+
+      return {
+        ok: true,
+        count: countNum,
+        estimatedGas: estimated.toString(),
+        gasLimitWithBuffer: gasLimit.toString(),
+        safeGasCeiling: safeCeiling.toString(),
+        exceedsBlockLimit,
+        suggestedMaxTickets,
+        approxFeeEth,
+        feeDetailNote:
+          gasPrice != null
+            ? 'Uses current gas price from your RPC — actual cost may vary slightly (EIP-1559, unused gas is refunded in part).'
+            : 'Gas price unavailable from RPC — your wallet will show the exact fee before signing.',
+      };
+    } catch (e) {
+      console.error('previewMintTicketsGas:', e);
+      return { ok: false, error: e?.message || 'Gas preview failed.' };
+    }
+  }
+
   // ── mintTickets ───────────────────────────────────────────
   async mintTickets(eventId, count, maxResales, maxResalePrice = '0') {
     try {
@@ -285,13 +552,59 @@ async connect() {
 
       const maxResalePriceWei = ethers.parseEther(maxResalePrice.toString());
 
+      const countNum = Math.max(1, Math.floor(Number(count)));
+      const safeCeiling = await this._safeTxGasCeiling();
+
+      let estimated = null;
+      let gasLimit;
+      try {
+        estimated = await this.nftContract.mintTickets.estimateGas(
+          eventId,
+          this.account,
+          countNum,
+          maxResales,
+          maxResalePriceWei
+        );
+        gasLimit = (estimated * 135n) / 100n + 50_000n;
+      } catch (estimateErr) {
+        console.warn('mintTickets estimateGas failed, using heuristic:', estimateErr?.message || estimateErr);
+        const base = 240_000n;
+        const perMint = 155_000n;
+        gasLimit = base + BigInt(countNum) * perMint;
+      }
+
+      const gasFloor = 400_000n;
+      if (gasLimit < gasFloor) gasLimit = gasFloor;
+
+      if (gasLimit > safeCeiling) {
+        let suggested = 1;
+        if (estimated != null && estimated > 0n && countNum > 1) {
+          suggested = Number((safeCeiling * 9n * BigInt(countNum)) / (estimated * 10n));
+          suggested = Math.max(1, Math.min(suggested, countNum - 1));
+        } else {
+          const base = 240_000n;
+          const perMint = 155_000n;
+          const approx = (safeCeiling > base + 60_000n)
+            ? Number((safeCeiling - base - 60_000n) / perMint)
+            : 1;
+          suggested = Math.max(1, approx);
+        }
+        return {
+          success: false,
+          error:
+            `This mint needs about ${gasLimit.toString()} gas units but the network allows about ${safeCeiling.toString()} gas per transaction (block limit). ` +
+            `Mint fewer tickets per transaction — try about ${suggested} (or less), then run mint again for the rest.`,
+          mintedTokens: [],
+        };
+      }
+
       const tx = await this.nftContract.mintTickets(
         eventId,
         this.account,
-        count,
+        countNum,
         maxResales,
         maxResalePriceWei,
-        { gasLimit: 2_000_000  }
+        { gasLimit }
       );
 
       console.log('mintTickets tx sent:', tx.hash);
@@ -341,6 +654,33 @@ async connect() {
     }
   }
 
+  /**
+   * Ensure marketplace can transfer tickets we list: prefer one-time setApprovalForAll
+   * instead of approving every tokenId (avoids repeated MetaMask approval prompts when bulk listing).
+   */
+  async _ensureMarketplaceApprovedForListing(tokenId) {
+    const marketplace = CONTRACT_ADDRESSES.marketplace;
+    const approvedAll = await this.nftContract.isApprovedForAll(this.account, marketplace);
+    if (approvedAll) return;
+
+    const approvedAddr = await this.nftContract.getApproved(tokenId);
+    if (approvedAddr && approvedAddr.toLowerCase() === marketplace.toLowerCase()) return;
+
+    const tx = await this.nftContract.setApprovalForAll(marketplace, true, { gasLimit: 180_000 });
+    await tx.wait();
+  }
+
+  /** Whether wallet already allowed marketplace for all NFTs (no per-token approve needed). */
+  async isMarketplaceApprovedForAll() {
+    try {
+      await this._ensureSigner();
+      return await this.nftContract.isApprovedForAll(this.account, CONTRACT_ADDRESSES.marketplace);
+    } catch (e) {
+      console.warn('isMarketplaceApprovedForAll:', e?.message || e);
+      return false;
+    }
+  }
+
   // ── listTicket ────────────────────────────────────────────
   async listTicket(tokenId, price) {
     try {
@@ -348,9 +688,7 @@ async connect() {
 
       const priceWei = ethers.parseEther(price.toString());
 
-      // Approve marketplace to take the NFT
-      const approveTx = await this.nftContract.approve(CONTRACT_ADDRESSES.marketplace, tokenId, { gasLimit: 100_000 });
-      await approveTx.wait();
+      await this._ensureMarketplaceApprovedForListing(tokenId);
 
       const listTx = await this.marketplaceContract.listTicket(tokenId, priceWei, { gasLimit: 300_000 });
       const receipt = await listTx.wait();
@@ -359,6 +697,166 @@ async connect() {
     } catch (error) {
       console.error('listTicket error:', error);
       return { success: false, error: this.formatError(error) };
+    }
+  }
+
+  /**
+   * List many tickets in one on-chain transaction (one MetaMask confirmation per chunk).
+   * @param {number[]} tokenIds
+   * @param {string[]} pricesAsEtherStrings same length as tokenIds
+   */
+  async listTicketsBatch(tokenIds, pricesAsEtherStrings) {
+    try {
+      await this._ensureSigner();
+      const ids = tokenIds.map((x) => Number(x));
+      const wei = pricesAsEtherStrings.map((p) => ethers.parseEther(String(p)));
+      if (ids.length === 0) return { success: false, error: 'No tickets selected.' };
+      if (ids.length !== wei.length) return { success: false, error: 'Price count mismatch.' };
+      if (ids.length > MARKETPLACE_MAX_LIST_BATCH) {
+        return {
+          success: false,
+          error: `At most ${MARKETPLACE_MAX_LIST_BATCH} tickets per transaction. The app will chunk larger selections.`,
+        };
+      }
+
+      await this._ensureMarketplaceApprovedForListing(ids[0]);
+
+      let gasLimit;
+      try {
+        const est = await this.marketplaceContract.listTicketsBatch.estimateGas(ids, wei);
+        gasLimit = (est * 130n) / 100n + 120_000n;
+      } catch (estErr) {
+        console.warn('listTicketsBatch estimateGas:', estErr?.message || estErr);
+        gasLimit = 500_000n + BigInt(ids.length) * 240_000n;
+      }
+
+      const safeCeiling = await this._safeTxGasCeiling();
+      if (gasLimit > safeCeiling) {
+        const suggested = Math.max(1, Math.floor(ids.length * Number(safeCeiling) / Number(gasLimit)) - 1);
+        return {
+          success: false,
+          error: `This batch needs more gas than one transaction allows on this network. Try about ${suggested} tickets or fewer in one batch.`,
+        };
+      }
+
+      const tx = await this.marketplaceContract.listTicketsBatch(ids, wei, { gasLimit });
+      const receipt = await tx.wait();
+
+      return {
+        success:           true,
+        transactionHash:   tx.hash,
+        blockNumber:       receipt.blockNumber,
+        count:             ids.length,
+      };
+    } catch (error) {
+      console.error('listTicketsBatch error:', error);
+      return { success: false, error: this.formatError(error) };
+    }
+  }
+
+  /**
+   * Split large selections into multiple listTicketsBatch txs (still far fewer than one tx per ticket).
+   * @param {(batchIndex: number, batchTotal: number) => void} [onChunkProgress] 1-based batch index
+   */
+  async listTicketsBatchChunked(tokenIds, pricesAsEtherStrings, onChunkProgress) {
+    const hashes = [];
+    try {
+      const n = tokenIds.length;
+      if (n === 0) return { success: false, error: 'No tickets selected.' };
+      if (n !== pricesAsEtherStrings.length) return { success: false, error: 'Price count mismatch.' };
+
+      await this._ensureSigner();
+      await this._ensureMarketplaceApprovedForListing(Number(tokenIds[0]));
+
+      const batchTotal = Math.ceil(n / MARKETPLACE_MAX_LIST_BATCH);
+      let batchIndex = 0;
+
+      for (let offset = 0; offset < n; offset += MARKETPLACE_MAX_LIST_BATCH) {
+        batchIndex += 1;
+        if (typeof onChunkProgress === 'function') {
+          onChunkProgress(batchIndex, batchTotal);
+        }
+
+        const sliceIds = tokenIds.slice(offset, offset + MARKETPLACE_MAX_LIST_BATCH).map(Number);
+        const slicePrices = pricesAsEtherStrings.slice(offset, offset + MARKETPLACE_MAX_LIST_BATCH);
+
+        const r = await this.listTicketsBatch(sliceIds, slicePrices);
+        if (!r.success) {
+          return {
+            success:           false,
+            error:             r.error,
+            transactionHashes: hashes,
+            listedSoFar:       offset,
+          };
+        }
+        hashes.push(r.transactionHash);
+      }
+
+      return {
+        success:           true,
+        transactionHashes: hashes,
+        batchCount:        hashes.length,
+      };
+    } catch (error) {
+      console.error('listTicketsBatchChunked error:', error);
+      return {
+        success:           false,
+        error:             this.formatError(error),
+        transactionHashes: hashes,
+      };
+    }
+  }
+
+  /**
+   * One MetaMask confirmation per ticket (works on Marketplace without listTicketsBatch).
+   */
+  async listTicketsLegacySequential(tokenIds, pricesAsEtherStrings, onProgress) {
+    const hashes = [];
+    try {
+      const n = tokenIds.length;
+      if (n === 0) return { success: false, error: 'No tickets selected.' };
+      if (n !== pricesAsEtherStrings.length) return { success: false, error: 'Price count mismatch.' };
+      if (n > LEGACY_BULK_LIST_MAX_TICKETS) {
+        return {
+          success: false,
+          error: `Legacy one-by-one listing is limited to ${LEGACY_BULK_LIST_MAX_TICKETS} ticket(s). Use a Marketplace contract with listTicketsBatch for larger selections.`,
+        };
+      }
+
+      await this._ensureSigner();
+      await this._ensureMarketplaceApprovedForListing(Number(tokenIds[0]));
+
+      for (let i = 0; i < n; i++) {
+        if (typeof onProgress === 'function') {
+          onProgress(i + 1, n);
+        }
+        const r = await this.listTicket(tokenIds[i], pricesAsEtherStrings[i]);
+        if (!r.success) {
+          return {
+            success:           false,
+            error:             r.error,
+            transactionHashes: hashes,
+            listedSoFar:       i,
+            mode:              'legacy',
+          };
+        }
+        hashes.push(r.transactionHash);
+      }
+
+      return {
+        success:           true,
+        transactionHashes: hashes,
+        batchCount:        hashes.length,
+        mode:              'legacy',
+      };
+    } catch (error) {
+      console.error('listTicketsLegacySequential error:', error);
+      return {
+        success:           false,
+        error:             this.formatError(error),
+        transactionHashes: hashes,
+        mode:              'legacy',
+      };
     }
   }
 
@@ -566,8 +1064,18 @@ async switchToHardhat() {
   // ── Error formatting ──────────────────────────────────────
 
   formatError(error) {
+    if (this._isMissingBatchListingSupport(error)) {
+      return (
+        'This Marketplace contract does not implement batch listing (function not found on-chain). ' +
+        'Redeploy Marketplace from this repo and set VITE_MARKETPLACE_ADDRESS to the new address, ' +
+        'or list tickets one at a time from each card.'
+      );
+    }
     if (error?.message?.includes('user rejected'))       return 'Transaction rejected by user';
     if (error?.message?.includes('insufficient funds'))  return 'Insufficient funds for transaction';
+    if (/ran out of gas|out of gas/i.test(String(error?.message || ''))) {
+      return 'Transaction ran out of gas. Try minting fewer tickets in one batch (for example 10–25), then mint again.';
+    }
     if (error?.message?.includes('Caller is not an organizer')) {
       return 'Your wallet does not have ORGANIZER_ROLE. Ask the admin to grant it via grantOrganizerRole().';
     }

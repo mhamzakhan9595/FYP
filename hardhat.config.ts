@@ -25,6 +25,10 @@ const config: HardhatUserConfig = {
     outDir: "typechain-types",
     target: "ethers-v6",
   },
+  // Cold compile + deploy can exceed Mocha’s default 40s on slower machines / Node 22.
+  mocha: {
+    timeout: 120_000,
+  },
 };
 
 export default config;

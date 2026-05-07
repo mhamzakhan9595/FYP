@@ -24,6 +24,9 @@ contract Marketplace is ReentrancyGuard, Ownable, Pausable {
 
     uint256 public marketplaceFeeBps = 250;
 
+    /// @notice Max tickets listed in one tx (gas safety); use multiple calls for larger batches.
+    uint256 public constant MAX_LIST_BATCH = 150;
+
     // ==================== EVENTS ====================
     event TicketListed(uint256 indexed tokenId, address indexed seller, uint256 price, uint256 maxPrice);
     event TicketSold(uint256 indexed tokenId, address indexed seller, address indexed buyer, uint256 price, uint256 royaltyAmount, uint256 marketplaceFee);
@@ -55,6 +58,37 @@ contract Marketplace is ReentrancyGuard, Ownable, Pausable {
         blockPassNFT.transferFrom(msg.sender, address(this), tokenId);
 
         emit TicketListed(tokenId, msg.sender, price, cap);
+    }
+
+    /// @notice List many owned tickets in one transaction (one wallet confirmation).
+    function listTicketsBatch(uint256[] calldata tokenIds, uint256[] calldata prices)
+        external
+        nonReentrant
+        whenNotPaused
+    {
+        uint256 n = tokenIds.length;
+        require(n > 0, "empty");
+        require(n <= MAX_LIST_BATCH, "batch max");
+        require(n == prices.length, "len!");
+
+        for (uint256 i; i < n; i++) {
+            uint256 tokenId = tokenIds[i];
+            uint256 price = prices[i];
+
+            require(blockPassNFT.ownerOf(tokenId) == msg.sender, "owner!");
+            require(!listings[tokenId].active, "listed");
+            require(price > 0, "price=0");
+            require(blockPassNFT.isTicketUsable(tokenId), "unusable");
+            require(blockPassNFT.getResaleCount(tokenId) < blockPassNFT.getMaxResales(tokenId), "max resales");
+
+            uint256 cap = blockPassNFT.getEffectiveMaxResalePrice(tokenId);
+            if (cap > 0) require(price <= cap, "price>cap");
+
+            listings[tokenId] = Listing(msg.sender, price, cap, true);
+            blockPassNFT.transferFrom(msg.sender, address(this), tokenId);
+
+            emit TicketListed(tokenId, msg.sender, price, cap);
+        }
     }
 
     // ==================== PURCHASE ====================
