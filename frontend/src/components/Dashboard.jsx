@@ -27,7 +27,7 @@ import "../TicketDesignSystem.css";
 
 import "../Dashboard.css";
 const Dashboard = () => {
-  const { user, logout } = useAuth();
+  const { user, logout, userRole } = useAuth();
   const navigate = useNavigate();
   const [tickets, setTickets] = useState([]);
   const [events, setEvents] = useState([]);
@@ -171,7 +171,8 @@ const Dashboard = () => {
       icon: Briefcase,
       path: '/organizer',
       color: 'secondary',
-      count: 0
+      count: 0,
+      roles: ['organizer', 'admin']
     },
     {
       id: 'analytics',
@@ -180,9 +181,14 @@ const Dashboard = () => {
       icon: BarChart3,
       path: '/analytics',
       color: 'dark',
-      count: 0
+      count: 0,
+      roles: ['organizer', 'admin']
     }
   ];
+
+  const visibleQuickActions = quickActions.filter(
+    (action) => !action.roles || !userRole || action.roles.includes(userRole)
+  );
 
   if (loading) {
     return (
@@ -299,7 +305,7 @@ const Dashboard = () => {
         </div>
         
         <div className="actions-grid">
-          {quickActions.map(action => (
+          {visibleQuickActions.map(action => (
             <motion.div
               key={action.id}
               className={`action-card ${action.color}`}

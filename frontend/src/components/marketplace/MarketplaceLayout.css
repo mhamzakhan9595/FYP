@@ -1,0 +1,92 @@
+/* Ticket Economy Hub — layout shell (scoped) */
+.mp-layout {
+  --mp-accent: #a78bfa;
+  --mp-accent-dim: rgba(167, 139, 250, 0.15);
+  --mp-border: rgba(148, 163, 184, 0.2);
+  --mp-surface: rgba(15, 23, 42, 0.55);
+}
+
+.mp-breadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  font-size: 0.8125rem;
+  color: #94a3b8;
+  margin-bottom: 1rem;
+}
+
+.mp-breadcrumbs a {
+  color: #c4b5fd;
+  text-decoration: none;
+}
+
+.mp-breadcrumbs a:hover {
+  text-decoration: underline;
+}
+
+.mp-breadcrumbs-sep {
+  opacity: 0.5;
+  user-select: none;
+}
+
+.mp-subnav-wrap {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  margin: -0.5rem 0 1.25rem;
+  padding: 0.5rem 0;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.98) 60%, transparent);
+  backdrop-filter: blur(8px);
+}
+
+.mp-subnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border-radius: 12px;
+  border: 1px solid var(--mp-border);
+  background: var(--mp-surface);
+}
+
+.mp-subnav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: 8px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #cbd5e1;
+  text-decoration: none;
+  border: 1px solid transparent;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.mp-subnav a:hover {
+  background: var(--mp-accent-dim);
+  color: #f1f5f9;
+}
+
+.mp-subnav a.active {
+  background: rgba(99, 102, 241, 0.25);
+  border-color: rgba(99, 102, 241, 0.45);
+  color: #e0e7ff;
+}
+
+.mp-subnav a .mp-nav-icon {
+  display: inline-flex;
+  opacity: 0.9;
+}
+
+@media (max-width: 640px) {
+  .mp-subnav {
+    gap: 0.35rem;
+  }
+
+  .mp-subnav a {
+    padding: 0.4rem 0.65rem;
+    font-size: 0.75rem;
+  }
+}

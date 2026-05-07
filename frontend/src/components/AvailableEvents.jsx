@@ -13,7 +13,11 @@ import { Search, CalendarDays, Clock3, RefreshCw, ShoppingBag } from 'lucide-rea
 import '../AvailableEvents.css';
 import '../Common.css';
 
-const AvailableEvents = () => {
+const AvailableEvents = ({
+  eventDetailBasePath = '/events',
+  pageTitle = 'Available Events',
+  pageSubtitle,
+} = {}) => {
   const { user, logout, userRole, isOrganizer } = useAuth(); // NEW: userRole, isOrganizer
   const navigate = useNavigate();
 
@@ -98,9 +102,11 @@ const AvailableEvents = () => {
       {/* Header */}
       <div className="page-header">
         <div className="header-content">
-          <h2>Available Events</h2>
+          <h2>{pageTitle}</h2>
           <p style={{ color: 'var(--text-secondary)', margin: '4px 0 0' }}>
-            {user ? `${formatAddress(user.wallet)}` : ''}
+            {pageSubtitle
+              ? `${pageSubtitle}${user ? ` · ${formatAddress(user.wallet)}` : ''}`
+              : (user ? `${formatAddress(user.wallet)}` : '')}
           </p>
         </div>
         <div className="header-actions">
@@ -293,7 +299,7 @@ const AvailableEvents = () => {
                         Connect Wallet to Buy
                       </button>
                     )}
-                    <button className="btn btn-outline" onClick={() => navigate(`/events/${event.eventId}`)}>
+                    <button className="btn btn-outline" onClick={() => navigate(`${eventDetailBasePath.replace(/\/$/, '')}/${event.eventId}`)}>
                       View Details
                     </button>
                   </div>

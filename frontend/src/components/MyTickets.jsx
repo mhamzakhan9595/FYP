@@ -227,14 +227,14 @@ const MyTickets = () => {
         <div className="actions-grid">
           <button 
             className="btn btn-secondary"
-            onClick={() => navigate('/marketplace')}
+            onClick={() => navigate('/marketplace/browse')}
           >
             <span className="action-icon"><ShoppingBag size={16} strokeWidth={1.8} aria-hidden="true" /></span>
             Buy More Tickets
           </button>
           <button 
             className="btn btn-secondary"
-            onClick={() => navigate('/marketplace?tab=sell')}
+            onClick={() => navigate('/marketplace/sell')}
             disabled={stats.active === 0}
           >
             <span className="action-icon"><Wallet size={16} strokeWidth={1.8} aria-hidden="true" /></span>

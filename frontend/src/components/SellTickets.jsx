@@ -38,6 +38,7 @@ const SellTickets = () => {
   const [priceErrors, setPriceErrors] = useState({});
   const [activeTokenAction, setActiveTokenAction] = useState(null);
   const [eventNameMap, setEventNameMap] = useState({});
+  const [selectedEventKey, setSelectedEventKey] = useState('');
 
   useEffect(() => {
     if (user?.wallet) {
@@ -270,6 +271,32 @@ const SellTickets = () => {
     return true; // 'all'
   });
 
+  const groupedTickets = filteredTickets.reduce((acc, ticket) => {
+    const name = eventNameMap[String(ticket.eventId)] || ticket.eventName || `Event #${ticket.eventId}`;
+    const key = `${ticket.eventId ?? 'unknown'}::${name}`;
+    if (!acc[key]) {
+      acc[key] = {
+        eventId: ticket.eventId,
+        eventName: name,
+        items: [],
+      };
+    }
+    acc[key].items.push(ticket);
+    return acc;
+  }, {});
+  const groupedEntries = Object.entries(groupedTickets);
+  const selectedGroup = groupedEntries.find(([key]) => key === selectedEventKey)?.[1] || null;
+
+  useEffect(() => {
+    if (!groupedEntries.length) {
+      setSelectedEventKey('');
+      return;
+    }
+    if (selectedEventKey && !groupedTickets[selectedEventKey]) {
+      setSelectedEventKey('');
+    }
+  }, [selectedEventKey, groupedEntries.length, filter]);
+
   const stats = {
     total: tickets.length,
     available: tickets.filter(t => !t.isUsed && !t.isListed).length,
@@ -478,8 +505,61 @@ const SellTickets = () => {
             )}
           </div>
         ) : (
-          <div className="sell-tickets-grid">
-            {filteredTickets.map(ticket => (
+          <div>
+            <div className="sell-tickets-grid" style={{ marginBottom: '1rem' }}>
+              {groupedEntries.map(([key, group]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={`card event-card ${selectedEventKey === key ? 'selected-event-card' : ''}`}
+                  onClick={() => setSelectedEventKey(key)}
+                  style={{
+                    textAlign: 'left',
+                    padding: '1rem',
+                    border: selectedEventKey === key
+                      ? '2px solid rgba(99,102,241,0.9)'
+                      : '1px solid rgba(148,163,184,0.24)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <div className="event-header" style={{ marginBottom: '0.75rem' }}>
+                    <h4 title={group.eventName}>{group.eventName}</h4>
+                    <div className="event-status">
+                      <span className="status-badge upcoming">{filter === 'listed' ? 'Listed' : filter === 'available' ? 'Available' : 'Event'}</span>
+                      <span className="organizer-badge">{group.items.length} tickets</span>
+                    </div>
+                  </div>
+                  <div className="event-details">
+                    <div className="detail-item">
+                      <div className="detail-label">Event ID</div>
+                      <div className="detail-value">#{group.eventId ?? 'N/A'}</div>
+                    </div>
+                    <div className="detail-item">
+                      <div className="detail-label">Tickets</div>
+                      <div className="detail-value">{group.items.length}</div>
+                    </div>
+                    <div className="detail-item">
+                      <div className="detail-label">Filter</div>
+                      <div className="detail-value" style={{ textTransform: 'capitalize' }}>{filter}</div>
+                    </div>
+                  </div>
+                  <div className="event-actions">
+                    <span className="btn btn-primary" style={{ pointerEvents: 'none' }}>
+                      {selectedEventKey === key ? 'Selected' : 'Select Event'}
+                    </span>
+                  </div>
+                </button>
+              ))}
+            </div>
+
+            {selectedGroup ? (
+              <>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '0 0 12px' }}>
+                  <h4 style={{ margin: 0, color: '#1f2937' }}>{selectedGroup.eventName}</h4>
+                  <span className="badge">{selectedGroup.items.length} tickets</span>
+                </div>
+                <div className="sell-tickets-grid">
+                  {selectedGroup.items.map(ticket => (
               <div key={ticket.tokenId} className="card sell-ticket-card">
                 <div className="ticket-header">
                   <div className="ticket-title-row">
@@ -719,6 +799,13 @@ const SellTickets = () => {
                 )}
               </div>
             ))}
+                </div>
+              </>
+            ) : (
+              <div className="card" style={{ padding: '1.1rem', borderRadius: 12, color: '#475569' }}>
+                Select an event card above to view tickets for that event.
+              </div>
+            )}
           </div>
         )}
       </div>

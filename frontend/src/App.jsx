@@ -18,6 +18,10 @@ import MyEvents              from './components/MyEvents';
 import EventManagement       from './components/EventManagement';
 import BrowseListings        from './components/BrowseListings';
 import SellTickets           from './components/SellTickets';
+import MarketplaceLayout    from './components/marketplace/MarketplaceLayout';
+import MarketplaceHub        from './components/marketplace/MarketplaceHub';
+import MarketplaceActivity  from './components/marketplace/MarketplaceActivity';
+import EventDetailPage      from './components/EventDetailPage';
 import AdminDashboard        from './components/AdminDashboard';     // NEW
 import AnalyticsDashboard    from './components/AnalyticsDashboard';
 import './App.css';
@@ -79,17 +83,35 @@ function App() {
                 </MainLayout>
               } />
 
-              <Route path="/marketplace" element={
+              <Route path="/events/:eventId" element={
                 <MainLayout isSidebarCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar}>
-                  <BrowseListings />
+                  <EventDetailPage />
                 </MainLayout>
               } />
 
-              <Route path="/marketplace/browse" element={
+              {/* Ticket Economy Hub — nested marketplace (legacy flat routes below stay compatible) */}
+              <Route path="/marketplace" element={
                 <MainLayout isSidebarCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar}>
-                  <BrowseListings />
+                  <MarketplaceLayout />
                 </MainLayout>
-              } />
+              }>
+                <Route index element={<MarketplaceHub />} />
+                <Route path="browse" element={<BrowseListings />} />
+                <Route path="listings" element={<Navigate to="/marketplace/browse" replace />} />
+                <Route path="events" element={
+                  <AvailableEvents
+                    eventDetailBasePath="/marketplace/event"
+                    pageTitle="Discover events"
+                    pageSubtitle="Browse drops, venues, and resale in one connected flow."
+                  />
+                } />
+                <Route path="event/:eventId" element={<EventDetailPage />} />
+                <Route path="sell" element={<SellTickets />} />
+                <Route path="my-listings" element={<BrowseListings myListingsOnly />} />
+                <Route path="activity" element={<MarketplaceActivity />} />
+                <Route path="analytics" element={<Navigate to="/analytics" replace />} />
+              </Route>
+
 <Route path="/apply-organizer" element={
   <MainLayout isSidebarCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar}>
     <OrganizerApplication />
@@ -120,14 +142,14 @@ function App() {
                 </MainLayout>
               } />
 
-              <Route path="/marketplace/sell" element={
-    <MainLayout isSidebarCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar}>
-        <SellTickets />
-    </MainLayout>
-} />
+              {/* Back-compat alias → nested /marketplace/sell */}
+              <Route path="/sell-ticket" element={<Navigate to="/marketplace/sell" replace />} />
+
               <Route path="/analytics" element={
                 <MainLayout isSidebarCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar}>
-                  <AnalyticsDashboard />
+                  <RoleRoute allowedRoles={['organizer', 'admin']}>
+                    <AnalyticsDashboard />
+                  </RoleRoute>
                 </MainLayout>
               } />
 

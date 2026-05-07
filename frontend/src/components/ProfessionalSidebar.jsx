@@ -35,10 +35,10 @@ const ProfessionalSidebar = ({ isCollapsed = false, onToggleCollapse }) => {
   // Each item has a `roles` array. Items are shown only when userRole is in that array.
   const ALL_MENU_ITEMS = [
     { id: 'dashboard', icon: BarChart3, label: 'Dashboard', path: '/dashboard', roles: ['user', 'organizer', 'admin'] },
-    { id: 'analytics', icon: Activity, label: 'Analytics', path: '/analytics', roles: ['user', 'organizer', 'admin'] },
+    { id: 'analytics', icon: Activity, label: 'Analytics', path: '/analytics', roles: ['organizer', 'admin'] },
     { id: 'events', icon: CalendarDays, label: 'Browse Events', path: '/events', roles: ['user', 'organizer', 'admin'] },
     { id: 'tickets', icon: Ticket, label: 'My Tickets', path: '/tickets', roles: ['user', 'organizer', 'admin'] },
-    { id: 'marketplace', icon: ShoppingBag, label: 'Marketplace', path: '/marketplace/browse', roles: ['user', 'organizer', 'admin'] },
+    { id: 'marketplace', icon: ShoppingBag, label: 'Ticket Hub', path: '/marketplace', roles: ['user', 'organizer', 'admin'] },
     { id: 'apply-organizer', icon: FileText, label: 'Become Organizer', path: '/apply-organizer', roles: ['user'] },
     // Organizer+ only
     { id: 'organizer', icon: Briefcase, label: 'Organizer Hub', path: '/organizer', roles: ['organizer', 'admin'] },
@@ -76,7 +76,13 @@ const ProfessionalSidebar = ({ isCollapsed = false, onToggleCollapse }) => {
   };
 
   const handleLogout = () => { logout(); navigate('/connect'); };
-  const getActiveTab = () => menuItems.find(item => location.pathname === item.path)?.id || 'dashboard';
+  const getActiveTab = () => {
+    const exact = menuItems.find((item) => location.pathname === item.path);
+    if (exact) return exact.id;
+    if (menuItems.some((i) => i.id === 'marketplace') && location.pathname.startsWith('/marketplace'))
+      return 'marketplace';
+    return 'dashboard';
+  };
   const formatAddress = (address) => address ? `${address.slice(0, 6)}...${address.slice(-4)}` : '';
 
   // Role badge colors

@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 
 const ProfessionalNavbar = () => {
-  const { user, logout, backendStatus } = useAuth();
+  const { user, logout, backendStatus, userRole } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [scrolled, setScrolled] = useState(false);
@@ -29,22 +29,21 @@ const ProfessionalNavbar = () => {
   }, []);
 
   const navItems = [
-  { id: 'dashboard', label: 'Dashboard', icon: BarChart3, path: '/dashboard' },
-  { id: 'tickets', label: 'My Tickets', icon: Ticket, path: '/tickets' },
-    { id: 'organizer-events', label: 'My Events', icon: CalendarDays, path: '/organizer/events' },
+    { id: 'dashboard', label: 'Dashboard', icon: BarChart3, path: '/dashboard', roles: ['user', 'organizer', 'admin'] },
+    { id: 'tickets', label: 'My Tickets', icon: Ticket, path: '/tickets', roles: ['user', 'organizer', 'admin'] },
+    { id: 'events', label: 'Events', icon: CalendarDays, path: '/events', roles: ['user', 'organizer', 'admin'] },
+    { id: 'marketplace', label: 'Marketplace', icon: ShoppingBag, path: '/marketplace', roles: ['user', 'organizer', 'admin'] },
+    { id: 'organizer-events', label: 'My Events', icon: CalendarDays, path: '/organizer/events', roles: ['organizer', 'admin'] },
+    { id: 'organizer', label: 'Organizer', icon: Briefcase, path: '/organizer', roles: ['organizer', 'admin'] },
+  ];
 
-  { id: 'events', label: 'Events', icon: CalendarDays, path: '/events' },
-//{ id: 'organizer-manage', label: 'Event Management', icon: '⚙️', path: '/organizer/manage' },
-  { id: 'organizer', label: 'Organizer', icon: Briefcase, path: '/organizer' },
- // { id: 'marketplace', label: 'Marketplace', icon: '🛒', path: '/marketplace' },
-
-{ id: 'marketplace-browse', label: 'Browse Market', icon: ShoppingBag, path: '/marketplace/browse' },
-{ id: 'marketplace-sell', label: 'Sell Tickets', icon: Wallet, path: '/marketplace/sell' },
-
-];
+  const visibleNavItems = navItems.filter((item) => !userRole || item.roles.includes(userRole));
 
   const getActiveTab = () => {
-    return navItems.find(item => location.pathname === item.path)?.id || 'dashboard';
+    const exact = visibleNavItems.find(item => location.pathname === item.path);
+    if (exact) return exact.id;
+    if (location.pathname.startsWith('/marketplace')) return 'marketplace';
+    return 'dashboard';
   };
 
   const handleTabChange = (path) => {
@@ -113,7 +112,7 @@ const ProfessionalNavbar = () => {
             <div className="navbar-content">
               {/* Navigation Items */}
               <div className="nav-items">
-                {navItems.map((item) => (
+                {visibleNavItems.map((item) => (
                   <motion.button
                     key={item.id}
                     className={`nav-item ${getActiveTab() === item.id ? 'active' : ''}`}
@@ -190,7 +189,7 @@ const ProfessionalNavbar = () => {
           >
             <div className="container">
               <div className="mobile-menu-content">
-                {navItems.map((item) => (
+                {visibleNavItems.map((item) => (
                   <button
                     key={item.id}
                     className={`mobile-nav-item ${getActiveTab() === item.id ? 'active' : ''}`}

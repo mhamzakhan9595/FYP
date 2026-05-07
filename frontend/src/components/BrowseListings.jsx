@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { eventsAPI, marketplaceAPI } from '../services/api.js';
+import { eventsAPI, marketplaceAPI, ticketsAPI } from '../services/api.js';
 import blockchainService from '../services/blockchain.js';
 import { sanitizeText } from '../utils/formValidation.js';
 import {
@@ -23,9 +23,11 @@ import {
 import "../AvailableEvents.css";
 import "../Common.css";
 import "../TicketDesignSystem.css";
-const BrowseListings = () => {
+const BrowseListings = ({ lockedEventId: lockedEventProp, myListingsOnly } = {}) => {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const lockedEventId = lockedEventProp ?? searchParams.get('eventId') ?? null;
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -35,15 +37,45 @@ const BrowseListings = () => {
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState('price-low'); // 'price-low', 'price-high', 'newest', 'oldest'
   const [filters, setFilters] = useState({
-    priceRange: [0, 100],
-    verifiedOnly: true,
-    activeOnly: true
+    // Do not silently hide higher priced resale listings.
+    priceRange: [0, Number.POSITIVE_INFINITY],
+    // On My Listings we should show all of your on-chain listed tickets by default,
+    // even if one item is temporarily not marked verified in UI enrichment.
+    verifiedOnly: myListingsOnly ? false : true,
+    // For \"My listings\" we want to show everything the user has listed,
+    // even if an on-chain check temporarily marks it inactive.
+    activeOnly: myListingsOnly ? false : true
   });
+  const [lockedEventTitle, setLockedEventTitle] = useState('');
+  const [selectedEventKey, setSelectedEventKey] = useState('');
 
   useEffect(() => {
     fetchListings();
     checkBalance();
   }, []);
+
+  useEffect(() => {
+    if (!myListingsOnly) return;
+    if (!user?.wallet) navigate('/connect');
+  }, [myListingsOnly, user?.wallet, navigate]);
+
+  useEffect(() => {
+    if (!lockedEventId) {
+      setLockedEventTitle('');
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await eventsAPI.getEventById(lockedEventId);
+        const ev = res?.event ?? res;
+        if (!cancelled && ev?.name) setLockedEventTitle(ev.name);
+      } catch {
+        if (!cancelled) setLockedEventTitle('');
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [lockedEventId]);
 
   const checkBalance = async () => {
     try {
@@ -59,6 +91,55 @@ const BrowseListings = () => {
   const fetchListings = async () => {
     try {
       setLoading(true);
+
+      // When viewing \"My listings\", mirror the Sell page logic:
+      // derive listings from owned tickets + on-chain checks so counts stay identical.
+      if (myListingsOnly && user?.wallet) {
+        const [ticketsResponse, eventsResponse] = await Promise.all([
+          ticketsAPI.getOwnedTickets(user.wallet),
+          eventsAPI.getEvents(),
+        ]);
+
+        const userTickets = ticketsResponse.tickets || [];
+        const eventMap = {};
+        (eventsResponse.events || []).forEach((event) => {
+          eventMap[String(event.eventId)] = event;
+        });
+
+        const myOnChainListings = [];
+        for (const ticket of userTickets) {
+          try {
+            const isListed = await blockchainService.isListed(ticket.tokenId);
+            if (!isListed) continue;
+            const onChainListing = await blockchainService.getListing(ticket.tokenId);
+            const resolvedEventId =
+              ticket.eventId ?? (await blockchainService.getEventId(ticket.tokenId).catch(() => null));
+            const eventDetails = eventMap[String(resolvedEventId)] || {};
+
+            myOnChainListings.push({
+              tokenId: ticket.tokenId,
+              seller: user.wallet,
+              price: onChainListing.price,
+              active: onChainListing.active,
+              eventId: resolvedEventId,
+              eventName: eventDetails.name || null,
+              eventVenue: eventDetails.venue || null,
+              eventDate: eventDetails.date || null,
+              eventOrganizer: eventDetails.organizer || null,
+              verified: true,
+              onChainData: onChainListing,
+              createdAt: onChainListing.createdAt || ticket.createdAt,
+            });
+          } catch (error) {
+            console.error(`Error loading my listing for token ${ticket.tokenId}:`, error);
+          }
+        }
+
+        setListings(myOnChainListings);
+        return;
+      }
+
+      // Default marketplace view: API listings + on-chain verification.
       const [listingsResponse, eventsResponse] = await Promise.all([
         marketplaceAPI.getListings(true),
         eventsAPI.getEvents(),
@@ -67,9 +148,7 @@ const BrowseListings = () => {
       (eventsResponse.events || []).forEach((event) => {
         eventMap[String(event.eventId)] = event;
       });
-      
-      // Verify each listing on-chain. If direct RPC checks fail, keep cache data
-      // so newly listed tickets still appear instead of being hidden.
+
       const verifiedListings = [];
       for (const listing of listingsResponse.listings || []) {
         try {
@@ -79,7 +158,8 @@ const BrowseListings = () => {
           const isActive = Boolean(onChainListing?.active ?? listing.active);
           if (!isActive) continue;
 
-          const resolvedEventId = listing.eventId ?? await blockchainService.getEventId(listing.tokenId).catch(() => null);
+          const resolvedEventId =
+            listing.eventId ?? (await blockchainService.getEventId(listing.tokenId).catch(() => null));
           const eventDetails = eventMap[String(resolvedEventId)] || {};
           verifiedListings.push({
             ...listing,
@@ -87,8 +167,9 @@ const BrowseListings = () => {
             eventName: listing.eventName || eventDetails.name || null,
             eventVenue: listing.eventVenue || eventDetails.venue || null,
             eventDate: listing.eventDate || eventDetails.date || null,
+            eventOrganizer: eventDetails.organizer || listing.organizer || null,
             verified: true,
-            onChainData: onChainListing || { active: listing.active }
+            onChainData: onChainListing || { active: listing.active },
           });
         } catch (error) {
           console.error(`Error verifying listing ${listing.tokenId}:`, error);
@@ -96,12 +177,12 @@ const BrowseListings = () => {
             verifiedListings.push({
               ...listing,
               verified: false,
-              onChainData: { active: true }
+              onChainData: { active: true },
             });
           }
         }
       }
-      
+
       setListings(verifiedListings);
     } catch (error) {
       console.error('Error fetching listings:', error);
@@ -207,8 +288,19 @@ const BrowseListings = () => {
     
     const isVerified = !filters.verifiedOnly || listing.verified;
     const isActive = !filters.activeOnly || listing.onChainData?.active;
+
+    const matchEvent =
+      !lockedEventId ||
+      String(listing.eventId ?? '') === String(lockedEventId);
+    const matchMine =
+      !myListingsOnly ||
+      Boolean(
+        user?.wallet &&
+        listing.seller &&
+        listing.seller.toLowerCase() === user.wallet.toLowerCase()
+      );
     
-    return matchesSearch && inPriceRange && isVerified && isActive;
+    return matchesSearch && inPriceRange && isVerified && isActive && matchEvent && matchMine;
   }).sort((a, b) => {
     const priceA = parseFloat(a.price);
     const priceB = parseFloat(b.price);
@@ -222,12 +314,199 @@ const BrowseListings = () => {
     }
   });
 
+  const groupedListings = filteredListings.reduce((acc, listing) => {
+    const key = `${listing.eventId ?? 'unknown'}::${listing.eventName ?? 'Unknown Event'}`;
+    if (!acc[key]) {
+      acc[key] = {
+        eventId: listing.eventId,
+        eventName: listing.eventName || `Event #${listing.eventId || 'N/A'}`,
+        eventVenue: listing.eventVenue || null,
+        eventDate: listing.eventDate || null,
+        items: [],
+      };
+    }
+    acc[key].items.push(listing);
+    return acc;
+  }, {});
+
+  const groupedEntries = Object.entries(groupedListings);
+  const selectedGroup = groupedEntries.find(([key]) => key === selectedEventKey)?.[1] || null;
+
+  useEffect(() => {
+    if (!groupedEntries.length) {
+      setSelectedEventKey('');
+      return;
+    }
+    if (selectedEventKey && !groupedListings[selectedEventKey]) {
+      setSelectedEventKey('');
+    }
+  }, [groupedEntries.length, selectedEventKey]);
+
   const stats = {
     total: listings.length,
     active: listings.filter(l => l.onChainData?.active).length,
     averagePrice: listings.length > 0 
       ? (listings.reduce((sum, l) => sum + parseFloat(l.price), 0) / listings.length).toFixed(4)
       : '0'
+  };
+
+  const myResaleInsights = myListingsOnly
+    ? (() => {
+        const totalValue = listings.reduce((sum, l) => sum + parseFloat(l.price || 0), 0);
+        const highest = listings.reduce((max, l) => Math.max(max, parseFloat(l.price || 0)), 0);
+        const sevenDaysAgo = Date.now() - (7 * 24 * 60 * 60 * 1000);
+        const recentListings = listings.filter(
+          (l) => l.createdAt && new Date(l.createdAt).getTime() >= sevenDaysAgo
+        ).length;
+        const topEventEntry = Object.entries(groupedListings).sort(
+          (a, b) => (b[1].items?.length || 0) - (a[1].items?.length || 0)
+        )[0];
+        return {
+          totalValue: totalValue.toFixed(4),
+          highest: highest.toFixed(4),
+          recentListings,
+          eventsCount: groupedEntries.length,
+          topEventName: topEventEntry?.[1]?.eventName || 'N/A',
+          topEventCount: topEventEntry?.[1]?.items?.length || 0,
+        };
+      })()
+    : null;
+
+  const renderListingCard = (listing) => {
+    const isOwnListing = user?.wallet.toLowerCase() === listing.seller.toLowerCase();
+
+    return (
+      <div key={listing.tokenId} className="card listing-card">
+        <div className="listing-header">
+          <div className="listing-badge-row">
+            <span className="listing-badge verified">
+              <span className="badge-icon"><CheckCircle2 size={12} strokeWidth={1.8} aria-hidden="true" /></span>
+              Verified
+            </span>
+            <span className="listing-badge status">
+              <span className="badge-icon"><Zap size={12} strokeWidth={1.8} aria-hidden="true" /></span>
+              Active
+            </span>
+            {isOwnListing && (
+              <span className="listing-badge own">
+                <span className="badge-icon"><User size={12} strokeWidth={1.8} aria-hidden="true" /></span>
+                Your Listing
+              </span>
+            )}
+          </div>
+
+          <div className="listing-title">
+            <h4 title={listing.eventName || `Event #${listing.eventId || 'N/A'}`}>
+              {listing.eventName || `Event #${listing.eventId || 'N/A'}`}
+            </h4>
+            <div className="listing-price">
+              <span className="price-value">{formatPrice(listing.price)}</span>
+              <span className="price-unit">ETH</span>
+            </div>
+          </div>
+
+          <p className="listing-event-venue" style={{ margin: '0 0 6px', fontSize: '0.8rem', color: '#94a3b8' }}>
+            Ticket #{listing.tokenId}
+            {listing.ticketType ? ` · ${listing.ticketType}` : ''}
+          </p>
+
+          <div className="listing-event-card">
+            <p className="listing-event" title={listing.eventName || `Event #${listing.eventId || 'N/A'}`}>
+              <span className="event-icon"><Sparkles size={12} strokeWidth={1.8} aria-hidden="true" /></span>
+              <span className="listing-event-name">
+                {listing.eventDate
+                  ? new Date(listing.eventDate).toLocaleString()
+                  : 'Date TBC'}
+              </span>
+            </p>
+            {listing.eventVenue && (
+              <p className="listing-event-venue" title={listing.eventVenue}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><MapPin size={12} strokeWidth={1.8} aria-hidden="true" /><span>{listing.eventVenue}</span></span>
+              </p>
+            )}
+            {listing.eventOrganizer && (
+              <p className="listing-event-venue" title={String(listing.eventOrganizer)}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><User size={12} strokeWidth={1.8} aria-hidden="true" /><span>Organizer {formatAddress(listing.eventOrganizer)}</span></span>
+              </p>
+            )}
+          </div>
+
+          <div className="listing-details">
+            <div className="detail-row">
+              <div className="detail-item">
+                <div className="detail-label">Seller</div>
+                <div className="detail-value seller-address">
+                  <span className="address-icon"><User size={12} strokeWidth={1.8} aria-hidden="true" /></span>
+                  {formatAddress(listing.seller)}
+                </div>
+              </div>
+              <div className="detail-item">
+                <div className="detail-label">Listed</div>
+                <div className="detail-value">
+                  {listing.createdAt ? new Date(listing.createdAt).toLocaleDateString() : 'N/A'}
+                </div>
+              </div>
+            </div>
+
+            <div className="detail-row">
+              <div className="detail-item">
+                <div className="detail-label">Max Resales</div>
+                <div className="detail-value">
+                  {listing.maxResales || '3'} times
+                </div>
+              </div>
+              <div className="detail-item">
+                <div className="detail-label">Current Resales</div>
+                <div className="detail-value">
+                  {listing.resaleCount || '0'}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="listing-actions">
+          {isOwnListing ? (
+            <button
+              className="btn btn-warning"
+              onClick={() => handleCancelListing(listing.tokenId)}
+              disabled={loading && activeListingAction === listing.tokenId}
+            >
+              <span className="btn-icon"><Trash2 size={14} strokeWidth={1.8} aria-hidden="true" /></span>
+              Cancel Listing
+            </button>
+          ) : (
+            <button
+              className="btn btn-primary"
+              onClick={() => handleBuyTicket(listing)}
+              disabled={(loading && activeListingAction === listing.tokenId) || !user}
+            >
+              {loading && activeListingAction === listing.tokenId ? (
+                <>
+                  <span className="loading-spinner" />
+                  Processing...
+                </>
+              ) : !user ? (
+                'Connect Wallet to Buy'
+              ) : (
+                <>
+                  <span className="btn-icon"><ShoppingBag size={14} strokeWidth={1.8} aria-hidden="true" /></span>
+                  Buy for {formatPrice(listing.price)} ETH
+                </>
+              )}
+            </button>
+          )}
+
+          <button
+            className="btn btn-outline"
+            onClick={() => navigate(`/tickets?tokenId=${listing.tokenId}`)}
+          >
+            <span className="btn-icon"><Eye size={14} strokeWidth={1.8} aria-hidden="true" /></span>
+            View Details
+          </button>
+        </div>
+      </div>
+    );
   };
 
   if (loading && listings.length === 0) {
@@ -250,8 +529,30 @@ const BrowseListings = () => {
     >
       <div className="page-header">
         <div>
-          <h2>Browse Tickets</h2>
-          <p className="page-subtitle">Discover and purchase tickets from other users</p>
+          <h2>
+            {myListingsOnly
+              ? 'Your listings'
+              : lockedEventId
+                ? `Resale tickets${lockedEventTitle ? `: ${lockedEventTitle}` : ''}`
+                : 'Browse tickets'}
+          </h2>
+          <p className="page-subtitle">
+            {myListingsOnly
+              ? 'Tickets you currently have listed on-chain'
+              : lockedEventId
+                ? 'Listings scoped to this event — prices and availability are verified before purchase'
+                : 'Discover and purchase tickets from other users'}
+          </p>
+          {lockedEventId && (
+            <div style={{ marginTop: 8, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              <button type="button" className="btn btn-outline" onClick={() => navigate('/marketplace/browse')}>
+                Clear event filter
+              </button>
+              <button type="button" className="btn btn-outline" onClick={() => navigate(`/marketplace/event/${lockedEventId}`)}>
+                Event details
+              </button>
+            </div>
+          )}
           <div className="marketplace-info">
             <div className="status-dot connected" />
             <span className="marketplace-stats">
@@ -326,6 +627,50 @@ const BrowseListings = () => {
         </div>
       </div>
 
+      {myListingsOnly && myResaleInsights && (
+        <div className="marketplace-stats-overview card" style={{ marginTop: 14 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, gap: 8, flexWrap: 'wrap' }}>
+            <h3 style={{ margin: 0, fontSize: '1rem', color: '#0f172a' }}>My Resale Insights</h3>
+            <span style={{ fontSize: '0.8rem', color: '#64748b' }}>
+              Personal marketplace performance
+            </span>
+          </div>
+          <div className="stats-grid">
+            <div className="stat-card">
+              <div className="stat-icon"><Wallet size={18} strokeWidth={1.8} aria-hidden="true" /></div>
+              <div className="stat-content">
+                <div className="stat-value">{myResaleInsights.totalValue} ETH</div>
+                <div className="stat-label">Total Listed Value</div>
+              </div>
+            </div>
+            <div className="stat-card">
+              <div className="stat-icon"><Zap size={18} strokeWidth={1.8} aria-hidden="true" /></div>
+              <div className="stat-content">
+                <div className="stat-value">{myResaleInsights.highest} ETH</div>
+                <div className="stat-label">Highest Listing Price</div>
+              </div>
+            </div>
+            <div className="stat-card">
+              <div className="stat-icon"><Store size={18} strokeWidth={1.8} aria-hidden="true" /></div>
+              <div className="stat-content">
+                <div className="stat-value">{myResaleInsights.eventsCount}</div>
+                <div className="stat-label">Events With Listings</div>
+              </div>
+            </div>
+            <div className="stat-card">
+              <div className="stat-icon"><RefreshCw size={18} strokeWidth={1.8} aria-hidden="true" /></div>
+              <div className="stat-content">
+                <div className="stat-value">{myResaleInsights.recentListings}</div>
+                <div className="stat-label">New Listings (7d)</div>
+              </div>
+            </div>
+          </div>
+          <div style={{ marginTop: 10, fontSize: '0.85rem', color: '#475569' }}>
+            Top event by activity: <strong>{myResaleInsights.topEventName}</strong> ({myResaleInsights.topEventCount} listing{myResaleInsights.topEventCount === 1 ? '' : 's'})
+          </div>
+        </div>
+      )}
+
       {/* Search and Filters */}
       <div className="marketplace-controls card">
         <div className="controls-grid">
@@ -384,8 +729,8 @@ const BrowseListings = () => {
       <div className="listings-section">
         <div className="section-header">
           <h3>
-            Available Tickets
-            <span className="badge primary">{filteredListings.length}</span>
+            {myListingsOnly || !lockedEventId ? 'Events with Listings' : 'Available Tickets'}
+            <span className="badge primary">{myListingsOnly || !lockedEventId ? groupedEntries.length : filteredListings.length}</span>
           </h3>
           <div className="section-actions">
             <button 
@@ -407,6 +752,11 @@ const BrowseListings = () => {
             </button>
           </div>
         </div>
+        {(myListingsOnly || !lockedEventId) && groupedEntries.length > 0 && (
+          <p style={{ margin: '0 0 14px', color: '#64748b', fontSize: '0.85rem' }}>
+            Select an event to view the related listed tickets.
+          </p>
+        )}
         
         {filteredListings.length === 0 ? (
           <div className="empty-state card ticket-empty-state">
@@ -426,9 +776,9 @@ const BrowseListings = () => {
                   onClick={() => {
                     setSearch('');
                     setFilters({
-                      priceRange: [0, 100],
-                      verifiedOnly: true,
-                      activeOnly: true
+                      priceRange: [0, Number.POSITIVE_INFINITY],
+                      verifiedOnly: myListingsOnly ? false : true,
+                      activeOnly: myListingsOnly ? false : true
                     });
                   }}
                 >
@@ -445,128 +795,83 @@ const BrowseListings = () => {
               )}
             </div>
           </div>
+        ) : myListingsOnly || !lockedEventId ? (
+          <div>
+            <div className="listings-grid" style={{ marginBottom: '1rem' }}>
+              {groupedEntries.map(([key, group]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={`card event-card ${selectedEventKey === key ? 'selected-event-card' : ''}`}
+                  onClick={() => setSelectedEventKey(key)}
+                  style={{
+                    textAlign: 'left',
+                    padding: '1rem',
+                    border: selectedEventKey === key
+                      ? '2px solid rgba(99,102,241,0.9)'
+                      : '1px solid rgba(148,163,184,0.24)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <div className="event-header" style={{ marginBottom: '0.75rem' }}>
+                    <h4 title={group.eventName}>{group.eventName}</h4>
+                    <div className="event-status">
+                      <span className="status-badge upcoming">Listed</span>
+                      <span className="organizer-badge">{group.items.length} tickets</span>
+                    </div>
+                  </div>
+                  <div className="event-details">
+                    <div className="detail-item">
+                      <div className="detail-label">Date & Time</div>
+                      <div className="detail-value">
+                        {group.eventDate ? new Date(group.eventDate).toLocaleString() : 'Date TBC'}
+                      </div>
+                    </div>
+                    <div className="detail-item">
+                      <div className="detail-label">Venue</div>
+                      <div className="detail-value" title={group.eventVenue || ''}>
+                        {group.eventVenue || 'Venue unavailable'}
+                      </div>
+                    </div>
+                    <div className="detail-item">
+                      <div className="detail-label">Event ID</div>
+                      <div className="detail-value">#{group.eventId ?? 'N/A'}</div>
+                    </div>
+                  </div>
+                  <div className="event-actions">
+                    <span className="btn btn-primary" style={{ pointerEvents: 'none' }}>
+                      {selectedEventKey === key ? 'Selected' : 'Select Event'}
+                    </span>
+                  </div>
+                </button>
+              ))}
+            </div>
+
+            {selectedGroup && (
+              <div style={{ marginBottom: '1.2rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+                  <h4 style={{ margin: 0, color: '#1f2937' }}>{selectedGroup.eventName}</h4>
+                  <span className="badge primary">{selectedGroup.items.length} listed</span>
+                </div>
+                <p style={{ margin: '0 0 12px', color: '#6b7280', fontSize: '0.85rem' }}>
+                  {selectedGroup.eventDate ? new Date(selectedGroup.eventDate).toLocaleString() : 'Date TBC'}
+                  {selectedGroup.eventVenue ? ` · ${selectedGroup.eventVenue}` : ''}
+                  {selectedGroup.eventId ? ` · Event #${selectedGroup.eventId}` : ''}
+                </p>
+                <div className="listings-grid">
+                  {selectedGroup.items.map((listing) => renderListingCard(listing))}
+                </div>
+              </div>
+            )}
+            {!selectedGroup && groupedEntries.length > 0 && (
+              <div className="card" style={{ padding: '1.1rem', borderRadius: 12, color: '#475569' }}>
+                Select an event card above to view tickets for that event.
+              </div>
+            )}
+          </div>
         ) : (
           <div className="listings-grid">
-            {filteredListings.map(listing => {
-              const isOwnListing = user?.wallet.toLowerCase() === listing.seller.toLowerCase();
-              
-              return (
-                <div key={listing.tokenId} className="card listing-card">
-                  <div className="listing-header">
-                    <div className="listing-badge-row">
-                      <span className="listing-badge verified">
-                        <span className="badge-icon"><CheckCircle2 size={12} strokeWidth={1.8} aria-hidden="true" /></span>
-                        Verified
-                      </span>
-                      <span className="listing-badge status">
-                        <span className="badge-icon"><Zap size={12} strokeWidth={1.8} aria-hidden="true" /></span>
-                        Active
-                      </span>
-                      {isOwnListing && (
-                        <span className="listing-badge own">
-                          <span className="badge-icon"><User size={12} strokeWidth={1.8} aria-hidden="true" /></span>
-                          Your Listing
-                        </span>
-                      )}
-                    </div>
-                    
-                    <div className="listing-title">
-                      <h4>Ticket #{listing.tokenId}</h4>
-                      <div className="listing-price">
-                        <span className="price-value">{formatPrice(listing.price)}</span>
-                        <span className="price-unit">ETH</span>
-                      </div>
-                    </div>
-                    
-                    <div className="listing-event-card">
-                      <p className="listing-event" title={listing.eventName || `Event #${listing.eventId || 'N/A'}`}>
-                        <span className="event-icon"><Sparkles size={12} strokeWidth={1.8} aria-hidden="true" /></span>
-                        <span className="listing-event-name">{listing.eventName || `Event #${listing.eventId || 'N/A'}`}</span>
-                      </p>
-                      {listing.eventVenue && (
-                        <p className="listing-event-venue" title={listing.eventVenue}>
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><MapPin size={12} strokeWidth={1.8} aria-hidden="true" /><span>{listing.eventVenue}</span></span>
-                        </p>
-                      )}
-                    </div>
-                    
-                    <div className="listing-details">
-                      <div className="detail-row">
-                        <div className="detail-item">
-                          <div className="detail-label">Seller</div>
-                          <div className="detail-value seller-address">
-                            <span className="address-icon"><User size={12} strokeWidth={1.8} aria-hidden="true" /></span>
-                            {formatAddress(listing.seller)}
-                          </div>
-                        </div>
-                        <div className="detail-item">
-                          <div className="detail-label">Listed</div>
-                          <div className="detail-value">
-                            {listing.createdAt ? new Date(listing.createdAt).toLocaleDateString() : 'N/A'}
-                          </div>
-                        </div>
-                      </div>
-                      
-                      <div className="detail-row">
-                        <div className="detail-item">
-                          <div className="detail-label">Max Resales</div>
-                          <div className="detail-value">
-                            {listing.maxResales || '3'} times
-                          </div>
-                        </div>
-                        <div className="detail-item">
-                          <div className="detail-label">Current Resales</div>
-                          <div className="detail-value">
-                            {listing.resaleCount || '0'}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                  
-                  <div className="listing-actions">
-                    {isOwnListing ? (
-                      <button
-                        className="btn btn-warning"
-                        onClick={() => handleCancelListing(listing.tokenId)}
-                        disabled={loading && activeListingAction === listing.tokenId}
-                      >
-                        <span className="btn-icon"><Trash2 size={14} strokeWidth={1.8} aria-hidden="true" /></span>
-                        Cancel Listing
-                      </button>
-                    ) : (
-                      <button
-                        className="btn btn-primary"
-                        onClick={() => handleBuyTicket(listing)}
-                        disabled={(loading && activeListingAction === listing.tokenId) || !user}
-                      >
-                        {loading && activeListingAction === listing.tokenId ? (
-                          <>
-                            <span className="loading-spinner" />
-                            Processing...
-                          </>
-                        ) : !user ? (
-                          'Connect Wallet to Buy'
-                        ) : (
-                          <>
-                            <span className="btn-icon"><ShoppingBag size={14} strokeWidth={1.8} aria-hidden="true" /></span>
-                            Buy for {formatPrice(listing.price)} ETH
-                          </>
-                        )}
-                      </button>
-                    )}
-                    
-                    <button 
-                      className="btn btn-outline"
-                      onClick={() => navigate(`/tickets?tokenId=${listing.tokenId}`)}
-                    >
-                      <span className="btn-icon"><Eye size={14} strokeWidth={1.8} aria-hidden="true" /></span>
-                      View Details
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
+            {filteredListings.map((listing) => renderListingCard(listing))}
           </div>
         )}
       </div>

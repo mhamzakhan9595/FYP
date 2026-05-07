@@ -242,6 +242,11 @@
   border-color: rgba(99, 102, 241, 0.35);
 }
 
+.event-card.selected-event-card {
+  border-color: rgba(99, 102, 241, 0.85);
+  box-shadow: 0 20px 42px -22px rgba(79, 70, 229, 0.4);
+}
+
 .event-card.past-event {
   background: linear-gradient(145deg, rgba(255, 255, 255, 0.96), rgba(254, 242, 242, 0.9));
   border-color: rgba(239, 68, 68, 0.3);
