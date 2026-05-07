@@ -279,6 +279,26 @@ const SellTickets = ({
     return `${ticket.maxResalePrice} ETH max`;
   };
 
+  const now = new Date();
+
+  /** Tickets in the current page scope (chooser / upcoming / past / single event), ignoring list filter tabs. */
+  const ticketMatchesDiscoveryScope = (ticket) => {
+    if (isEventMode) return String(ticket.eventId) === String(routeEventId);
+    if (mode === 'upcoming') {
+      const ev = eventDetailsMap[String(ticket.eventId)];
+      if (!ev?.date) return true;
+      return new Date(ev.date) > now;
+    }
+    if (mode === 'past') {
+      const ev = eventDetailsMap[String(ticket.eventId)];
+      if (!ev?.date) return false;
+      return new Date(ev.date) <= now;
+    }
+    return true;
+  };
+
+  const scopedTickets = tickets.filter(ticketMatchesDiscoveryScope);
+
   const filteredTickets = tickets.filter(ticket => {
     if (filter === 'available') return !ticket.isUsed && !ticket.isListed;
     if (filter === 'listed') return ticket.isListed;
@@ -286,7 +306,6 @@ const SellTickets = ({
     return true; // 'all'
   });
 
-  const now = new Date();
   const timelineTickets = filteredTickets.filter((ticket) => {
     if (isEventMode) {
       return String(ticket.eventId) === String(routeEventId);
@@ -339,6 +358,14 @@ const SellTickets = ({
     listed: tickets.filter(t => t.isListed).length,
     used: tickets.filter(t => t.isUsed).length
   };
+
+  const discoveryStats = {
+    available: scopedTickets.filter((t) => !t.isUsed && !t.isListed).length,
+    listed: scopedTickets.filter((t) => t.isListed).length,
+    used: scopedTickets.filter((t) => t.isUsed).length,
+    total: scopedTickets.length,
+  };
+
   const timelineStats = {
     upcoming: tickets.filter((ticket) => {
       const ev = eventDetailsMap[String(ticket.eventId)];
@@ -351,6 +378,39 @@ const SellTickets = ({
       return new Date(ev.date) <= now;
     }).length,
   };
+
+  const discoveryPanelCopy =
+    isChooserMode
+      ? {
+          titleNote: 'All owned tickets',
+          description: 'Selling inventory insights grouped by event timeline.',
+          thirdLabel: 'Upcoming / Ongoing',
+          thirdHint: 'Tickets tied to upcoming events',
+          thirdValue: timelineStats.upcoming,
+        }
+      : isEventMode
+        ? {
+            titleNote: `Event #${routeEventId}`,
+            description: 'Counts for this event only.',
+            thirdLabel: 'Used',
+            thirdHint: 'Tickets already redeemed or scanned',
+            thirdValue: discoveryStats.used,
+          }
+        : mode === 'upcoming'
+          ? {
+              titleNote: 'Ongoing & upcoming events only',
+              description: 'Inventory for events that have not started yet.',
+              thirdLabel: 'Used',
+              thirdHint: 'Among tickets for upcoming events',
+              thirdValue: discoveryStats.used,
+            }
+          : {
+              titleNote: 'Past events only',
+              description: 'Inventory for events that have already occurred.',
+              thirdLabel: 'Used',
+              thirdHint: 'Among tickets for past events',
+              thirdValue: discoveryStats.used,
+            };
 
   if (loading && tickets.length === 0) {
     return (
@@ -431,24 +491,35 @@ const SellTickets = ({
         <div className="resale-discovery-head">
           <div>
             <h3>Resale Discovery Intelligence</h3>
-            <p>Selling inventory insights grouped by event timeline.</p>
+            <p>{discoveryPanelCopy.description}</p>
+            <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--text-secondary, #64748b)', fontWeight: 500 }}>
+              Scope: {discoveryPanelCopy.titleNote}
+            </p>
           </div>
         </div>
         <div className="resale-discovery-grid">
           <div className="resale-discovery-card">
             <p>Available to Sell</p>
-            <strong>{stats.available}</strong>
-            <span>Owned tickets ready for listing</span>
+            <strong>{isChooserMode ? stats.available : discoveryStats.available}</strong>
+            <span>
+              {isChooserMode
+                ? 'Owned tickets ready for listing'
+                : 'Ready for listing in this view'}
+            </span>
           </div>
           <div className="resale-discovery-card">
             <p>Currently Listed</p>
-            <strong>{stats.listed}</strong>
-            <span>Tickets already on market</span>
+            <strong>{isChooserMode ? stats.listed : discoveryStats.listed}</strong>
+            <span>
+              {isChooserMode
+                ? 'Tickets already on market'
+                : 'Listed in this view'}
+            </span>
           </div>
           <div className="resale-discovery-card">
-            <p>Upcoming / Ongoing</p>
-            <strong>{timelineStats.upcoming}</strong>
-            <span>Tickets tied to upcoming events</span>
+            <p>{discoveryPanelCopy.thirdLabel}</p>
+            <strong>{discoveryPanelCopy.thirdValue}</strong>
+            <span>{discoveryPanelCopy.thirdHint}</span>
           </div>
         </div>
         <div className="resale-benchmark-actions">
@@ -494,28 +565,28 @@ const SellTickets = ({
                 onClick={() => setFilter('available')}
               >
                 <span className="tab-icon"><Ticket size={14} strokeWidth={1.8} aria-hidden="true" /></span>
-                Available ({stats.available})
+                Available ({discoveryStats.available})
               </button>
               <button 
                 className={`tab-btn ${filter === 'listed' ? 'active' : ''}`}
                 onClick={() => setFilter('listed')}
               >
                 <span className="tab-icon"><Wallet size={14} strokeWidth={1.8} aria-hidden="true" /></span>
-                Listed ({stats.listed})
+                Listed ({discoveryStats.listed})
               </button>
               <button 
                 className={`tab-btn ${filter === 'used' ? 'active' : ''}`}
                 onClick={() => setFilter('used')}
               >
                 <span className="tab-icon"><CheckCircle2 size={14} strokeWidth={1.8} aria-hidden="true" /></span>
-                Used ({stats.used})
+                Used ({discoveryStats.used})
               </button>
               <button 
                 className={`tab-btn ${filter === 'all' ? 'active' : ''}`}
                 onClick={() => setFilter('all')}
               >
                 <span className="tab-icon"><List size={14} strokeWidth={1.8} aria-hidden="true" /></span>
-                All ({stats.total})
+                All ({discoveryStats.total})
               </button>
               {isEventMode && (
                 <button className="tab-btn" onClick={() => navigate('/marketplace/sell')}>
@@ -577,7 +648,7 @@ const SellTickets = ({
                filter === 'listed' ? 'List some tickets to see them here' :
                filter === 'used' ? 'Your used tickets will appear here' : 'Your tickets will appear here'}
             </p>
-            {filter === 'available' && stats.total > 0 && (
+            {filter === 'available' && discoveryStats.total > 0 && (
               <button 
                 className="btn btn-secondary"
                 onClick={() => setFilter('all')}
