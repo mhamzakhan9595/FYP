@@ -20,6 +20,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { motion } from 'framer-motion';
 import { eventsAPI } from '../services/api.js';
 import blockchainService from '../services/blockchain.js';
+import { isFutureDateTime } from '../utils/formValidation.js';
 import '../AvailableEvents.css';
 import '../Common.css';
 
@@ -85,11 +86,14 @@ const OrganizerDashboard = () => {
       setMessage(`✅ Backend saved (eventId: ${eventId}). Registering on blockchain...`);
 
       // Step 2: On-chain
+      const endTime =
+        Math.floor(new Date(eventForm.date).getTime() / 1000) + 24 * 60 * 60;
+
       const onChainResult = await blockchainService.createEvent(
         eventId,
         parseInt(eventForm.maxTickets),
         parseInt(eventForm.maxResales),
-        0 // endTime = 0 (no expiry)
+        endTime
       );
 
       if (!onChainResult.success) {
@@ -135,6 +139,29 @@ const OrganizerDashboard = () => {
     }
     try {
       setLoading(true);
+      setMessage('Checking event schedule...');
+
+      let evPayload;
+      try {
+        evPayload = await eventsAPI.getEventById(Number(mintEventId));
+      } catch {
+        setMessage('❌ Event not found or you do not have access.');
+        return;
+      }
+      const ev = evPayload?.event;
+      if (!ev) {
+        setMessage('❌ Event not found.');
+        return;
+      }
+      if (user?.wallet?.toLowerCase() !== String(ev.organizer || '').toLowerCase()) {
+        setMessage('❌ You can only mint tickets for your own events.');
+        return;
+      }
+      if (!isFutureDateTime(ev.date)) {
+        setMessage('❌ Cannot mint: this event\'s scheduled time has passed.');
+        return;
+      }
+
       setMessage('Minting tickets on blockchain...');
 
       const result = await blockchainService.mintTickets(

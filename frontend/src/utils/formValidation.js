@@ -71,6 +71,12 @@ export const buildEventFormErrors = (form) => {
   return errors;
 };
 
+/** Block minting once the scheduled event start time is no longer in the future. */
+export const canMintForEventSchedule = (dateValue) => {
+  if (dateValue === undefined || dateValue === null || dateValue === '') return false;
+  return isFutureDateTime(dateValue);
+};
+
 export const buildMintFormErrors = (form, selectedEvent) => {
   const errors = {};
   if (!form.eventId) errors.eventId = 'Please select an event.';
@@ -80,6 +86,17 @@ export const buildMintFormErrors = (form, selectedEvent) => {
   }
   if (!isValidEthLikePrice(form.maxResalePrice, { allowZero: true })) {
     errors.maxResalePrice = 'Max resale price must be a valid non-negative value.';
+  }
+
+  if (selectedEvent && String(form.eventId) === String(selectedEvent.eventId)) {
+    const scheduled = selectedEvent.date;
+    const ts = scheduled != null ? new Date(scheduled).getTime() : NaN;
+    if (Number.isNaN(ts)) {
+      errors.eventId = 'Cannot mint: this event has no valid schedule.';
+    } else if (!canMintForEventSchedule(scheduled)) {
+      errors.eventId =
+        'Cannot mint tickets: this event\'s scheduled time has passed. Choose an upcoming event.';
+    }
   }
 
   if (selectedEvent && isPositiveInteger(form.count)) {

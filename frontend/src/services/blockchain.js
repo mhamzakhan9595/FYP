@@ -48,6 +48,7 @@ const BLOCKPASS_NFT_ABI = [
   'function isTicketUsable(uint256 tokenId) external view returns (bool)',
   'function getEventId(uint256 tokenId) external view returns (uint256)',
   'function isEventActive(uint256 eventId) external view returns (bool)',
+  'function eventInfo(uint256 eventId) external view returns (address organizer, uint256 maxTickets, uint256 ticketsMinted, uint256 endTime, bool active)',
 
   // ── Events ────────────────────────────────────────────────
   'event TicketMinted(uint256 indexed tokenId, uint256 indexed eventId, address indexed to, uint256 maxResales, uint256 maxResalePrice)',
@@ -263,6 +264,24 @@ async connect() {
   async mintTickets(eventId, count, maxResales, maxResalePrice = '0') {
     try {
       await this._ensureSigner();
+
+      try {
+        const [, , , endTimeBn] = await this.nftContract.eventInfo(eventId);
+        const endTimeSec = Number(endTimeBn);
+        if (endTimeSec > 0) {
+          const latest = await this.provider.getBlock('latest');
+          const nowSec = latest ? Number(latest.timestamp) : Math.floor(Date.now() / 1000);
+          if (nowSec >= endTimeSec) {
+            return {
+              success: false,
+              error: 'This event has ended on-chain. Minting is not allowed.',
+              mintedTokens: [],
+            };
+          }
+        }
+      } catch (e) {
+        console.warn('mintTickets: eventInfo/endTime check skipped:', e?.message || e);
+      }
 
       const maxResalePriceWei = ethers.parseEther(maxResalePrice.toString());
 
@@ -557,6 +576,12 @@ async switchToHardhat() {
     }
     if (error?.message?.includes('EventAlreadyExists')) {
       return 'Event is already registered on-chain. You can mint tickets now.';
+    }
+    if (error?.message?.includes('EventEnded')) {
+      return 'This event has ended. Minting is not allowed.';
+    }
+    if (error?.reason === 'EventEnded') {
+      return 'This event has ended. Minting is not allowed.';
     }
     if (error?.reason) return error.reason;
     if (error?.message) return error.message;
