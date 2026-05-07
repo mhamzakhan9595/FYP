@@ -75,7 +75,21 @@ const EventManagement = () => {
   const loadMyEvents = async () => {
     try {
       const res = await eventsAPI.getEvents({ organizer: user.wallet });
-      setMyEvents(res.events || []);
+      const source = res.events || [];
+      const enriched = await Promise.all(
+        source.map(async (event) => {
+          if (event.status !== 'approved') return { ...event, onChainRegistered: false };
+          const fromTxHash = Boolean(event.onChainTxHash && String(event.onChainTxHash).trim() !== '');
+          if (fromTxHash) return { ...event, onChainRegistered: true, onChainSource: 'backend-tx-hash' };
+          const fromChain = await blockchainService.isEventActive(Number(event.eventId)).catch(() => false);
+          return {
+            ...event,
+            onChainRegistered: Boolean(fromChain),
+            onChainSource: fromChain ? 'contract' : 'none',
+          };
+        })
+      );
+      setMyEvents(enriched);
     } catch (err) {
       console.error('Load events error:', err);
     }
@@ -517,6 +531,18 @@ if (result.success) {
                     <div style={{ fontSize: '13px', color: '#94a3b8' }}>
                       {event.venue} · {new Date(event.date).toLocaleDateString()} · {event.ticketPrice} ETH
                     </div>
+                    {event.status === 'approved' && (
+                      <div style={{ marginTop: 6, fontSize: '11px', color: '#94a3b8' }}>
+                        On-chain source:{' '}
+                        <span style={{ color: event.onChainRegistered ? '#10b981' : '#f59e0b', fontWeight: 700 }}>
+                          {event.onChainSource === 'backend-tx-hash'
+                            ? 'backend tx hash'
+                            : event.onChainSource === 'contract'
+                              ? 'contract'
+                              : 'not registered'}
+                        </span>
+                      </div>
+                    )}
                     {event.rejectedReason && (
                       <div style={{ color: '#ef4444', fontSize: '13px', marginTop: '4px' }}>
                         Rejected: {event.rejectedReason}
@@ -528,7 +554,7 @@ if (result.success) {
  {event.status === 'approved' && (
   <>
     {/* Show Register button if NOT yet on-chain */}
-    {(!event.onChainTxHash || event.onChainTxHash === '') && (
+    {!event.onChainRegistered && (
       <button
         onClick={() => handleRegisterOnChain(event)}
         disabled={loading}
@@ -548,7 +574,7 @@ if (result.success) {
     )}
     
     {/* Show on-chain status if registered */}
-    {event.onChainTxHash && event.onChainTxHash !== '' && (
+    {event.onChainRegistered && (
       <span style={{ 
         fontSize: '12px', 
         color: '#10b981', 
@@ -562,7 +588,7 @@ if (result.success) {
     )}
     
     {/* Mint button - only show if on-chain */}
-    {event.onChainTxHash && event.onChainTxHash !== '' && (
+    {event.onChainRegistered && (
       <button
         onClick={() => { 
           setActiveTab('mint'); 
@@ -583,7 +609,7 @@ if (result.success) {
     )}
     
     {/* Info message if not on-chain yet */}
-    {(!event.onChainTxHash || event.onChainTxHash === '') && (
+    {!event.onChainRegistered && (
       <span style={{ fontSize: '11px', color: '#f59e0b', padding: '4px 0' }}>
         Register on-chain first, then mint
       </span>

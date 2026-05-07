@@ -190,9 +190,6 @@ Potential Revenue: ${stats.revenue} ETH`;
           <button className="btn btn-primary" onClick={() => navigate('/organizer')}>
             <span className="btn-icon"><Settings size={16} strokeWidth={1.8} aria-hidden="true" /></span> Event Management
           </button>
-          <button onClick={() => navigate(eventsBasePath)} className="btn btn-outline" style={{ fontSize: '13px', padding: '6px 12px' }}>
-            Back
-          </button>
 
 
 
@@ -299,9 +296,6 @@ Potential Revenue: ${stats.revenue} ETH`;
                   Clear Search
                 </button>
               )}
-              <button className="btn btn-outline" onClick={() => navigate(myEventsBasePath)}>
-                Back to My Events Home
-              </button>
             </div>
           </div>
         </div>

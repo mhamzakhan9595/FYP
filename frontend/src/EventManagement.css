@@ -74,6 +74,12 @@
   color: #f8fafc;
 }
 
+.web3-form-input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  filter: invert(1) brightness(100%);
+  opacity: 1;
+  cursor: pointer;
+}
+
 .web3-form-card h3 {
   color: #f8fafc;
 }

@@ -2,7 +2,7 @@
 // Changes: added /admin route (admin only), wrapped organizer/sell routes with RoleRoute,
 //          imported AdminDashboard.
 import React, { useState, useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { motion }            from 'framer-motion';
 import { AuthProvider }      from './contexts/AuthContext';
 import ProtectedRoute        from './components/ProtectedRoute';
@@ -26,6 +26,7 @@ import AdminDashboard        from './components/AdminDashboard';     // NEW
 import AnalyticsDashboard    from './components/AnalyticsDashboard';
 import './App.css';
 import OrganizerApplication from './components/OrganizerApplication';
+import { navigateToPrevious } from './utils/navigation.js';
 function App() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
@@ -128,6 +129,8 @@ function App() {
                 <Route path="browse/official/event/:eventId" element={<BrowseListings forcedListingType="official" />} />
                 <Route path="browse/resale" element={<BrowseListings forcedListingType="resale" />} />
                 <Route path="browse/resale/event/:eventId" element={<BrowseListings forcedListingType="resale" />} />
+                <Route path="browse/memories" element={<BrowseListings pastMemoriesMode />} />
+                <Route path="browse/memories/event/:eventId" element={<BrowseListings pastMemoriesMode />} />
                 <Route path="listings" element={<Navigate to="/marketplace/browse" replace />} />
                 <Route path="events" element={
                   <AvailableEvents
@@ -154,9 +157,9 @@ function App() {
                   />
                 } />
                 <Route path="event/:eventId" element={<EventDetailPage />} />
-                <Route path="sell" element={<SellTickets mode="upcoming" />} />
+                <Route path="sell" element={<SellTickets mode="chooser" />} />
                 <Route path="sell/upcoming" element={<SellTickets mode="upcoming" />} />
-                <Route path="sell/past" element={<Navigate to="/marketplace/sell/upcoming" replace />} />
+                <Route path="sell/past" element={<SellTickets mode="past" />} />
                 <Route path="sell/event/:eventId" element={<SellTickets mode="event" />} />
                 <Route path="my-listings" element={<BrowseListings myListingsOnly />} />
                 <Route path="my-listings/event/:eventId" element={<BrowseListings myListingsOnly />} />
@@ -247,20 +250,38 @@ function App() {
   );
 }
 
-const MainLayout = ({ children, isSidebarCollapsed, toggleSidebar }) => (
-  <>
-    <ProfessionalSidebar isCollapsed={isSidebarCollapsed} onToggleCollapse={toggleSidebar} />
-    <div className="app-content">
-      <ProfessionalNavbar />
-      <main className="main-content">
-        <div className="container">
-          {children}
-        </div>
-      </main>
-      <ProfessionalFooter />
-    </div>
-  </>
-);
+const MainLayout = ({ children, isSidebarCollapsed, toggleSidebar }) => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const isMarketplaceRoute = location.pathname.startsWith('/marketplace');
+  const fallbackPath = location.pathname.startsWith('/marketplace') ? '/marketplace' : '/dashboard';
+
+  return (
+    <>
+      <ProfessionalSidebar isCollapsed={isSidebarCollapsed} onToggleCollapse={toggleSidebar} />
+      <div className="app-content">
+        <ProfessionalNavbar />
+        <main className="main-content">
+          <div className="container">
+            {!isMarketplaceRoute && (
+              <div style={{ marginBottom: 12 }}>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={() => navigateToPrevious(navigate, fallbackPath)}
+                >
+                  Back
+                </button>
+              </div>
+            )}
+            {children}
+          </div>
+        </main>
+        <ProfessionalFooter />
+      </div>
+    </>
+  );
+};
 
 export default App;
 

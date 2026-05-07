@@ -437,6 +437,16 @@ async connect() {
     }
   }
 
+  async isEventActive(eventId) {
+    try {
+      await this._ensureProvider();
+      return Boolean(await this.nftContract.isEventActive(eventId));
+    } catch (error) {
+      console.error('isEventActive error:', error);
+      return false;
+    }
+  }
+
   async getBalanceOf(owner) {
     try {
       await this._ensureProvider();
@@ -544,6 +554,9 @@ async switchToHardhat() {
     }
     if (error?.message?.includes('Event does not exist')) {
       return 'Event not registered on-chain. Create the event on-chain before minting.';
+    }
+    if (error?.message?.includes('EventAlreadyExists')) {
+      return 'Event is already registered on-chain. You can mint tickets now.';
     }
     if (error?.reason) return error.reason;
     if (error?.message) return error.message;

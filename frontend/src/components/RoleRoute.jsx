@@ -2,12 +2,13 @@
 // Wraps routes that require a specific role.
 // Usage: <RoleRoute allowedRoles={['organizer','admin']}><EventManagement /></RoleRoute>
 import React from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth }  from '../contexts/AuthContext';
-import { Lock, ArrowLeft } from 'lucide-react';
+import { Lock } from 'lucide-react';
 
 const RoleRoute = ({ allowedRoles, children, redirectTo = '/dashboard' }) => {
   const { isAuthenticated, userRole, loading } = useAuth();
+  const navigate = useNavigate();
 
   if (loading) {
     return (
@@ -38,15 +39,14 @@ const RoleRoute = ({ allowedRoles, children, redirectTo = '/dashboard' }) => {
           Your current role is <strong>{userRole}</strong>.
         </p>
         <button
-          onClick={() => window.history.back()}
+          onClick={() => navigate(redirectTo)}
           style={{
             padding: '0.75rem 1.5rem', background: 'var(--primary, #6366f1)',
             color: 'white', border: 'none', borderRadius: '8px',
             cursor: 'pointer', fontSize: '1rem',
           }}
         >
-          <ArrowLeft size={16} strokeWidth={1.8} style={{ marginRight: 8 }} aria-hidden="true" />
-          Go Back
+          Open Dashboard
         </button>
       </div>
     );

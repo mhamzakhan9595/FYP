@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import { eventsAPI, ticketsAPI } from '../services/api.js';
 import blockchainService from '../services/blockchain.js';
 import { sanitizeDecimalInput, isValidEthLikePrice } from '../utils/formValidation.js';
+import { navigateToPrevious } from '../utils/navigation.js';
 import {
   Wallet,
   ShoppingBag,
@@ -16,6 +17,7 @@ import {
   List,
   TrendingUp,
   Trash2,
+  ArrowLeft,
   Clock3,
   BarChart3,
   CalendarDays,
@@ -25,9 +27,10 @@ import "../Common.css";
 import "../TicketDesignSystem.css";
 import "../ResaleDiscovery.css";
 import ExpandingEventCards from './ui/ExpandingEventCards';
+import ResalePathCard from './ui/ResalePathCard';
 
 const SellTickets = ({
-  mode = 'upcoming', // upcoming | event
+  mode = 'chooser', // chooser | upcoming | past | event
 } = {}) => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -47,6 +50,7 @@ const SellTickets = ({
   const [eventDetailsMap, setEventDetailsMap] = useState({});
   const [selectedEventKey, setSelectedEventKey] = useState('');
   const isEventMode = mode === 'event' && Boolean(routeEventId);
+  const isChooserMode = mode === 'chooser';
 
   useEffect(() => {
     if (user?.wallet) {
@@ -292,7 +296,11 @@ const SellTickets = ({
       if (!ev?.date) return true;
       return new Date(ev.date) > now;
     }
-    // Past-event selling is intentionally disabled.
+    if (mode === 'past') {
+      const ev = eventDetailsMap[String(ticket.eventId)];
+      if (!ev?.date) return false;
+      return new Date(ev.date) <= now;
+    }
     return true;
   });
 
@@ -337,6 +345,11 @@ const SellTickets = ({
       if (!ev?.date) return true;
       return new Date(ev.date) > now;
     }).length,
+    past: tickets.filter((ticket) => {
+      const ev = eventDetailsMap[String(ticket.eventId)];
+      if (!ev?.date) return false;
+      return new Date(ev.date) <= now;
+    }).length,
   };
 
   if (loading && tickets.length === 0) {
@@ -373,7 +386,15 @@ const SellTickets = ({
             )}
           </div>
         </div>
-        <div className="header-actions" />
+        <div className="header-actions">
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => navigateToPrevious(navigate, '/marketplace')}
+          >
+            Back <ArrowLeft size={16} strokeWidth={1.8} style={{ marginLeft: 6 }} />
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -437,6 +458,34 @@ const SellTickets = ({
         </div>
       </div>
 
+      {isChooserMode ? (
+        <div className="resale-discovery-panel card" style={{ marginTop: 14 }}>
+          <div className="resale-discovery-head">
+            <div>
+              <h3>Choose Event Timeline</h3>
+              <p>Pick ongoing/upcoming events or past events before opening event-specific tickets.</p>
+            </div>
+          </div>
+          <div className="resale-destination-grid">
+            <ResalePathCard
+              variant="official"
+              title="Ongoing / Upcoming Events"
+              subtitle="Active Selling"
+              description="Open event cards, then sell tickets for a selected active event."
+              ctaLabel="Open ongoing"
+              onClick={() => navigate('/marketplace/sell/upcoming')}
+            />
+            <ResalePathCard
+              variant="resale"
+              title="Past Events"
+              subtitle="Archive Selling"
+              description="Open past event cards, then manage tickets for a specific completed event."
+              ctaLabel="Open past events"
+              onClick={() => navigate('/marketplace/sell/past')}
+            />
+          </div>
+        </div>
+      ) : (
       <>
           <div className="filter-tabs card">
             <div className="tabs">
@@ -818,6 +867,7 @@ const SellTickets = ({
         )}
       </div>
       </>
+      )}
 
       {/* Selling Tips */}
       <div className="selling-tips card">

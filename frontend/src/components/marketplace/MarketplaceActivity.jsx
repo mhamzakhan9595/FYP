@@ -2,7 +2,8 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { marketplaceAPI, eventsAPI } from '../../services/api.js';
-import { Activity, ArrowRight, RefreshCw } from 'lucide-react';
+import { navigateToPrevious } from '../../utils/navigation.js';
+import { Activity, ArrowLeft, ArrowRight, RefreshCw } from 'lucide-react';
 import '../../AvailableEvents.css';
 import '../../Common.css';
 import './MarketplaceHub.css';
@@ -64,6 +65,13 @@ const MarketplaceActivity = () => {
           <p className="page-subtitle">Latest listings from the API — confirm status on the resale screen before you buy</p>
         </div>
         <div className="header-actions">
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => navigateToPrevious(navigate, '/marketplace')}
+          >
+            Back <ArrowLeft size={16} strokeWidth={1.8} style={{ marginLeft: 6 }} />
+          </button>
           <button type="button" className="btn btn-outline" onClick={load} disabled={loading}>
             <RefreshCw size={14} strokeWidth={1.8} style={{ marginRight: 6 }} />
             Refresh

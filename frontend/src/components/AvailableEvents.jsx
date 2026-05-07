@@ -6,11 +6,12 @@
 //   • No change to the purchase flow (still routes to marketplace)
 import React, { useState, useEffect } from 'react';
 import { useAuth }     from '../contexts/AuthContext';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { motion }      from 'framer-motion';
 import { eventsAPI }   from '../services/api.js';
 import blockchainService from '../services/blockchain.js';
-import { Search, CalendarDays, Clock3, RefreshCw, ShoppingBag } from 'lucide-react';
+import { navigateToPrevious } from '../utils/navigation.js';
+import { Search, CalendarDays, Clock3, RefreshCw, ShoppingBag, ArrowLeft } from 'lucide-react';
 import '../AvailableEvents.css';
 import '../Common.css';
 import '../ResaleDiscovery.css';
@@ -24,6 +25,8 @@ const AvailableEvents = ({
 } = {}) => {
   const { user, isOrganizer } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const isMarketplacePage = location.pathname.startsWith('/marketplace');
 
   const [events,  setEvents]  = useState([]);
   const [myDraftEvents, setMyDraftEvents] = useState([]); // NEW: organizer's pending/rejected
@@ -150,7 +153,17 @@ High-premium share: ${highPremiumShare.toFixed(1)}%`;
               
           </div>
         </div>
-        <div className="header-actions" />
+        <div className="header-actions">
+          {isMarketplacePage && (
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => navigateToPrevious(navigate, '/marketplace')}
+            >
+              Back <ArrowLeft size={16} strokeWidth={1.8} style={{ marginLeft: 6 }} />
+            </button>
+          )}
+        </div>
       </div>
 
       {error && <div className="error-message">{error}</div>}
@@ -288,9 +301,6 @@ High-premium share: ${highPremiumShare.toFixed(1)}%`;
               Clear Search
             </button>
           )}
-          <button onClick={() => navigate(eventsBasePath)} className="btn btn-outline" style={{ fontSize: '13px', padding: '6px 12px' }}>
-            Back to Events Home
-          </button>
         </div>
       )}
 

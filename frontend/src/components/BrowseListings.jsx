@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import { eventsAPI, marketplaceAPI, ticketsAPI } from '../services/api.js';
 import blockchainService from '../services/blockchain.js';
 import { sanitizeText } from '../utils/formValidation.js';
+import { navigateToPrevious } from '../utils/navigation.js';
 import {
   Wallet,
   Store,
@@ -16,6 +17,7 @@ import {
   Trash2,
   ShoppingBag,
   Eye,
+  ArrowLeft,
   ShieldCheck,
   MapPin,
   Sparkles,
@@ -35,6 +37,7 @@ const BrowseListings = ({
   myListingsOnly,
   forcedListingType,
   showSegmentChooser = false,
+  pastMemoriesMode = false,
 } = {}) => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -65,6 +68,7 @@ const BrowseListings = ({
   const [lockedEventTitle, setLockedEventTitle] = useState('');
   const [selectedEventKey, setSelectedEventKey] = useState('');
   const [benchmarkScope, setBenchmarkScope] = useState('all');
+  const [pastEventsCatalog, setPastEventsCatalog] = useState([]);
   const isResaleChooserPage = Boolean(
     !myListingsOnly && showSegmentChooser && !forcedListingType && !lockedEventId
   );
@@ -193,6 +197,9 @@ const BrowseListings = ({
         marketplaceAPI.getListings(true),
         eventsAPI.getEvents(),
       ]);
+      const now = new Date();
+      const pastEvents = (eventsResponse.events || []).filter((event) => new Date(event.date) <= now);
+      setPastEventsCatalog(pastEvents);
       const eventMap = {};
       (eventsResponse.events || []).forEach((event) => {
         eventMap[String(event.eventId)] = event;
@@ -252,6 +259,15 @@ const BrowseListings = ({
     if (user.wallet.toLowerCase() === listing.seller.toLowerCase()) {
       setError('You cannot buy your own listed ticket.');
       return;
+    }
+
+    const listingDate = listing.eventDate ? new Date(listing.eventDate) : null;
+    const isPastEventListing = listingDate ? listingDate <= new Date() : false;
+    if (isPastEventListing) {
+      const proceed = window.confirm(
+        'This is a past-event ticket and cannot be used for event entry. It is for memory/collectible purpose only. Continue purchase?'
+      );
+      if (!proceed) return;
     }
 
     try {
@@ -391,8 +407,15 @@ const BrowseListings = ({
       activeListingType === 'all' || listing.listingType === activeListingType;
     const matchPremium =
       listing.premiumPercent == null || listing.premiumPercent <= Number(filters.maxPremiumPercent);
+    const listingDate = listing.eventDate ? new Date(listing.eventDate) : null;
+    const isPastEventListing = listingDate ? listingDate <= new Date() : false;
+    const matchTimeline = myListingsOnly
+      ? true
+      : pastMemoriesMode
+        ? isPastEventListing
+        : !isPastEventListing;
     
-    return matchesSearch && inPriceRange && isVerified && isActive && matchEvent && matchMine && matchListingType && matchPremium;
+    return matchesSearch && inPriceRange && isVerified && isActive && matchEvent && matchMine && matchListingType && matchPremium && matchTimeline;
   }).sort((a, b) => {
     const priceA = parseFloat(a.price);
     const priceB = parseFloat(b.price);
@@ -644,7 +667,7 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
               ) : (
                 <>
                   <span className="btn-icon"><ShoppingBag size={14} strokeWidth={1.8} aria-hidden="true" /></span>
-                  Buy for {formatPrice(listing.price)} ETH
+                  {pastMemoriesMode ? `Collect for ${formatPrice(listing.price)} ETH` : `Buy for ${formatPrice(listing.price)} ETH`}
                 </>
               )}
             </button>
@@ -705,6 +728,10 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
       navigate(`/marketplace/browse/${forcedListingType}/event/${group.eventId}`);
       return;
     }
+    if (pastMemoriesMode && group.eventId != null) {
+      navigate(`/marketplace/browse/memories/event/${group.eventId}`);
+      return;
+    }
     setSelectedEventKey(key);
   };
 
@@ -731,20 +758,19 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
           <h2>
             {myListingsOnly
               ? 'Your listings'
+              : pastMemoriesMode
+                ? (lockedEventId
+                    ? `Past event memory tickets${lockedEventTitle ? `: ${lockedEventTitle}` : ''}`
+                    : 'Past event memory tickets')
               : lockedEventId
                 ? `Buy tickets${lockedEventTitle ? `: ${lockedEventTitle}` : ''}`
                 : 'Browse tickets'}
           </h2>
           {lockedEventId && (
             <div style={{ marginTop: 8, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              <button type="button" className="btn btn-outline" onClick={() => navigate('/marketplace/browse')}>
+                <button type="button" className="btn btn-outline" onClick={() => navigate('/marketplace/browse')}>
                 Clear event filter
               </button>
-              {myListingsOnly && (
-                <button type="button" className="btn btn-outline" onClick={() => navigate('/marketplace/my-listings')}>
-                  Back to My Listings
-                </button>
-              )}
               <button type="button" className="btn btn-outline" onClick={() => navigate(`/marketplace/event/${lockedEventId}`)}>
                 Event details
               </button>
@@ -764,20 +790,25 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
           </div>
         </div>
         <div className="header-actions">
-          {forcedListingType && (
-            <button
-              type="button"
-              className="btn btn-outline"
-              onClick={() => navigate(lockedEventId ? `/marketplace/browse/${forcedListingType}` : '/marketplace/browse')}
-            >
-              {lockedEventId ? 'Back to Events' : 'Back to Buy Tickets'}
-            </button>
-          )}
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => navigateToPrevious(navigate, '/marketplace')}
+          >
+            Back <ArrowLeft size={16} strokeWidth={1.8} style={{ marginLeft: 6 }} />
+          </button>
         </div>
       </div>
 
       {error && <div className="error-message">{error}</div>}
       {success && <div className="success-message">{success}</div>}
+      {pastMemoriesMode && (
+        <div className="card" style={{ marginBottom: 12, borderLeft: '4px solid #f59e0b' }}>
+          <p style={{ margin: 0, color: '#7c2d12', fontWeight: 700 }}>
+            Collector notice: Past-event tickets are memory/treasure collectibles only and cannot be used for venue entry.
+          </p>
+        </div>
+      )}
 
       {!myListingsOnly && (
         <ResaleBenchmarkCard
@@ -865,6 +896,14 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
               ctaLabel="Explore resale"
               onClick={() => navigate('/marketplace/browse/resale')}
             />
+            <ResalePathCard
+              variant="resale"
+              title="Past Event Memories"
+              subtitle="Collectibles"
+              description="Treasure tickets from completed events for memory collections"
+              ctaLabel="Explore memories"
+              onClick={() => navigate('/marketplace/browse/memories')}
+            />
           </div>
         </div>
       )}
@@ -945,8 +984,18 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
       <div className="listings-section">
         <div className="section-header">
           <h3>
-            {myListingsOnly || !lockedEventId ? 'Events with Listings' : 'Available Tickets'}
-            <span className="badge primary">{myListingsOnly || !lockedEventId ? groupedEntries.length : filteredListings.length}</span>
+            {pastMemoriesMode && !lockedEventId
+              ? 'Past events archive'
+              : myListingsOnly || !lockedEventId
+                ? 'Events with Listings'
+                : 'Available Tickets'}
+            <span className="badge primary">
+              {pastMemoriesMode && !lockedEventId
+                ? pastEventsCatalog.length
+                : myListingsOnly || !lockedEventId
+                  ? groupedEntries.length
+                  : filteredListings.length}
+            </span>
           </h3>
           <div className="section-actions">
             <button 
@@ -970,7 +1019,48 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
         </div>
         
         
-        {filteredListings.length === 0 ? (
+        {pastMemoriesMode && !lockedEventId ? (
+          pastEventsCatalog.length === 0 ? (
+            <div className="empty-state card ticket-empty-state">
+              <div className="empty-icon"><Store size={34} strokeWidth={1.8} aria-hidden="true" /></div>
+              <p className="empty-title">No past events found</p>
+              <p className="empty-description">Past events will appear here as memory collections.</p>
+            </div>
+          ) : (
+            <div style={{ marginBottom: '1rem' }}>
+              <ExpandingEventCards
+                items={pastEventsCatalog.map((event) => ({
+                  id: `past-${event.eventId}`,
+                  eventId: event.eventId,
+                  eventName: event.name,
+                  eventVenue: event.venue || 'Venue unavailable',
+                  eventDateLabel: event.date ? new Date(event.date).toLocaleString() : 'Date TBC',
+                  ticketsCount: Number(event.maxTickets || 0),
+                }))}
+                defaultButtonLabel="Open Memories"
+                onSelect={(item) => navigate(`/marketplace/browse/memories/event/${item.eventId}`)}
+                renderActions={(item) => (
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn btn-outline"
+                      onClick={() => navigate(`/events/${item.eventId}`)}
+                    >
+                      Description
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={() => navigate(`/marketplace/browse/memories/event/${item.eventId}`)}
+                    >
+                      Open Memory Tickets
+                    </button>
+                  </div>
+                )}
+              />
+            </div>
+          )
+        ) : filteredListings.length === 0 ? (
           <div className="empty-state card ticket-empty-state">
             <div className="empty-icon">
               {search || Object.values(filters).some(f => f !== true) ? <Search size={34} strokeWidth={1.8} aria-hidden="true" /> : <Store size={34} strokeWidth={1.8} aria-hidden="true" />}
@@ -1031,7 +1121,7 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
                       className="btn btn-primary"
                       onClick={() => handleEventCardSelect(item)}
                     >
-                      {myListingsOnly ? 'Cancel Listing' : 'Buy Ticket'}
+                      {myListingsOnly ? 'Cancel Listing' : pastMemoriesMode ? 'Open Memory Tickets' : 'Buy Ticket'}
                     </button>
                   </div>
                 )}

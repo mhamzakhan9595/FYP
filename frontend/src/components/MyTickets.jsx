@@ -158,12 +158,6 @@ const MyTickets = ({
         <div className="header-actions">
           <button 
             className="btn btn-secondary" 
-            onClick={() => navigate('/dashboard')}
-          >
-            Back to Dashboard
-          </button>
-          <button 
-            className="btn btn-secondary" 
             onClick={handleLogout}
           >
             Logout
@@ -287,11 +281,6 @@ const MyTickets = ({
                 <span className="badge">{filteredTickets.length}</span>
               </h3>
               <div style={{ display: 'flex', gap: 8 }}>
-                {isEventMode && (
-                  <button className="btn btn-outline" onClick={() => navigate('/tickets')}>
-                    Back to Events
-                  </button>
-                )}
                 <button 
                   className="btn btn-outline"
                   onClick={fetchTickets}

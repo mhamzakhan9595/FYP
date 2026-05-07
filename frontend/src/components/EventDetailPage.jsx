@@ -1,12 +1,15 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { eventsAPI } from '../services/api.js';
+import { eventsAPI, marketplaceAPI } from '../services/api.js';
+import blockchainService from '../services/blockchain.js';
 import { useAuth } from '../contexts/AuthContext';
+import { navigateToPrevious } from '../utils/navigation.js';
 import {
   ShoppingBag,
   ChevronLeft,
   RefreshCw,
+  ArrowLeft,
   ChevronRight,
   Star,
   ArrowRight,
@@ -24,6 +27,12 @@ const EventDetailPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [currentImage, setCurrentImage] = useState(0);
+  const [listingSummary, setListingSummary] = useState({
+    loading: true,
+    official: 0,
+    resale: 0,
+    total: 0,
+  });
   const galleryImages = useMemo(
     () => [
       'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&fit=crop&w=1200&q=80',
@@ -63,6 +72,69 @@ const EventDetailPage = () => {
     };
   }, [eventId]);
 
+  useEffect(() => {
+    let cancelled = false;
+
+    (async () => {
+      try {
+        setListingSummary((prev) => ({ ...prev, loading: true }));
+        const [listingsRes, eventsRes] = await Promise.all([
+          marketplaceAPI.getListings(true),
+          eventsAPI.getEvents(),
+        ]);
+        const source = listingsRes?.listings || [];
+        const eventMap = {};
+        (eventsRes?.events || []).forEach((ev) => {
+          eventMap[String(ev.eventId)] = ev;
+        });
+
+        const summary = { official: 0, resale: 0, total: 0 };
+        for (const listing of source) {
+          const cachedOnChain = listing.blockchainVerified || null;
+          const directOnChain = await blockchainService.getListing(listing.tokenId).catch(() => null);
+          const onChainListing = directOnChain || cachedOnChain;
+          const isActive = Boolean(onChainListing?.active ?? listing.active);
+          if (!isActive) continue;
+
+          const resolvedEventId =
+            listing.eventId ?? (await blockchainService.getEventId(listing.tokenId).catch(() => null));
+          const eventDetails = eventMap[String(resolvedEventId)] || {};
+          const effectiveEventId = resolvedEventId ?? eventDetails.eventId ?? null;
+          if (String(effectiveEventId ?? '') !== String(eventId)) continue;
+
+          {
+            const resaleCount = Number(listing.resaleCount || 0);
+            const sellerRole = listing.sellerRole || (
+              (listing.eventOrganizer || eventDetails.organizer) &&
+              listing.seller &&
+              String(listing.eventOrganizer || eventDetails.organizer).toLowerCase() === listing.seller.toLowerCase()
+                ? 'organizer'
+                : 'user'
+            );
+            const type = (sellerRole === 'organizer' || sellerRole === 'admin') && resaleCount === 0
+              ? 'official'
+              : 'resale';
+            if (type === 'official') summary.official += 1;
+            if (type === 'resale') summary.resale += 1;
+            summary.total += 1;
+          }
+        }
+
+        if (!cancelled) {
+          setListingSummary({ loading: false, ...summary });
+        }
+      } catch {
+        if (!cancelled) {
+          setListingSummary({ loading: false, official: 0, resale: 0, total: 0 });
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [eventId]);
+
   const formatOrganizer = (address) =>
     address ? `${String(address).slice(0, 10)}…${String(address).slice(-8)}` : null;
 
@@ -82,7 +154,7 @@ const EventDetailPage = () => {
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="card" style={{ padding: '2rem' }}>
         <p className="error-message">{error || 'Event not found.'}</p>
         <button type="button" className="btn btn-secondary" onClick={() => navigate(eventsListPath)}>
-          Back to events
+          Open events list
         </button>
       </motion.div>
     );
@@ -97,15 +169,6 @@ const EventDetailPage = () => {
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
       <div className="page-header">
         <div>
-          <button
-            type="button"
-            className="btn btn-outline"
-            style={{ marginBottom: 12, fontSize: '0.8125rem' }}
-            onClick={() => navigate(eventsListPath)}
-          >
-            <ChevronLeft size={16} strokeWidth={1.8} style={{ marginRight: 4 }} />
-            {marketplaceContext ? 'Marketplace events' : 'All events'}
-          </button>
           <h2>{event.name}</h2>
           <p className="page-subtitle" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <span className="status-dot connected" />
@@ -113,16 +176,18 @@ const EventDetailPage = () => {
           </p>
         </div>
         <div className="header-actions">
+          {marketplaceContext && (
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => navigateToPrevious(navigate, '/marketplace/events')}
+            >
+              Back <ArrowLeft size={16} strokeWidth={1.8} style={{ marginLeft: 6 }} />
+            </button>
+          )}
           <button type="button" className="btn btn-outline" onClick={() => navigate(0)}>
             <RefreshCw size={14} strokeWidth={1.8} style={{ marginRight: 6 }} />
             Refresh
-          </button>
-          <button
-            type="button"
-            className="btn btn-outline"
-            onClick={() => navigate('/events')} 
-          >
-           Back
           </button>
         </div>
       </div>
@@ -188,7 +253,11 @@ const EventDetailPage = () => {
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <p style={{ margin: 0, color: '#334155', fontWeight: 700 }}>
-              Buy from official listings first, then explore community resale.
+              {listingSummary.loading
+                ? 'Checking available listings for this event...'
+                : listingSummary.total > 0
+                  ? 'Buy from official listings first, then explore community resale.'
+                  : 'No tickets are currently listed for this event.'}
             </p>
           </div>
         </div>
@@ -196,21 +265,30 @@ const EventDetailPage = () => {
 
       {!isPast ? (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem' }}>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => navigate(`/marketplace/browse/official/event/${event.eventId}`)}
-          >
-            <ShoppingBag size={16} strokeWidth={1.8} style={{ marginRight: 6 }} />
-            Buy official tickets
-          </button>
-          <button
-            type="button"
-            className="btn btn-outline"
-            onClick={() => navigate(`/marketplace/browse/resale/event/${event.eventId}`)}
-          >
-            Browse community resale <ArrowRight size={15} strokeWidth={1.8} style={{ marginLeft: 6 }} />
-          </button>
+          {listingSummary.official > 0 && (
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => navigate(`/marketplace/browse/official/event/${event.eventId}`)}
+            >
+              <ShoppingBag size={16} strokeWidth={1.8} style={{ marginRight: 6 }} />
+              Buy official tickets
+            </button>
+          )}
+          {listingSummary.resale > 0 && (
+            <button
+              type="button"
+              className="btn btn-outline"
+              onClick={() => navigate(`/marketplace/browse/resale/event/${event.eventId}`)}
+            >
+              Browse community resale <ArrowRight size={15} strokeWidth={1.8} style={{ marginLeft: 6 }} />
+            </button>
+          )}
+          {!listingSummary.loading && listingSummary.total === 0 && (
+            <span style={{ color: '#94a3b8', alignSelf: 'center' }}>
+              Tickets are not listed yet.
+            </span>
+          )}
           {!user && (
             <button type="button" className="btn btn-secondary" onClick={() => navigate('/connect')}>
               Connect wallet
