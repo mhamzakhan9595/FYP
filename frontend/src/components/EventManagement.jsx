@@ -202,14 +202,25 @@ const EventManagement = () => {
       const source = res.events || [];
       const enriched = await Promise.all(
         source.map(async (event) => {
-          if (event.status !== 'approved') return { ...event, onChainRegistered: false };
-          const fromTxHash = Boolean(event.onChainTxHash && String(event.onChainTxHash).trim() !== '');
-          if (fromTxHash) return { ...event, onChainRegistered: true, onChainSource: 'backend-tx-hash' };
-          const fromChain = await blockchainService.isEventActive(Number(event.eventId)).catch(() => false);
+          if (event.status !== 'approved') {
+            return { ...event, onChainRegistered: false, onChainSource: 'none' };
+          }
+          const hadBackendTx = Boolean(event.onChainTxHash && String(event.onChainTxHash).trim() !== '');
+          const mintReadyOnChain = await blockchainService
+            .isEventActive(Number(event.eventId))
+            .catch(() => false);
+
+          let onChainSource = 'none';
+          if (mintReadyOnChain) {
+            onChainSource = 'contract';
+          } else if (hadBackendTx) {
+            onChainSource = 'stale-backend-tx';
+          }
+
           return {
             ...event,
-            onChainRegistered: Boolean(fromChain),
-            onChainSource: fromChain ? 'contract' : 'none',
+            onChainRegistered: Boolean(mintReadyOnChain),
+            onChainSource,
           };
         })
       );
@@ -842,10 +853,11 @@ if (result.success) {
                     )}
                   </div>
                   <p className="mint-event-combobox-hint">
-                    Search covers every approved event. Choose an{' '}
-                    <span style={{ color: '#34d399', fontWeight: 600 }}>On-chain</span> row to mint; other rows include{' '}
-                    <span style={{ color: '#fbbf24', fontWeight: 600 }}>Register</span> to jump to My Events with that
-                    card highlighted.
+                    Search covers every approved event. Only rows marked{' '}
+                    <span style={{ color: '#34d399', fontWeight: 600 }}>On-chain</span> are live on the current NFT
+                    contract—old DB transaction hashes do not count after a redeploy. Use{' '}
+                    <span style={{ color: '#fbbf24', fontWeight: 600 }}>Register</span> for events that still need{' '}
+                    <code style={{ fontSize: '11px' }}>createEvent</code> on this chain.
                   </p>
                   {mintTouched.eventId && mintErrors.eventId && (
                     <div id="mint-event-error" style={fieldErrorStyle}>{mintErrors.eventId}</div>
@@ -1067,10 +1079,10 @@ if (result.success) {
                       <div style={{ marginTop: 6, fontSize: '11px', color: '#94a3b8' }}>
                         On-chain source:{' '}
                         <span style={{ color: event.onChainRegistered ? '#10b981' : '#f59e0b', fontWeight: 700 }}>
-                          {event.onChainSource === 'backend-tx-hash'
-                            ? 'backend tx hash'
-                            : event.onChainSource === 'contract'
-                              ? 'contract'
+                          {event.onChainSource === 'contract'
+                            ? 'verified on current NFT contract'
+                            : event.onChainSource === 'stale-backend-tx'
+                              ? 'DB tx only — not on this NFT contract (re-register)'
                               : 'not registered'}
                         </span>
                       </div>

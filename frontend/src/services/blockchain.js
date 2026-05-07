@@ -237,19 +237,22 @@ async connect() {
    *
    * @param {number} eventId     - The eventId returned by the backend
    * @param {number} maxTickets  - Max tickets allowed (0 = unlimited)
-   * @param {number} maxResales  - Default max resales per ticket
+   * @param {number} maxResales  - Default max resales per ticket (must be ≥ 1 for marketplace listing)
    * @param {number} endTime     - Unix timestamp event end (0 = no limit)
    */
   async createEvent(eventId, maxTickets, maxResales, endTime = 0) {
     try {
       await this._ensureSigner();
 
-      console.log('Creating event on-chain:', { eventId, maxTickets, maxResales, endTime });
+      const mr = Number(maxResales);
+      const safeMaxResales = Number.isFinite(mr) && mr > 0 ? Math.floor(mr) : 3;
+
+      console.log('Creating event on-chain:', { eventId, maxTickets, maxResales: safeMaxResales, endTime });
 
       const tx = await this.nftContract.createEvent(
         eventId,
         maxTickets,
-        maxResales,
+        safeMaxResales,
         endTime,
         { gasLimit: 2_000_000  }
       );
@@ -326,13 +329,6 @@ async connect() {
       if (n === 0) return { ok: false, error: 'No tickets selected.' };
       if (n !== pricesAsEtherStrings.length) return { ok: false, error: 'Price count mismatch.' };
 
-      const mp = CONTRACT_ADDRESSES.marketplace;
-      const approvedAll = await this.nftContract.isApprovedForAll(this.account, mp);
-      const t0 = Number(tokenIds[0]);
-      const appr = await this.nftContract.getApproved(t0);
-      const needsApprovalFirst =
-        !approvedAll && String(appr).toLowerCase() !== mp.toLowerCase();
-
       const safeCeiling = await this._safeTxGasCeiling();
       const feeData = await this.provider.getFeeData();
       const gasPrice = feeData.gasPrice ?? feeData.maxFeePerGas ?? null;
@@ -349,17 +345,26 @@ async connect() {
           };
         }
 
+        const t0 = Number(tokenIds[0]);
         const priceWei = ethers.parseEther(String(pricesAsEtherStrings[0]));
+        const idsLegacy = tokenIds.map(Number);
+        const approvalReady = await this._batchMarketplaceApprovalReady(idsLegacy).catch(() => false);
+        const needsApprovalFirst = !approvalReady;
+
         let estimatedOne;
-        try {
-          estimatedOne = await this.marketplaceContract.listTicket.estimateGas(t0, priceWei);
-        } catch (estErr) {
-          return {
-            ok: false,
-            error:
-              this.formatError(estErr) ||
-              'Could not estimate gas for listing. Check price, resale caps, and ownership.',
-          };
+        if (approvalReady) {
+          try {
+            estimatedOne = await this.marketplaceContract.listTicket.estimateGas(t0, priceWei);
+          } catch (estErr) {
+            return {
+              ok: false,
+              error:
+                this.formatError(estErr) ||
+                'Could not estimate gas for listing. Check price, resale caps, and ownership.',
+            };
+          }
+        } else {
+          estimatedOne = 220_000n;
         }
         const gasLimitOne = (estimatedOne * 130n) / 100n + 80_000n;
         if (gasLimitOne > safeCeiling) {
@@ -395,25 +400,32 @@ async connect() {
       const ids = tokenIds.slice(0, chunkSize).map(Number);
       const wei = pricesAsEtherStrings.slice(0, chunkSize).map((p) => ethers.parseEther(String(p)));
 
+      const approvalReady = await this._batchMarketplaceApprovalReady(ids).catch(() => false);
+      const needsApprovalFirst = !approvalReady;
+
       let estimated;
-      try {
-        estimated = await this.marketplaceContract.listTicketsBatch.estimateGas(ids, wei);
-      } catch (estErr) {
-        if (this._isMissingBatchListingSupport(estErr)) {
+      if (approvalReady) {
+        try {
+          estimated = await this.marketplaceContract.listTicketsBatch.estimateGas(ids, wei);
+        } catch (estErr) {
+          if (this._isMissingBatchListingSupport(estErr)) {
+            return {
+              ok: false,
+              error:
+                n > LEGACY_BULK_LIST_MAX_TICKETS
+                  ? `This Marketplace address does not support batch listing. For more than ${LEGACY_BULK_LIST_MAX_TICKETS} tickets, redeploy Marketplace from this project (with listTicketsBatch) and update VITE_MARKETPLACE_ADDRESS.`
+                  : 'This Marketplace address does not support batch listing. Redeploy Marketplace from this project or fix VITE_MARKETPLACE_ADDRESS.',
+            };
+          }
           return {
             ok: false,
             error:
-              n > LEGACY_BULK_LIST_MAX_TICKETS
-                ? `This Marketplace address does not support batch listing. For more than ${LEGACY_BULK_LIST_MAX_TICKETS} tickets, redeploy Marketplace from this project (with listTicketsBatch) and update VITE_MARKETPLACE_ADDRESS.`
-                : 'This Marketplace address does not support batch listing. Redeploy Marketplace from this project or fix VITE_MARKETPLACE_ADDRESS.',
+              this.formatError(estErr) ||
+              'Could not estimate gas (simulation failed). Check price caps and ownership.',
           };
         }
-        return {
-          ok: false,
-          error:
-            this.formatError(estErr) ||
-            'Could not estimate gas (simulation failed). Check price caps and ownership.',
-        };
+      } else {
+        estimated = 500_000n + BigInt(ids.length) * 240_000n;
       }
 
       let gasLimit = (estimated * 130n) / 100n + 120_000n;
@@ -670,6 +682,41 @@ async connect() {
     await tx.wait();
   }
 
+  /**
+   * True if marketplace may transfer every tokenId from this wallet (approve-all or per-token approve each).
+   */
+  async _batchMarketplaceApprovalReady(tokenIds) {
+    await this._ensureSigner();
+    const marketplace = CONTRACT_ADDRESSES.marketplace;
+    if (await this.nftContract.isApprovedForAll(this.account, marketplace)) return true;
+    for (const rawId of tokenIds) {
+      const id = Number(rawId);
+      const approvedAddr = await this.nftContract.getApproved(id);
+      if (!approvedAddr || approvedAddr.toLowerCase() !== marketplace.toLowerCase()) return false;
+    }
+    return true;
+  }
+
+  /**
+   * Before listing many tokens: ensure marketplace can move each one (not only the first).
+   * If anything lacks approval and we're not approved-for-all, sends setApprovalForAll once.
+   */
+  async _ensureMarketplaceApprovedForBatch(tokenIds) {
+    await this._ensureSigner();
+    const marketplace = CONTRACT_ADDRESSES.marketplace;
+    if (await this.nftContract.isApprovedForAll(this.account, marketplace)) return;
+
+    for (const rawId of tokenIds) {
+      const id = Number(rawId);
+      const approvedAddr = await this.nftContract.getApproved(id);
+      if (!approvedAddr || approvedAddr.toLowerCase() !== marketplace.toLowerCase()) {
+        const tx = await this.nftContract.setApprovalForAll(marketplace, true, { gasLimit: 180_000 });
+        await tx.wait();
+        return;
+      }
+    }
+  }
+
   /** Whether wallet already allowed marketplace for all NFTs (no per-token approve needed). */
   async isMarketplaceApprovedForAll() {
     try {
@@ -719,7 +766,7 @@ async connect() {
         };
       }
 
-      await this._ensureMarketplaceApprovedForListing(ids[0]);
+      await this._ensureMarketplaceApprovedForBatch(ids);
 
       let gasLimit;
       try {
@@ -766,7 +813,6 @@ async connect() {
       if (n !== pricesAsEtherStrings.length) return { success: false, error: 'Price count mismatch.' };
 
       await this._ensureSigner();
-      await this._ensureMarketplaceApprovedForListing(Number(tokenIds[0]));
 
       const batchTotal = Math.ceil(n / MARKETPLACE_MAX_LIST_BATCH);
       let batchIndex = 0;
@@ -1061,6 +1107,52 @@ async switchToHardhat() {
     }
   }
 
+  /** Extract revert data hex prefixes from nested ethers CALL_EXCEPTION payloads. */
+  _collectRevertSelectors(error, depth = 0) {
+    if (!error || depth > 8) return [];
+    const out = [];
+    const pushSel = (v) => {
+      if (typeof v === 'string' && v.startsWith('0x') && v.length >= 10) {
+        out.push(v.slice(0, 10).toLowerCase());
+      }
+    };
+    pushSel(error.data);
+    pushSel(error.info?.error?.data);
+    pushSel(error.error?.data);
+    [error.error, error.cause, error.info?.error].filter(Boolean).forEach((n) => {
+      out.push(...this._collectRevertSelectors(n, depth + 1));
+    });
+    return [...new Set(out)];
+  }
+
+  /** BlockPassNFT custom errors → readable messages (selectors from Solidity). */
+  _messageFromBlockPassRevertSelector(sel) {
+    const map = {
+      // EventNotExists()
+      '0x6c42a8a0':
+        'This event ID is not registered on-chain on the current NFT contract (EventNotExists). After a redeploy, use “Register on-chain” / createEvent for this event before minting.',
+      // NotOrganizer()
+      '0x8f40e9c4':
+        'Your wallet does not have organizer permission on this NFT contract (NotOrganizer). Ask an admin to call grantOrganizerRole.',
+      // NotEventOrganizer()
+      '0x76ca2c88':
+        'Only this event’s on-chain organizer (or admin) can mint these tickets (NotEventOrganizer).',
+      // SupplyExceeded()
+      '0x7d3d8249':
+        'Mint would exceed this event’s maximum ticket supply on-chain (SupplyExceeded).',
+      // EventInactive()
+      '0x9fe5276f': 'This event is inactive on-chain (EventInactive).',
+      // EventEnded()
+      '0x1963c37d': 'This event has ended on-chain (EventEnded). Minting is not allowed.',
+      // EventAlreadyExists()
+      '0x4659b7ce': 'This event ID already exists on-chain (EventAlreadyExists).',
+      // ERC721InsufficientApproval (OZ): marketplace cannot transfer this token until approved.
+      '0x177e802f':
+        'The marketplace is not approved to move every NFT in this batch (ERC721InsufficientApproval). Sign “approve all” for this NFT contract when prompted, or approve each token.',
+    };
+    return map[sel] || null;
+  }
+
   // ── Error formatting ──────────────────────────────────────
 
   formatError(error) {
@@ -1070,6 +1162,10 @@ async switchToHardhat() {
         'Redeploy Marketplace from this repo and set VITE_MARKETPLACE_ADDRESS to the new address, ' +
         'or list tickets one at a time from each card.'
       );
+    }
+    for (const sel of this._collectRevertSelectors(error)) {
+      const custom = this._messageFromBlockPassRevertSelector(sel);
+      if (custom) return custom;
     }
     if (error?.message?.includes('user rejected'))       return 'Transaction rejected by user';
     if (error?.message?.includes('insufficient funds'))  return 'Insufficient funds for transaction';

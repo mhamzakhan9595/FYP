@@ -156,6 +156,13 @@ const SellTickets = ({
     }
     const currentResaleCount = await blockchainService.getResaleCount(ticket.tokenId);
     const maxResales = await blockchainService.getMaxResales(ticket.tokenId);
+    if (maxResales === 0) {
+      return {
+        ok: false,
+        error:
+          'Max resales on-chain is 0 (event was usually registered with maxResales = 0). The marketplace needs at least 1 sale slot to list. Mint new tickets after registering the event with max resales ≥ 1.',
+      };
+    }
     if (currentResaleCount >= maxResales) {
       return { ok: false, error: `Cannot list ticket. Maximum resales reached (${maxResales}).` };
     }

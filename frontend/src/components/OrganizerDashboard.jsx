@@ -89,10 +89,12 @@ const OrganizerDashboard = () => {
       const endTime =
         Math.floor(new Date(eventForm.date).getTime() / 1000) + 24 * 60 * 60;
 
+      const maxTicketsParsed = parseInt(eventForm.maxTickets, 10);
+      const maxResalesParsed = parseInt(eventForm.maxResales, 10);
       const onChainResult = await blockchainService.createEvent(
         eventId,
-        parseInt(eventForm.maxTickets),
-        parseInt(eventForm.maxResales),
+        Number.isFinite(maxTicketsParsed) ? maxTicketsParsed : 0,
+        Number.isFinite(maxResalesParsed) && maxResalesParsed > 0 ? maxResalesParsed : 3,
         endTime
       );
 
