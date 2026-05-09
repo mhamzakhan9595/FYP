@@ -6,6 +6,10 @@ import Listing from '../models/Listing.js';
 import EventBroadcast from '../models/EventBroadcast.js';
 import blockchainService from '../services/blockchainService.js';
 import { notifyMany } from '../services/notificationDispatch.js';
+import {
+  collectEscrowedListingTokenIdsForEvent,
+  MARKETPLACE_MAX_CANCEL_BATCH,
+} from '../services/eventDelistingService.js';
 
 const formatEvent = (e, extra = {}) => {
     const o = typeof e.toObject === 'function' ? e.toObject() : e;
@@ -369,6 +373,31 @@ export const getPendingEvents = async (_req, res) => {
         const events = await Event.find({ status: 'pending' }).sort({ createdAt: 1 });
         res.json({ success: true, events: events.map(formatEvent), count: events.length });
     } catch (e) { console.error(e); res.status(500).json({ error: 'Internal' }); }
+};
+
+/** Active marketplace listings (escrow) for tickets indexed to this event — for organizer cleanup UX. */
+export const getEventMarketplaceEscrow = async (req, res) => {
+    try {
+        const eventId = parseInt(req.params.eventId, 10);
+        if (!Number.isFinite(eventId)) return res.status(400).json({ error: 'Invalid eventId' });
+        const tokenIds = await collectEscrowedListingTokenIdsForEvent(eventId);
+        let chainEventInactive = false;
+        try {
+            const info = await blockchainService.getEventInfo(eventId);
+            chainEventInactive = Boolean(info && !info.active);
+        } catch { /* ignore */ }
+        res.json({
+            success: true,
+            eventId,
+            tokenIds,
+            count: tokenIds.length,
+            maxCancelBatch: MARKETPLACE_MAX_CANCEL_BATCH,
+            chainEventInactive,
+        });
+    } catch (e) {
+        console.error(e);
+        res.status(500).json({ error: 'Internal' });
+    }
 };
 
 export const getAllEventsAdmin = async (req, res) => {

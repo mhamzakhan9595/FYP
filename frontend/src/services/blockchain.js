@@ -27,6 +27,14 @@ const CONTRACT_ADDRESSES = {
 /** Keep in sync with `Marketplace.MAX_LIST_BATCH`. */
 export const MARKETPLACE_MAX_LIST_BATCH = 150;
 
+/** Keep in sync with `Marketplace.MAX_CANCEL_BATCH`. */
+export const MARKETPLACE_MAX_CANCEL_BATCH = 80;
+
+/** Keep in sync with `Marketplace.MAX_PRICE_UPDATE_BATCH`. */
+export const MARKETPLACE_MAX_PRICE_UPDATE_BATCH = 80;
+/** In-place batch price updates (with gas preview) require more than this many listings. */
+export const MARKETPLACE_MIN_LISTINGS_FOR_PRICE_BATCH = 4;
+
 /** Above this count we refuse legacy one-tx-per-ticket bulk listing (too slow). Use batch-capable Marketplace. */
 export const LEGACY_BULK_LIST_MAX_TICKETS = 3;
 
@@ -95,9 +103,15 @@ const MARKETPLACE_ABI = [
   'function listTicketsBatch(uint256[] tokenIds, uint256[] prices) external',
   'function buyTicket(uint256 tokenId) external payable',
   'function cancelListing(uint256 tokenId) external',
+  'function batchCancelListings(uint256[] tokenIds) external',
+  'function cancelListingsForCancelledEvent(uint256 eventId, uint256[] tokenIds) external',
+  'function updateListingPrice(uint256 tokenId, uint256 newPrice) external',
+  'function updateListingsPricesBatch(uint256[] tokenIds, uint256[] newPrices) external',
   'function withdraw() external',
 
   // Read
+  'function MAX_CANCEL_BATCH() external view returns (uint256)',
+  'function MAX_PRICE_UPDATE_BATCH() external view returns (uint256)',
   'function getListing(uint256 tokenId) external view returns (address seller, uint256 price, uint256 maxPrice, bool active)',
   'function isListed(uint256 tokenId) external view returns (bool)',
   'function isPriceValid(uint256 tokenId, uint256 price) external view returns (bool)',
@@ -106,6 +120,8 @@ const MARKETPLACE_ABI = [
   // Events
   'event TicketListed(uint256 indexed tokenId, address indexed seller, uint256 price, uint256 maxPrice)',
   'event TicketSold(uint256 indexed tokenId, address indexed seller, address indexed buyer, uint256 price, uint256 royaltyAmount, uint256 marketplaceFee)',
+  'event EventListingCleanup(uint256 indexed eventId, address indexed initiatedBy, uint256 processedInTx)',
+  'event ListingPriceUpdated(uint256 indexed tokenId, address indexed seller, uint256 newPrice, uint256 maxPriceCap)',
 ];
 
 // ── BlockchainService class ───────────────────────────────────
@@ -542,6 +558,92 @@ async connect() {
       };
     } catch (e) {
       console.error('previewBulkListTicketsGas:', e);
+      return { ok: false, error: e?.message || 'Gas preview failed.' };
+    }
+  }
+
+  /**
+   * Gas preview for batch in-place listing price updates (same UX pattern as bulk listing).
+   * Requires {@link MARKETPLACE_MIN_LISTINGS_FOR_PRICE_BATCH} or more listings — use one-by-one for smaller sets.
+   */
+  async previewBulkUpdateListingPricesGas(tokenIds, pricesAsEtherStrings) {
+    try {
+      await this._ensureSigner();
+      const supported = await this.supportsMarketplacePriceUpdate();
+      if (!supported) {
+        return {
+          ok: false,
+          error:
+            'This marketplace does not support in-place batch price updates. Use one-by-one updates or redeploy Marketplace with updateListingsPricesBatch.',
+        };
+      }
+      const n = tokenIds.length;
+      if (n < MARKETPLACE_MIN_LISTINGS_FOR_PRICE_BATCH) {
+        return {
+          ok: false,
+          error: `Batch price updates with gas preview require at least ${MARKETPLACE_MIN_LISTINGS_FOR_PRICE_BATCH} listings (more than 3). Use one-by-one for smaller selections.`,
+        };
+      }
+      if (n !== pricesAsEtherStrings.length) {
+        return { ok: false, error: 'Price count mismatch.' };
+      }
+
+      const safeCeiling = await this._safeTxGasCeiling();
+      const feeData = await this.provider.getFeeData();
+      const gasPrice = feeData.gasPrice ?? feeData.maxFeePerGas ?? null;
+
+      const chunkSize = Math.min(n, MARKETPLACE_MAX_PRICE_UPDATE_BATCH);
+      const ids = tokenIds.slice(0, chunkSize).map((t) => BigInt(Number(t)));
+      const wei = pricesAsEtherStrings.slice(0, chunkSize).map((p) => ethers.parseEther(String(p)));
+
+      let estimated;
+      try {
+        estimated = await this.marketplaceContract.updateListingsPricesBatch.estimateGas(ids, wei);
+      } catch (estErr) {
+        return {
+          ok: false,
+          error:
+            this.formatError(estErr) ||
+            'Could not estimate gas (simulation failed). Check prices are within max resale caps.',
+        };
+      }
+
+      let gasLimit = (estimated * 130n) / 100n + 80_000n;
+      const exceedsBlockLimit = gasLimit > safeCeiling;
+      let suggestedMaxTickets = null;
+      if (exceedsBlockLimit && chunkSize > 1 && estimated > 0n) {
+        suggestedMaxTickets = Number((safeCeiling * 9n * BigInt(chunkSize)) / (estimated * 10n));
+        suggestedMaxTickets = Math.max(1, Math.min(suggestedMaxTickets, chunkSize - 1));
+      } else if (exceedsBlockLimit) {
+        suggestedMaxTickets = 1;
+      }
+
+      const batches = Math.ceil(n / MARKETPLACE_MAX_PRICE_UPDATE_BATCH);
+      let approxFeeEth = null;
+      let approxTotalFeeEth = null;
+      if (gasPrice != null && gasPrice > 0n) {
+        approxFeeEth = ethers.formatEther(gasLimit * gasPrice);
+        approxTotalFeeEth = ethers.formatEther(gasLimit * gasPrice * BigInt(batches));
+      }
+
+      return {
+        ok: true,
+        mode: 'batch',
+        tickets: n,
+        batches,
+        ticketsFirstBatch: chunkSize,
+        estimatedGas: estimated.toString(),
+        gasLimitWithBuffer: gasLimit.toString(),
+        safeGasCeiling: safeCeiling.toString(),
+        exceedsBlockLimit,
+        suggestedMaxTickets,
+        approxFeeEth,
+        approxTotalFeeEth,
+        needsApprovalFirst: false,
+        feeDetailNote: `Each batch updates up to ${MARKETPLACE_MAX_PRICE_UPDATE_BATCH} prices — ${batches} wallet confirmation(s). In-place updates do not increase resale counters.`,
+      };
+    } catch (e) {
+      console.error('previewBulkUpdateListingPricesGas:', e);
       return { ok: false, error: e?.message || 'Gas preview failed.' };
     }
   }
@@ -1016,6 +1118,218 @@ async connect() {
       console.error('cancelListing error:', error);
       return { success: false, error: this.formatError(error) };
     }
+  }
+
+  async supportsMarketplaceBatchCancel() {
+    try {
+      await this._ensureProvider();
+      if (!this.marketplaceContract) this._initContracts();
+      const v = await this.marketplaceContract.MAX_CANCEL_BATCH();
+      return Number(v) > 0;
+    } catch {
+      return false;
+    }
+  }
+
+  async supportsMarketplacePriceUpdate() {
+    try {
+      await this._ensureProvider();
+      if (!this.marketplaceContract) this._initContracts();
+      const v = await this.marketplaceContract.MAX_PRICE_UPDATE_BATCH();
+      return Number(v) > 0;
+    } catch {
+      return false;
+    }
+  }
+
+  async batchCancelListings(tokenIds) {
+    try {
+      await this._ensureSigner();
+      const ids = tokenIds.map((t) => BigInt(Number(t)));
+      if (ids.length === 0) return { success: false, error: 'No token IDs' };
+      const gasLimit = 220_000n + 95_000n * BigInt(ids.length);
+      const tx = await this.marketplaceContract.batchCancelListings(ids, { gasLimit });
+      const receipt = await tx.wait();
+      pushTxRecord({ kind: 'batch_cancel_listings', hash: tx.hash, count: ids.length });
+      return { success: true, transactionHash: tx.hash, blockNumber: receipt.blockNumber };
+    } catch (error) {
+      console.error('batchCancelListings error:', error);
+      return { success: false, error: this.formatError(error) };
+    }
+  }
+
+  /**
+   * Seller: chunked batch cancel (same semantics as repeated cancelListing).
+   * @param {(batchIndex: number, batchTotal: number) => void} [onChunkProgress] 1-based
+   */
+  async batchCancelListingsChunked(tokenIds, onChunkProgress) {
+    const supported = await this.supportsMarketplaceBatchCancel();
+    if (!supported) {
+      return {
+        success: false,
+        error:
+          'This marketplace contract does not support batch delist. Redeploy Marketplace from the latest repo or cancel one-by-one.',
+      };
+    }
+    const n = tokenIds.length;
+    if (n === 0) return { success: true, transactionHashes: [], batchCount: 0 };
+    const batchTotal = Math.ceil(n / MARKETPLACE_MAX_CANCEL_BATCH);
+    const hashes = [];
+    let batchIdx = 0;
+    for (let off = 0; off < n; off += MARKETPLACE_MAX_CANCEL_BATCH) {
+      batchIdx += 1;
+      onChunkProgress?.(batchIdx, batchTotal);
+      const slice = tokenIds.slice(off, off + MARKETPLACE_MAX_CANCEL_BATCH).map(Number);
+      const r = await this.batchCancelListings(slice);
+      if (!r.success) return { success: false, error: r.error, transactionHashes: hashes, failedAtBatch: batchIdx };
+      hashes.push(r.transactionHash);
+    }
+    return { success: true, transactionHashes: hashes, batchCount: hashes.length };
+  }
+
+  async updateListingPrice(tokenId, priceEth) {
+    try {
+      await this._ensureSigner();
+      const wei = ethers.parseEther(String(priceEth));
+      const tx = await this.marketplaceContract.updateListingPrice(Number(tokenId), wei, { gasLimit: 200_000 });
+      const receipt = await tx.wait();
+      pushTxRecord({ kind: 'update_listing_price', hash: tx.hash, tokenId: Number(tokenId) });
+      return { success: true, transactionHash: tx.hash, blockNumber: receipt.blockNumber };
+    } catch (error) {
+      console.error('updateListingPrice error:', error);
+      return { success: false, error: this.formatError(error) };
+    }
+  }
+
+  async updateListingsPricesBatch(tokenIds, pricesAsEtherStrings) {
+    try {
+      await this._ensureSigner();
+      const ids = tokenIds.map((t) => BigInt(Number(t)));
+      const wei = pricesAsEtherStrings.map((p) => ethers.parseEther(String(p)));
+      if (ids.length === 0) return { success: false, error: 'No token IDs' };
+      const gasLimit = 200_000n + 85_000n * BigInt(ids.length);
+      const tx = await this.marketplaceContract.updateListingsPricesBatch(ids, wei, { gasLimit });
+      const receipt = await tx.wait();
+      pushTxRecord({ kind: 'update_listings_prices_batch', hash: tx.hash, count: ids.length });
+      return { success: true, transactionHash: tx.hash, blockNumber: receipt.blockNumber };
+    } catch (error) {
+      console.error('updateListingsPricesBatch error:', error);
+      return { success: false, error: this.formatError(error) };
+    }
+  }
+
+  async updateListingsPricesBatchChunked(tokenIds, pricesAsEtherStrings, onChunkProgress) {
+    const supported = await this.supportsMarketplacePriceUpdate();
+    if (!supported) {
+      return {
+        success: false,
+        error:
+          'This marketplace does not support in-place price updates. Deploy the latest Marketplace contract.',
+      };
+    }
+    const n = tokenIds.length;
+    if (n === 0) return { success: true, transactionHashes: [], batchCount: 0 };
+    if (n !== pricesAsEtherStrings.length) {
+      return { success: false, error: 'Price count must match token count' };
+    }
+    const batchTotal = Math.ceil(n / MARKETPLACE_MAX_PRICE_UPDATE_BATCH);
+    const hashes = [];
+    let batchIdx = 0;
+    for (let off = 0; off < n; off += MARKETPLACE_MAX_PRICE_UPDATE_BATCH) {
+      batchIdx += 1;
+      onChunkProgress?.(batchIdx, batchTotal);
+      const sliceIds = tokenIds.slice(off, off + MARKETPLACE_MAX_PRICE_UPDATE_BATCH).map(Number);
+      const slicePrices = pricesAsEtherStrings.slice(off, off + MARKETPLACE_MAX_PRICE_UPDATE_BATCH);
+      const r = await this.updateListingsPricesBatch(sliceIds, slicePrices);
+      if (!r.success) return { success: false, error: r.error, transactionHashes: hashes, failedAtBatch: batchIdx };
+      hashes.push(r.transactionHash);
+    }
+    return { success: true, transactionHashes: hashes, batchCount: hashes.length };
+  }
+
+  /**
+   * One tx per row — for partial success reporting when a batch would revert mid-loop.
+   */
+  async updateListingPricesSequential(tokenPricePairs, onProgress) {
+    const succeeded = [];
+    const failed = [];
+    let i = 0;
+    for (const { tokenId, price } of tokenPricePairs) {
+      i += 1;
+      onProgress?.(i, tokenPricePairs.length, tokenId);
+      const r = await this.smartUpdateListingPrice(tokenId, price);
+      if (r.success) succeeded.push(Number(tokenId));
+      else failed.push({ tokenId: Number(tokenId), error: r.error || 'Unknown error' });
+    }
+    return { succeeded, failed };
+  }
+
+  /**
+   * Legacy: two transactions; resaleCount unchanged (escrow return + list both skip counter).
+   */
+  async replaceListingPriceCancelRelist(tokenId, priceEth) {
+    const c = await this.cancelListing(tokenId);
+    if (!c.success) return c;
+    return this.listTicket(tokenId, priceEth);
+  }
+
+  /** Prefer single-tx price edit; fall back to cancel + relist on older deployments. */
+  async smartUpdateListingPrice(tokenId, priceEth) {
+    if (await this.supportsMarketplacePriceUpdate()) {
+      return this.updateListingPrice(tokenId, priceEth);
+    }
+    return this.replaceListingPriceCancelRelist(tokenId, priceEth);
+  }
+
+  async cancelListingsForCancelledEvent(eventId, tokenIds) {
+    try {
+      await this._ensureSigner();
+      const ids = tokenIds.map((t) => BigInt(Number(t)));
+      if (ids.length === 0) return { success: false, error: 'No token IDs' };
+      const gasLimit = 280_000n + 100_000n * BigInt(ids.length);
+      const tx = await this.marketplaceContract.cancelListingsForCancelledEvent(Number(eventId), ids, {
+        gasLimit,
+      });
+      const receipt = await tx.wait();
+      pushTxRecord({
+        kind: 'cancel_listings_event_cleanup',
+        hash: tx.hash,
+        eventId: Number(eventId),
+        count: ids.length,
+      });
+      return { success: true, transactionHash: tx.hash, blockNumber: receipt.blockNumber };
+    } catch (error) {
+      console.error('cancelListingsForCancelledEvent error:', error);
+      return { success: false, error: this.formatError(error) };
+    }
+  }
+
+  /**
+   * Organizer / NFT admin: return escrowed listings for a cancelled event (chunked).
+   */
+  async cancelListingsForCancelledEventChunked(eventId, tokenIds, onChunkProgress) {
+    const supported = await this.supportsMarketplaceBatchCancel();
+    if (!supported) {
+      return {
+        success: false,
+        error:
+          'This marketplace contract does not support event-scoped cleanup. Deploy the updated Marketplace contract.',
+      };
+    }
+    const n = tokenIds.length;
+    if (n === 0) return { success: true, transactionHashes: [], batchCount: 0 };
+    const batchTotal = Math.ceil(n / MARKETPLACE_MAX_CANCEL_BATCH);
+    const hashes = [];
+    let batchIdx = 0;
+    for (let off = 0; off < n; off += MARKETPLACE_MAX_CANCEL_BATCH) {
+      batchIdx += 1;
+      onChunkProgress?.(batchIdx, batchTotal);
+      const slice = tokenIds.slice(off, off + MARKETPLACE_MAX_CANCEL_BATCH).map(Number);
+      const r = await this.cancelListingsForCancelledEvent(eventId, slice);
+      if (!r.success) return { success: false, error: r.error, transactionHashes: hashes, failedAtBatch: batchIdx };
+      hashes.push(r.transactionHash);
+    }
+    return { success: true, transactionHashes: hashes, batchCount: hashes.length };
   }
 
   async getMarketplacePendingWithdrawalEth() {

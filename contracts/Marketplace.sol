@@ -27,10 +27,19 @@ contract Marketplace is ReentrancyGuard, Ownable, Pausable {
     /// @notice Max tickets listed in one tx (gas safety); use multiple calls for larger batches.
     uint256 public constant MAX_LIST_BATCH = 150;
 
+    /// @notice Max listings cancelled in one tx (gas safety); chunk large cleanups.
+    uint256 public constant MAX_CANCEL_BATCH = 80;
+
+    /// @notice Max listing price rows updated in one tx (gas safety).
+    uint256 public constant MAX_PRICE_UPDATE_BATCH = 80;
+
     // ==================== EVENTS ====================
     event TicketListed(uint256 indexed tokenId, address indexed seller, uint256 price, uint256 maxPrice);
     event TicketSold(uint256 indexed tokenId, address indexed seller, address indexed buyer, uint256 price, uint256 royaltyAmount, uint256 marketplaceFee);
     event ListingCancelled(uint256 indexed tokenId, address indexed seller);
+    event ListingPriceUpdated(uint256 indexed tokenId, address indexed seller, uint256 newPrice, uint256 maxPriceCap);
+    /// @notice Audit: organizer/admin ran event-scoped cleanup after cancellation (may span multiple txs).
+    event EventListingCleanup(uint256 indexed eventId, address indexed initiatedBy, uint256 processedInTx);
     event MarketplaceFeeUpdated(uint256 oldFee, uint256 newFee);
     event PaymentDeposited(address indexed payee, uint256 amount);
     event PaymentWithdrawn(address indexed payee, uint256 amount);
@@ -155,6 +164,115 @@ contract Marketplace is ReentrancyGuard, Ownable, Pausable {
         blockPassNFT.returnFromEscrow(tokenId, s);
 
         emit ListingCancelled(tokenId, s);
+    }
+
+    /// @notice Seller: change ask price without moving the NFT (no cancel/relist; resaleCount unchanged).
+    function updateListingPrice(uint256 tokenId, uint256 newPrice) external nonReentrant whenNotPaused {
+        Listing storage L = listings[tokenId];
+        require(L.active, "!active");
+        require(L.seller == msg.sender, "!seller");
+        require(blockPassNFT.ownerOf(tokenId) == address(this), "!escrow");
+        require(newPrice > 0, "price=0");
+        require(blockPassNFT.isTicketUsable(tokenId), "unusable");
+        require(blockPassNFT.getResaleCount(tokenId) < blockPassNFT.getMaxResales(tokenId), "max resales");
+
+        uint256 cap = blockPassNFT.getEffectiveMaxResalePrice(tokenId);
+        if (cap > 0) require(newPrice <= cap, "price>cap");
+
+        L.price = newPrice;
+        L.maxPrice = cap;
+        emit ListingPriceUpdated(tokenId, L.seller, newPrice, cap);
+    }
+
+    /// @notice Batch price updates for the seller’s own active escrow listings.
+    function updateListingsPricesBatch(uint256[] calldata tokenIds, uint256[] calldata newPrices)
+        external
+        nonReentrant
+        whenNotPaused
+    {
+        uint256 n = tokenIds.length;
+        require(n > 0, "empty");
+        require(n <= MAX_PRICE_UPDATE_BATCH, "batch max");
+        require(n == newPrices.length, "len!");
+
+        for (uint256 i; i < n; i++) {
+            uint256 tokenId = tokenIds[i];
+            uint256 newPrice = newPrices[i];
+
+            Listing storage L = listings[tokenId];
+            require(L.active, "!active");
+            require(L.seller == msg.sender, "!seller");
+            require(blockPassNFT.ownerOf(tokenId) == address(this), "!escrow");
+            require(newPrice > 0, "price=0");
+            require(blockPassNFT.isTicketUsable(tokenId), "unusable");
+            require(blockPassNFT.getResaleCount(tokenId) < blockPassNFT.getMaxResales(tokenId), "max resales");
+
+            uint256 cap = blockPassNFT.getEffectiveMaxResalePrice(tokenId);
+            if (cap > 0) require(newPrice <= cap, "price>cap");
+
+            L.price = newPrice;
+            L.maxPrice = cap;
+            emit ListingPriceUpdated(tokenId, L.seller, newPrice, cap);
+        }
+    }
+
+    /// @notice Sellers: cancel many of their own active listings in one transaction (chunk if needed).
+    function batchCancelListings(uint256[] calldata tokenIds) external nonReentrant whenNotPaused {
+        uint256 n = tokenIds.length;
+        require(n > 0, "empty");
+        require(n <= MAX_CANCEL_BATCH, "batch max");
+
+        for (uint256 i; i < n; i++) {
+            uint256 tokenId = tokenIds[i];
+            Listing storage L = listings[tokenId];
+            if (!L.active) continue;
+            require(L.seller == msg.sender, "!seller");
+            require(blockPassNFT.ownerOf(tokenId) == address(this), "!escrow");
+
+            address s = L.seller;
+            L.active = false;
+            blockPassNFT.returnFromEscrow(tokenId, s);
+            emit ListingCancelled(tokenId, s);
+        }
+    }
+
+    /// @notice After an event is cancelled on-chain, event organizer or NFT DEFAULT_ADMIN may delist
+    ///         active marketplace rows for that event only. NFTs return to each listing's seller.
+    /// @dev Pass tokenIds discovered off-chain (DB/indexer). Invalid / inactive ids are skipped.
+    ///      Chunk calls to stay under block gas limits.
+    function cancelListingsForCancelledEvent(uint256 eventId, uint256[] calldata tokenIds)
+        external
+        nonReentrant
+        whenNotPaused
+    {
+        uint256 n = tokenIds.length;
+        require(n > 0, "empty");
+        require(n <= MAX_CANCEL_BATCH, "batch max");
+
+        (address org,,,, bool evtActive) = blockPassNFT.eventInfo(eventId);
+        require(org != address(0), "no event");
+        require(!evtActive, "event active");
+
+        bool isNftAdmin = blockPassNFT.hasRole(blockPassNFT.DEFAULT_ADMIN_ROLE(), msg.sender);
+        require(msg.sender == org || isNftAdmin, "!auth");
+
+        uint256 processed;
+        for (uint256 i; i < n; i++) {
+            uint256 tokenId = tokenIds[i];
+            if (blockPassNFT.getEventId(tokenId) != eventId) continue;
+
+            Listing storage L = listings[tokenId];
+            if (!L.active) continue;
+            if (blockPassNFT.ownerOf(tokenId) != address(this)) continue;
+
+            address s = L.seller;
+            L.active = false;
+            blockPassNFT.returnFromEscrow(tokenId, s);
+            emit ListingCancelled(tokenId, s);
+            unchecked { processed++; }
+        }
+
+        emit EventListingCleanup(eventId, msg.sender, processed);
     }
 
     // ==================== ADMIN ====================

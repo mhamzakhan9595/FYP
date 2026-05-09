@@ -13,6 +13,7 @@ import {
   getEventOps,
   getEventBroadcasts,
   postEventBroadcast,
+  getEventMarketplaceEscrow,
 } from '../controllers/events.js';
 import { requireAuth, requireOrganizer, requireAdmin } from '../middleware/authMiddleware.js';
 
@@ -23,6 +24,7 @@ router.get('/list',        getEvents);
 router.get('/:eventId/ops',       requireAuth, getEventOps);
 router.get('/:eventId/messages',  getEventBroadcasts);
 router.post('/:eventId/messages', requireAuth, postEventBroadcast);
+router.get('/:eventId/marketplace-escrow', getEventMarketplaceEscrow);
 router.get('/:eventId',    getEventById);
 
 // Organizer+ — create events

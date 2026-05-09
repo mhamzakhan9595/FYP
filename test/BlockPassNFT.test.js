@@ -310,4 +310,71 @@ describe("totalMinted()", function() {
         expect(total).to.equal(5);
     });
 });
+
+describe("batchCancelListings and cancelListingsForCancelledEvent", function() {
+    beforeEach(async function() {
+        await nft.connect(organizer).createEvent(1, 100, 3, 0);
+        await nft.connect(organizer).mintTickets(1, user.address, 2, 0, 0);
+        await nft.connect(user).setApprovalForAll(await marketplace.getAddress(), true);
+        await marketplace.connect(user).listTicketsBatch(
+            [0, 1],
+            [ethers.parseEther("0.1"), ethers.parseEther("0.2")]
+        );
+    });
+
+    it("batchCancelListings returns NFTs to seller", async function() {
+        await marketplace.connect(user).batchCancelListings([0, 1]);
+        expect(await nft.ownerOf(0)).to.equal(user.address);
+        expect(await nft.ownerOf(1)).to.equal(user.address);
+        const L0 = await marketplace.listings(0);
+        expect(L0.active).to.equal(false);
+    });
+
+    it("cancelListingsForCancelledEvent returns NFTs after event cancel (organizer)", async function() {
+        await nft.connect(organizer).cancelEvent(1);
+        await marketplace.connect(organizer).cancelListingsForCancelledEvent(1, [0, 1]);
+        expect(await nft.ownerOf(0)).to.equal(user.address);
+        expect(await nft.ownerOf(1)).to.equal(user.address);
+    });
+
+    it("cancelListingsForCancelledEvent works for NFT DEFAULT_ADMIN", async function() {
+        await nft.connect(organizer).cancelEvent(1);
+        await marketplace.connect(owner).cancelListingsForCancelledEvent(1, [0, 1]);
+        expect(await nft.ownerOf(0)).to.equal(user.address);
+    });
+
+    it("cancelListingsForCancelledEvent reverts when event still active", async function() {
+        await expect(marketplace.connect(organizer).cancelListingsForCancelledEvent(1, [0])).to.be.revertedWith(
+            "event active"
+        );
+    });
+
+    it("batchCancelListings reverts when batch includes another seller's listing", async function() {
+        await nft.connect(organizer).mintTickets(1, attacker.address, 1, 0, 0);
+        const tid = 2;
+        await nft.connect(attacker).setApprovalForAll(await marketplace.getAddress(), true);
+        await marketplace.connect(attacker).listTicket(tid, ethers.parseEther("0.05"));
+        await expect(marketplace.connect(user).batchCancelListings([0, tid])).to.be.revertedWith("!seller");
+    });
+
+    it("updateListingPrice changes price without incrementing resaleCount", async function() {
+        const rcBefore0 = await nft.getResaleCount(0);
+        const rcBefore1 = await nft.getResaleCount(1);
+        await marketplace.connect(user).updateListingPrice(0, ethers.parseEther("0.15"));
+        const L = await marketplace.listings(0);
+        expect(L.price).to.equal(ethers.parseEther("0.15"));
+        expect(await nft.getResaleCount(0)).to.equal(rcBefore0);
+        expect(await nft.getResaleCount(1)).to.equal(rcBefore1);
+    });
+
+    it("updateListingsPricesBatch updates multiple listings", async function() {
+        await marketplace
+            .connect(user)
+            .updateListingsPricesBatch([0, 1], [ethers.parseEther("0.11"), ethers.parseEther("0.22")]);
+        const L0 = await marketplace.listings(0);
+        const L1 = await marketplace.listings(1);
+        expect(L0.price).to.equal(ethers.parseEther("0.11"));
+        expect(L1.price).to.equal(ethers.parseEther("0.22"));
+    });
+});
     });

@@ -3,7 +3,11 @@ import { useAuth } from '../contexts/AuthContext';
 import { useNavigate, useSearchParams, useParams, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { eventsAPI, marketplaceAPI, ticketsAPI } from '../services/api.js';
-import blockchainService from '../services/blockchain.js';
+import blockchainService, {
+  MARKETPLACE_MAX_CANCEL_BATCH,
+  MARKETPLACE_MAX_PRICE_UPDATE_BATCH,
+  MARKETPLACE_MIN_LISTINGS_FOR_PRICE_BATCH,
+} from '../services/blockchain.js';
 import { sanitizeText } from '../utils/formValidation.js';
 import { enrichListingsWithMarketStatus } from '../utils/listingMarketStatus.js';
 import { useMarketplaceChrome } from '../hooks/useMarketplaceChrome.js';
@@ -33,6 +37,8 @@ import ResaleBenchmarkCard from './ui/ResaleBenchmarkCard';
 import ResalePathCard from './ui/ResalePathCard';
 import ExpandingEventCards from './ui/ExpandingEventCards';
 import MarketplaceInsightsPanel from './ui/MarketplaceInsightsPanel';
+import ListingBatchPriceModal from './ListingBatchPriceModal.jsx';
+import MarketplaceBatchGasConfirmModal from './ui/MarketplaceBatchGasConfirmModal.jsx';
 const BrowseListings = ({
   lockedEventId: lockedEventProp,
   myListingsOnly,
@@ -51,6 +57,13 @@ const BrowseListings = ({
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [activeListingAction, setActiveListingAction] = useState(null);
+  /** My Listings: multi-select for batchCancelListings */
+  const [listingManageSelection, setListingManageSelection] = useState(() => new Set());
+  const [priceModalOpen, setPriceModalOpen] = useState(false);
+  const [priceModalBusy, setPriceModalBusy] = useState(false);
+  const [priceBatchSupported, setPriceBatchSupported] = useState(true);
+  const [priceBatchGasOpen, setPriceBatchGasOpen] = useState(false);
+  const [priceBatchGasData, setPriceBatchGasData] = useState(null);
   const [realBalance, setRealBalance] = useState('');
   const initialHighlight =
     searchParams.get('tokenId') || searchParams.get('listing') || '';
@@ -411,6 +424,120 @@ const BrowseListings = ({
     }
   };
 
+  const openPriceModalForSelection = async () => {
+    if (listingManageSelection.size === 0) {
+      setError('Select at least one listing.');
+      return;
+    }
+    setError('');
+    setPriceBatchSupported(await blockchainService.supportsMarketplacePriceUpdate());
+    setPriceModalOpen(true);
+  };
+
+  const closePriceBatchGasModal = () => {
+    setPriceBatchGasOpen(false);
+    setPriceBatchGasData(null);
+  };
+
+  const handlePriceModalPrepareBatch = async (pairs) => {
+    setPriceModalBusy(true);
+    setError('');
+    setSuccess('');
+    try {
+      const ids = pairs.map((p) => p.tokenId);
+      const prices = pairs.map((p) => p.price);
+      const res = await blockchainService.previewBulkUpdateListingPricesGas(ids, prices);
+      if (!res.ok) {
+        setError(res.error || 'Could not prepare batch update.');
+        return;
+      }
+      const { ok: _ok, ...preview } = res;
+      setPriceBatchGasData({ pairs, preview });
+      setPriceModalOpen(false);
+      setPriceBatchGasOpen(true);
+    } catch (e) {
+      setError(e?.message || 'Could not prepare batch update.');
+    } finally {
+      setPriceModalBusy(false);
+    }
+  };
+
+  const handlePriceBatchGasConfirmExecute = async () => {
+    if (!priceBatchGasData?.pairs) return;
+    const { pairs } = priceBatchGasData;
+    closePriceBatchGasModal();
+    setPriceModalBusy(true);
+    setError('');
+    setSuccess('');
+    try {
+      const ids = pairs.map((p) => p.tokenId);
+      const prices = pairs.map((p) => p.price);
+      const r = await blockchainService.updateListingsPricesBatchChunked(ids, prices, (cur, tot) => {
+        setSuccess(`Price update batch ${cur}/${tot}…`);
+      });
+      if (!r.success) {
+        setError(r.error || 'Batch price update failed');
+        await fetchListings();
+        return;
+      }
+      setSuccess(`Updated prices (${r.batchCount} transaction(s)).`);
+      setListingManageSelection(new Set());
+      await fetchListings();
+    } finally {
+      setPriceModalBusy(false);
+    }
+  };
+
+  const handlePriceModalSequential = async (pairs) => {
+    setPriceModalBusy(true);
+    setError('');
+    setSuccess('');
+    try {
+      const r = await blockchainService.updateListingPricesSequential(pairs, (i, tot, tid) => {
+        setSuccess(`Price update ${i}/${tot} (ticket #${tid})…`);
+      });
+      await fetchListings();
+      if (r.failed.length > 0) {
+        setError(
+          `Updated ${r.succeeded.length}; failed ${r.failed.length}: ${r.failed.map((f) => `#${f.tokenId} ${f.error}`).join('; ')}`
+        );
+        return;
+      }
+      setSuccess(`Updated ${r.succeeded.length} listing(s).`);
+      setPriceModalOpen(false);
+      setListingManageSelection(new Set());
+    } finally {
+      setPriceModalBusy(false);
+    }
+  };
+
+  const handleBatchDelistMine = async () => {
+    const ids = [...listingManageSelection].map(Number).filter((n) => Number.isFinite(n));
+    if (ids.length === 0) {
+      setError('Select at least one listing.');
+      return;
+    }
+    try {
+      setLoading(true);
+      setError('');
+      setSuccess('');
+      const r = await blockchainService.batchCancelListingsChunked(ids, (cur, tot) => {
+        setSuccess(`Delist batch ${cur} / ${tot}…`);
+      });
+      if (!r.success) {
+        setError(r.error || 'Batch delist failed');
+        return;
+      }
+      setSuccess(`Delisted in ${r.batchCount} transaction(s).`);
+      setListingManageSelection(new Set());
+      await fetchListings();
+    } catch (e) {
+      setError(e?.message || 'Batch delist failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleCancelListing = async (tokenId) => {
     try {
       setLoading(true);
@@ -533,6 +660,22 @@ const BrowseListings = ({
     }
   });
 
+  const myManageableListings = useMemo(
+    () =>
+      filteredListings.filter(
+        (l) =>
+          user?.wallet &&
+          l.seller &&
+          user.wallet.toLowerCase() === String(l.seller).toLowerCase() &&
+          l.marketStatus?.listingActive
+      ),
+    [filteredListings, user?.wallet]
+  );
+
+  const showListingManageToolbar =
+    Boolean(user?.wallet) &&
+    (myListingsOnly || (lockedEventId && myManageableListings.length > 0));
+
   const groupedListings = filteredListings.reduce((acc, listing) => {
     const key = `${listing.eventId ?? 'unknown'}::${listing.eventName ?? 'Unknown Event'}`;
     if (!acc[key]) {
@@ -653,6 +796,33 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
         className={`card listing-card${ms && !canPurchase ? ' listing-card--unavailable' : ''}`}
       >
         <div className="listing-header">
+          {(myListingsOnly || lockedEventId) && isOwnListing && ms?.listingActive && (
+            <label
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                marginBottom: 10,
+                fontSize: '0.8rem',
+                cursor: 'pointer',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={listingManageSelection.has(listing.tokenId)}
+                onChange={() => {
+                  setListingManageSelection((prev) => {
+                    const next = new Set(prev);
+                    if (next.has(listing.tokenId)) next.delete(listing.tokenId);
+                    else next.add(listing.tokenId);
+                    return next;
+                  });
+                }}
+                disabled={loading}
+              />
+              Select for batch actions
+            </label>
+          )}
           <div className="listing-badge-row">
             <span className="listing-badge verified">
               <span className="badge-icon"><CheckCircle2 size={12} strokeWidth={1.8} aria-hidden="true" /></span>
@@ -1221,8 +1391,66 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
             </button>
           </div>
         </div>
-        
-        
+
+        {showListingManageToolbar && (
+          <div
+            className="card"
+            style={{
+              marginBottom: 14,
+              padding: '10px 14px',
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 10,
+              alignItems: 'center',
+            }}
+          >
+            <strong style={{ fontSize: '0.85rem' }}>
+              Listing tools · {listingManageSelection.size} selected
+            </strong>
+            <span className="badge primary" style={{ fontSize: '0.72rem' }}>
+              {myManageableListings.length} yours in view
+            </span>
+            <button
+              type="button"
+              className="btn btn-warning btn-sm"
+              disabled={loading || listingManageSelection.size === 0}
+              onClick={handleBatchDelistMine}
+            >
+              Delist selected
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              disabled={loading || listingManageSelection.size === 0}
+              onClick={openPriceModalForSelection}
+            >
+              Update selected prices
+            </button>
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              disabled={loading}
+              onClick={() => {
+                setListingManageSelection(new Set(myManageableListings.map((l) => l.tokenId)));
+              }}
+            >
+              Select all mine (view)
+            </button>
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              disabled={loading}
+              onClick={() => setListingManageSelection(new Set())}
+            >
+              Clear selection
+            </button>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+              Delist: ≤{MARKETPLACE_MAX_CANCEL_BATCH} per tx. Batch price updates: ≥{MARKETPLACE_MIN_LISTINGS_FOR_PRICE_BATCH}{' '}
+              listings (gas preview), then ≤{MARKETPLACE_MAX_PRICE_UPDATE_BATCH} per tx.
+            </span>
+          </div>
+        )}
+
         {pastMemoriesMode && !lockedEventId ? (
           pastEventsCatalog.length === 0 ? (
             <div className="empty-state card ticket-empty-state">
@@ -1357,6 +1585,30 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
         )}
       </div>
       )}
+
+      <ListingBatchPriceModal
+        open={priceModalOpen}
+        onClose={() => !priceModalBusy && setPriceModalOpen(false)}
+        busy={priceModalBusy}
+        maxBatch={MARKETPLACE_MAX_PRICE_UPDATE_BATCH}
+        batchUpdatesAvailable={priceBatchSupported}
+        rows={[...listingManageSelection].map((tid) => {
+          const l =
+            filteredListings.find((x) => String(x.tokenId) === String(tid)) ||
+            listings.find((x) => String(x.tokenId) === String(tid));
+          return { tokenId: tid, currentPrice: l ? formatPrice(l.price) : '—' };
+        })}
+        onPrepareBatch={handlePriceModalPrepareBatch}
+        onApplySequential={handlePriceModalSequential}
+      />
+
+      <MarketplaceBatchGasConfirmModal
+        open={priceBatchGasOpen && Boolean(priceBatchGasData?.preview)}
+        preview={priceBatchGasData?.preview}
+        variant="priceUpdate"
+        onClose={closePriceBatchGasModal}
+        onConfirm={handlePriceBatchGasConfirmExecute}
+      />
 
       {/* Marketplace Tips */}
       <div className="marketplace-tips card">

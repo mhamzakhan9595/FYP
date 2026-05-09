@@ -39,7 +39,10 @@ export default function CancelEventConfirmModal({
           <ul style={{ margin: '0 0 14px', paddingLeft: '1.2rem', fontSize: '0.9rem', lineHeight: 1.55, color: 'var(--text-secondary)' }}>
             <li>The event becomes <strong>inactive</strong> on-chain.</li>
             <li>Existing tickets become <strong>unusable</strong> for transfers and new marketplace listings.</li>
-            <li>Active marketplace listings may <strong>fail or strand NFTs in escrow</strong> until sellers cancel listings.</li>
+            <li>
+              Active marketplace listings are <strong>returned from escrow</strong> via organizer/admin batch cleanup (or optional
+              relayer) after cancellation; sellers can also batch-delist with an updated marketplace contract.
+            </li>
             <li><strong>Refunds are not automatic</strong> — BlockPass does not process refunds from this action.</li>
           </ul>
           {chainHint && (

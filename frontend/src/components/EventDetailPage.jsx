@@ -8,6 +8,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { ShoppingBag, RefreshCw, ArrowRight, ShieldCheck, Ban } from 'lucide-react';
 import EventLifecycleBanner from './EventLifecycleBanner.jsx';
 import CancelEventConfirmModal from './CancelEventConfirmModal.jsx';
+import EventEscrowCleanupPanel from './EventEscrowCleanupPanel.jsx';
 import '../AvailableEvents.css';
 import '../Common.css';
 import '../ResaleDiscovery.css';
@@ -34,6 +35,7 @@ const EventDetailPage = () => {
   const [cancelBusy, setCancelBusy] = useState(false);
   const [cancelErr, setCancelErr] = useState('');
   const [cancelOk, setCancelOk] = useState('');
+  const [listingsTick, setListingsTick] = useState(0);
 
   const marketplaceContext = location.pathname.startsWith('/marketplace');
   const eventsListPath = '/marketplace/events';
@@ -136,7 +138,7 @@ const EventDetailPage = () => {
     return () => {
       cancelled = true;
     };
-  }, [eventId]);
+  }, [eventId, listingsTick]);
 
   useEffect(() => {
     let cancelled = false;
@@ -288,6 +290,19 @@ const EventDetailPage = () => {
           </div>
         </div>
       )}
+      {(event.lifecycle?.key === 'cancelled' || event?.chain?.active === false) &&
+        (canManageCancel || user?.wallet) && (
+          <EventEscrowCleanupPanel
+            eventId={event.eventId}
+            canManage={canManageCancel}
+            userWallet={user?.wallet}
+            onCleanupComplete={() => {
+              reloadEventFromApi();
+              setListingsTick((t) => t + 1);
+            }}
+          />
+        )}
+
       {showCancelOnDetail && (
         <div
           className="card"

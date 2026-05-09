@@ -8,6 +8,7 @@ import ProcessedEvent from '../models/ProcessedEvent.js';
 import SystemState from '../models/SystemState.js';
 import blockchainService, { provider } from './blockchainService.js';
 import { notifyWallet, notifyMany } from './notificationDispatch.js';
+import { tryAutoDelistAfterEventCancel } from './eventDelistingService.js';
 dotenv.config();
 
 const BATCH_SIZE = 1000;
@@ -27,7 +28,9 @@ const NFT_ABI = [
 const MARKETPLACE_ABI = [
   "event TicketListed(uint256 indexed tokenId, address indexed seller, uint256 price, uint256 maxPrice)",
   "event TicketSold(uint256 indexed tokenId, address indexed seller, address indexed buyer, uint256 price, uint256 royaltyAmount, uint256 marketplaceFee)",
-  "event ListingCancelled(uint256 indexed tokenId, address indexed seller)"
+  "event ListingCancelled(uint256 indexed tokenId, address indexed seller)",
+  "event EventListingCleanup(uint256 indexed eventId, address indexed initiatedBy, uint256 processedInTx)",
+  "event ListingPriceUpdated(uint256 indexed tokenId, address indexed seller, uint256 newPrice, uint256 maxPriceCap)"
 ];
 
 class BlockchainListener {
@@ -105,13 +108,14 @@ const fromBlock = savedBlock ? Number(savedBlock) : Math.max(0, currentBlock - 5
         const batchEnd = Math.min(batchStart + BATCH_SIZE - 1, currentBlock);
         console.log(`📦 Processing blocks ${batchStart} → ${batchEnd}`);
 
-        const [mintedEvents, listedEvents, soldEvents, transferredEvents, eventCancelledEvents, listingCancelledEvents] = await Promise.all([
+        const [mintedEvents, listedEvents, soldEvents, transferredEvents, eventCancelledEvents, listingCancelledEvents, listingPriceUpdatedEvents] = await Promise.all([
           this.nftContract.queryFilter('TicketMinted', batchStart, batchEnd),
           this.marketplaceContract.queryFilter('TicketListed', batchStart, batchEnd),
           this.marketplaceContract.queryFilter('TicketSold', batchStart, batchEnd),
           this.nftContract.queryFilter('TicketTransferred', batchStart, batchEnd),
           this.nftContract.queryFilter('EventCancelled', batchStart, batchEnd),
           this.marketplaceContract.queryFilter('ListingCancelled', batchStart, batchEnd),
+          this.marketplaceContract.queryFilter('ListingPriceUpdated', batchStart, batchEnd),
         ]);
 
         for (const event of mintedEvents) {
@@ -139,9 +143,14 @@ const fromBlock = savedBlock ? Number(savedBlock) : Math.max(0, currentBlock - 5
           await this.handleListingCancelled(tokenId, seller);
         }
 
+        for (const event of listingPriceUpdatedEvents) {
+          await this.handleListingPriceUpdated(event);
+        }
+
         const batchCount = mintedEvents.length + listedEvents.length +
                            soldEvents.length + transferredEvents.length +
-                           eventCancelledEvents.length + listingCancelledEvents.length;
+                           eventCancelledEvents.length + listingCancelledEvents.length +
+                           listingPriceUpdatedEvents.length;
         totalProcessed += batchCount;
 
         await SystemState.setValue(CURSOR_KEY, batchEnd);
@@ -200,13 +209,14 @@ async startListening() {
                     console.log(`🔍 Polling blocks ${fromBlock} → ${toBlock}`);
 
                     // Query all event types
-                    const [mintedEvents, listedEvents, soldEvents, transferredEvents, listingCancelledEvents, eventCancelledEvents] = await Promise.all([
+                    const [mintedEvents, listedEvents, soldEvents, transferredEvents, listingCancelledEvents, eventCancelledEvents, listingPriceUpdatedEvents] = await Promise.all([
                         this.nftContract.queryFilter('TicketMinted', fromBlock, toBlock).catch(() => []),
                         this.marketplaceContract.queryFilter('TicketListed', fromBlock, toBlock).catch(() => []),
                         this.marketplaceContract.queryFilter('TicketSold', fromBlock, toBlock).catch(() => []),
                         this.nftContract.queryFilter('TicketTransferred', fromBlock, toBlock).catch(() => []),
                         this.marketplaceContract.queryFilter('ListingCancelled', fromBlock, toBlock).catch(() => []),
                         this.nftContract.queryFilter('EventCancelled', fromBlock, toBlock).catch(() => []),
+                        this.marketplaceContract.queryFilter('ListingPriceUpdated', fromBlock, toBlock).catch(() => []),
                     ]);
 
                     let processed = 0;
@@ -233,6 +243,10 @@ async startListening() {
                     }
                     for (const event of eventCancelledEvents) {
                         await this.handleEventCancelled(event);
+                        processed++;
+                    }
+                    for (const event of listingPriceUpdatedEvents) {
+                        await this.handleListingPriceUpdated(event);
                         processed++;
                     }
 
@@ -307,6 +321,28 @@ async startListening() {
         console.error('   Full error:', error);
     }
 }
+
+  async handleListingPriceUpdated(event) {
+    try {
+      const { tokenId, seller, newPrice, maxPriceCap } = event.args;
+      const tokenIdNum = Number(tokenId);
+      const priceFormatted = ethers.formatEther(newPrice);
+      const maxPriceFormatted = ethers.formatEther(maxPriceCap);
+      const sellerLc = String(seller).toLowerCase();
+
+      await Listing.findOneAndUpdate(
+        { tokenId: tokenIdNum, active: true, seller: sellerLc },
+        {
+          price: priceFormatted,
+          maxPrice: maxPriceFormatted,
+          blockchainTxHash: event.transactionHash,
+        }
+      );
+      console.log(`💲 ListingPriceUpdated: token ${tokenIdNum} → ${priceFormatted} ETH`);
+    } catch (error) {
+      console.error('❌ Error in handleListingPriceUpdated:', error);
+    }
+  }
 
   async handleTicketListed(event) {
     try {
@@ -447,10 +483,28 @@ async startListening() {
       if (cancelledBy) wallets.add(cancelledBy);
       for (const t of tickets) wallets.add(t.owner);
 
+      let delistNote = '';
+      try {
+        const delistResult = await tryAutoDelistAfterEventCancel(eventId);
+        if (delistResult.success && delistResult.batches > 0) {
+          delistNote = ` Automatic marketplace cleanup ran (${delistResult.batches} batch tx). Escrowed listings for this event were returned to sellers.`;
+          console.log(`🧹 Auto delist event ${eventId}:`, delistResult.transactionHashes);
+        } else if (delistResult.skipped && delistResult.reason === 'no_relayer_key') {
+          delistNote =
+            ' If tickets were listed, use “Return escrowed tickets” on the event page (organizer/admin) or cancel each listing from your wallet.';
+        } else if (delistResult.skipped && delistResult.reason === 'event_still_active_on_chain') {
+          console.warn(`⚠️ Auto delist skipped for ${eventId}: chain still shows event active`);
+        }
+      } catch (e) {
+        console.error('❌ Auto event delist failed:', e.message);
+        delistNote =
+          ' Marketplace auto-cleanup encountered an error; organizers should use “Return escrowed tickets” or sellers cancel listings manually.';
+      }
+
       await notifyMany([...wallets], {
         type: 'event_cancelled',
         title: `Event #${eventId} cancelled on-chain`,
-        body: 'This event was cancelled. Tickets may be invalid for entry. If your ticket was listed, it may still be in marketplace escrow until you cancel the listing.',
+        body: `This event was cancelled. Tickets are unusable for entry.${delistNote} Refunds are not automatic.`,
         metadata: { eventId, txHash: event.transactionHash },
       });
 

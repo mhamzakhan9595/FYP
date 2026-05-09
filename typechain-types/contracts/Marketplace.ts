@@ -42,10 +42,13 @@ export declare namespace Marketplace {
 export interface MarketplaceInterface extends Interface {
   getFunction(
     nameOrSignature:
+      | "MAX_CANCEL_BATCH"
       | "MAX_LIST_BATCH"
+      | "batchCancelListings"
       | "blockPassNFT"
       | "buyTicket"
       | "cancelListing"
+      | "cancelListingsForCancelledEvent"
       | "getListing"
       | "isListed"
       | "isPriceValid"
@@ -67,6 +70,7 @@ export interface MarketplaceInterface extends Interface {
 
   getEvent(
     nameOrSignatureOrTopic:
+      | "EventListingCleanup"
       | "ListingCancelled"
       | "MarketplaceFeeUpdated"
       | "OwnershipTransferred"
@@ -79,8 +83,16 @@ export interface MarketplaceInterface extends Interface {
   ): EventFragment;
 
   encodeFunctionData(
+    functionFragment: "MAX_CANCEL_BATCH",
+    values?: undefined
+  ): string;
+  encodeFunctionData(
     functionFragment: "MAX_LIST_BATCH",
     values?: undefined
+  ): string;
+  encodeFunctionData(
+    functionFragment: "batchCancelListings",
+    values: [BigNumberish[]]
   ): string;
   encodeFunctionData(
     functionFragment: "blockPassNFT",
@@ -93,6 +105,10 @@ export interface MarketplaceInterface extends Interface {
   encodeFunctionData(
     functionFragment: "cancelListing",
     values: [BigNumberish]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "cancelListingsForCancelledEvent",
+    values: [BigNumberish, BigNumberish[]]
   ): string;
   encodeFunctionData(
     functionFragment: "getListing",
@@ -149,7 +165,15 @@ export interface MarketplaceInterface extends Interface {
   encodeFunctionData(functionFragment: "withdraw", values?: undefined): string;
 
   decodeFunctionResult(
+    functionFragment: "MAX_CANCEL_BATCH",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
     functionFragment: "MAX_LIST_BATCH",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "batchCancelListings",
     data: BytesLike
   ): Result;
   decodeFunctionResult(
@@ -159,6 +183,10 @@ export interface MarketplaceInterface extends Interface {
   decodeFunctionResult(functionFragment: "buyTicket", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "cancelListing",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "cancelListingsForCancelledEvent",
     data: BytesLike
   ): Result;
   decodeFunctionResult(functionFragment: "getListing", data: BytesLike): Result;
@@ -199,6 +227,28 @@ export interface MarketplaceInterface extends Interface {
   ): Result;
   decodeFunctionResult(functionFragment: "unpause", data: BytesLike): Result;
   decodeFunctionResult(functionFragment: "withdraw", data: BytesLike): Result;
+}
+
+export namespace EventListingCleanupEvent {
+  export type InputTuple = [
+    eventId: BigNumberish,
+    initiatedBy: AddressLike,
+    processedInTx: BigNumberish
+  ];
+  export type OutputTuple = [
+    eventId: bigint,
+    initiatedBy: string,
+    processedInTx: bigint
+  ];
+  export interface OutputObject {
+    eventId: bigint;
+    initiatedBy: string;
+    processedInTx: bigint;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
 }
 
 export namespace ListingCancelledEvent {
@@ -389,7 +439,15 @@ export interface Marketplace extends BaseContract {
     event?: TCEvent
   ): Promise<this>;
 
+  MAX_CANCEL_BATCH: TypedContractMethod<[], [bigint], "view">;
+
   MAX_LIST_BATCH: TypedContractMethod<[], [bigint], "view">;
+
+  batchCancelListings: TypedContractMethod<
+    [tokenIds: BigNumberish[]],
+    [void],
+    "nonpayable"
+  >;
 
   blockPassNFT: TypedContractMethod<[], [string], "view">;
 
@@ -397,6 +455,12 @@ export interface Marketplace extends BaseContract {
 
   cancelListing: TypedContractMethod<
     [tokenId: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
+
+  cancelListingsForCancelledEvent: TypedContractMethod<
+    [eventId: BigNumberish, tokenIds: BigNumberish[]],
     [void],
     "nonpayable"
   >;
@@ -483,8 +547,14 @@ export interface Marketplace extends BaseContract {
   ): T;
 
   getFunction(
+    nameOrSignature: "MAX_CANCEL_BATCH"
+  ): TypedContractMethod<[], [bigint], "view">;
+  getFunction(
     nameOrSignature: "MAX_LIST_BATCH"
   ): TypedContractMethod<[], [bigint], "view">;
+  getFunction(
+    nameOrSignature: "batchCancelListings"
+  ): TypedContractMethod<[tokenIds: BigNumberish[]], [void], "nonpayable">;
   getFunction(
     nameOrSignature: "blockPassNFT"
   ): TypedContractMethod<[], [string], "view">;
@@ -494,6 +564,13 @@ export interface Marketplace extends BaseContract {
   getFunction(
     nameOrSignature: "cancelListing"
   ): TypedContractMethod<[tokenId: BigNumberish], [void], "nonpayable">;
+  getFunction(
+    nameOrSignature: "cancelListingsForCancelledEvent"
+  ): TypedContractMethod<
+    [eventId: BigNumberish, tokenIds: BigNumberish[]],
+    [void],
+    "nonpayable"
+  >;
   getFunction(
     nameOrSignature: "getListing"
   ): TypedContractMethod<
@@ -578,6 +655,13 @@ export interface Marketplace extends BaseContract {
   ): TypedContractMethod<[], [void], "nonpayable">;
 
   getEvent(
+    key: "EventListingCleanup"
+  ): TypedContractEvent<
+    EventListingCleanupEvent.InputTuple,
+    EventListingCleanupEvent.OutputTuple,
+    EventListingCleanupEvent.OutputObject
+  >;
+  getEvent(
     key: "ListingCancelled"
   ): TypedContractEvent<
     ListingCancelledEvent.InputTuple,
@@ -642,6 +726,17 @@ export interface Marketplace extends BaseContract {
   >;
 
   filters: {
+    "EventListingCleanup(uint256,address,uint256)": TypedContractEvent<
+      EventListingCleanupEvent.InputTuple,
+      EventListingCleanupEvent.OutputTuple,
+      EventListingCleanupEvent.OutputObject
+    >;
+    EventListingCleanup: TypedContractEvent<
+      EventListingCleanupEvent.InputTuple,
+      EventListingCleanupEvent.OutputTuple,
+      EventListingCleanupEvent.OutputObject
+    >;
+
     "ListingCancelled(uint256,address)": TypedContractEvent<
       ListingCancelledEvent.InputTuple,
       ListingCancelledEvent.OutputTuple,

@@ -53,6 +53,8 @@ export const eventsAPI = {
   getEventMessages: (eventId) => apiClient.get(`/events/${eventId}/messages`),
   postEventMessage: (eventId, body) =>
     apiClient.post(`/events/${eventId}/messages`, { body }),
+  /** Active marketplace listings (escrow) for indexed tickets of this event */
+  getEventMarketplaceEscrow: (eventId) => apiClient.get(`/events/${eventId}/marketplace-escrow`),
 };
 
 export const notificationsAPI = {

@@ -360,16 +360,25 @@ async createEventAsOrganizer(eventId, maxTickets, maxResales, endTime, organizer
         return receipt;
     }
 
-
-    // Add to blockchainService.js - check if event exists on-chain
-async checkEventExistsOnChain(eventId) {
-    try {
-        const info = await this.getEventInfo(eventId);
-        return info !== null && info.organizer !== '0x0000000000000000000000000000000000000000';
-    } catch (error) {
-        return false;
+    /**
+     * Relayer wallet (EVENT_DELIST_RELAYER_PRIVATE_KEY or ADMIN_PRIVATE_KEY) must be NFT DEFAULT_ADMIN
+     * or the event organizer to succeed on-chain.
+     */
+    async relayCancelListingsForCancelledEventBatch(eventId, tokenIds) {
+        const pk = process.env.EVENT_DELIST_RELAYER_PRIVATE_KEY || process.env.ADMIN_PRIVATE_KEY;
+        if (!pk) throw new Error('EVENT_DELIST_RELAYER_PRIVATE_KEY or ADMIN_PRIVATE_KEY required');
+        const signer = new ethers.Wallet(pk, this.provider);
+        const ids = tokenIds.map((t) => Number(t));
+        console.log(`🧹 Relayer: cancelListingsForCancelledEvent event=${eventId} count=${ids.length}`);
+        return this.nonceManager.executeTransaction(
+            signer,
+            this.mk,
+            'cancelListingsForCancelledEvent',
+            [Number(eventId), ids],
+            { gasLimit: 3500000n }
+        );
     }
-}
+
     // ==================== UTILITY ====================
     
     async resetNonceForAdmin() {

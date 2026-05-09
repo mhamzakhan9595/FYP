@@ -3,7 +3,7 @@
   "marketplace": "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512",
   "deployer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
   "network": 1337,
-  "deploymentTime": "2026-05-08T11:35:53.368Z",
+  "deploymentTime": "2026-05-09T20:26:27.887Z",
   "testEvent": {
     "eventId": 1,
     "maxTickets": 100,
