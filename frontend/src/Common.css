@@ -1036,31 +1036,7 @@ select.form-control,
   font-family: 'SF Mono', 'Monaco', 'Inconsolata', monospace;
 }
 
-/* ========== SEMANTIC ICON COLOR SYSTEM ========== */
-:root {
-  --icon-neutral: #5b6474;
-  --icon-muted: #8a94a6;
-  --icon-admin: #5b58d6;
-  --icon-security: #4c51bf;
-  --icon-success: #1f9d6a;
-  --icon-warning: #cc7a16;
-  --icon-danger: #d14343;
-  --icon-market: #b58a0f;
-  --icon-ticket: #7b5ad9;
-  --icon-event: #0f8fa6;
-  --icon-analytics: #2b7fc2;
-  --icon-chain: #3a63d9;
-  --icon-qr: #12908f;
-  --icon-bg-glass: rgba(255, 255, 255, 0.8);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --icon-neutral: #cbd5e1;
-    --icon-muted: #94a3b8;
-    --icon-bg-glass: rgba(15, 23, 42, 0.65);
-  }
-}
+/* Icon colors: html[data-theme] in styles/design-tokens.css (not prefers-color-scheme) */
 
 /* shared icon wrappers for cards/buttons/statuses */
 .stat-icon,
@@ -1088,8 +1064,8 @@ select.form-control,
 .tip-icon,
 .empty-icon {
   border-radius: 0.75rem;
-  box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.2);
-  background: linear-gradient(135deg, var(--icon-bg-glass), rgba(241, 245, 249, 0.72));
+  box-shadow: inset 0 0 0 1px var(--border-light);
+  background: linear-gradient(135deg, var(--icon-bg-glass), var(--surface-secondary));
 }
 
 .btn-icon,
@@ -1106,9 +1082,9 @@ select.form-control,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgba(148, 163, 184, 0.25);
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.85), rgba(241, 245, 249, 0.78));
-  box-shadow: 0 8px 20px -16px rgba(15, 23, 42, 0.45);
+  border: 1px solid var(--border-light);
+  background: var(--surface-secondary);
+  box-shadow: var(--shadow-sm);
   color: var(--icon-neutral);
   transition: transform var(--transition-fast), box-shadow var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
 }

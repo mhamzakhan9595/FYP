@@ -43,11 +43,20 @@
   gap: 1rem;
 }
 
+html[data-theme="dark"] .analytics-error {
+  background: rgba(127, 29, 29, 0.35);
+  border-color: rgba(248, 113, 113, 0.4);
+}
+
 .analytics-error > div {
   display: flex;
   align-items: center;
   gap: 0.6rem;
   color: #991b1b;
+}
+
+html[data-theme="dark"] .analytics-error > div {
+  color: #fecaca;
 }
 
 .analytics-stat-grid {
@@ -106,6 +115,15 @@
 .analytics-stat-card.violet .analytics-stat-icon { background: rgba(139, 92, 246, 0.14); color: #6d28d9; }
 .analytics-stat-card.fuchsia .analytics-stat-icon { background: rgba(217, 70, 239, 0.14); color: #a21caf; }
 .analytics-stat-card.slate .analytics-stat-icon { background: rgba(100, 116, 139, 0.14); color: #334155; }
+
+html[data-theme="dark"] .analytics-stat-card.primary .analytics-stat-icon { color: #93c5fd; }
+html[data-theme="dark"] .analytics-stat-card.indigo .analytics-stat-icon { color: #c4b5fd; }
+html[data-theme="dark"] .analytics-stat-card.sky .analytics-stat-icon { color: #7dd3fc; }
+html[data-theme="dark"] .analytics-stat-card.green .analytics-stat-icon { color: #6ee7b7; }
+html[data-theme="dark"] .analytics-stat-card.amber .analytics-stat-icon { color: #fcd34d; }
+html[data-theme="dark"] .analytics-stat-card.violet .analytics-stat-icon { color: #d8b4fe; }
+html[data-theme="dark"] .analytics-stat-card.fuchsia .analytics-stat-icon { color: #f0abfc; }
+html[data-theme="dark"] .analytics-stat-card.slate .analytics-stat-icon { color: #cbd5e1; }
 
 .analytics-panels-grid {
   display: grid;
@@ -250,6 +268,18 @@
 .analytics-trend-icon.sky { color: #0369a1; background: rgba(14, 165, 233, 0.14); }
 .analytics-trend-icon.violet { color: #6d28d9; background: rgba(139, 92, 246, 0.15); }
 
+html[data-theme="dark"] .analytics-trend-icon {
+  color: #6ee7b7;
+}
+
+html[data-theme="dark"] .analytics-trend-icon.sky {
+  color: #7dd3fc;
+}
+
+html[data-theme="dark"] .analytics-trend-icon.violet {
+  color: #d8b4fe;
+}
+
 .analytics-trend-label {
   margin: 0;
   font-size: 0.75rem;
@@ -268,13 +298,14 @@
 }
 
 .analytics-activity-item {
-  border: 1px solid rgba(148, 163, 184, 0.24);
+  border: 1px solid var(--border-light);
   border-radius: 0.75rem;
   padding: 0.65rem 0.75rem;
   display: grid;
   grid-template-columns: 10px 1fr auto;
   align-items: center;
   gap: 0.7rem;
+  background: var(--surface-secondary);
 }
 
 .analytics-activity-dot {
@@ -304,9 +335,9 @@
   gap: 0.55rem;
   color: var(--text-secondary);
   font-size: 0.86rem;
-  background: rgba(241, 245, 249, 0.8);
+  background: var(--surface-secondary);
   border-radius: 0.65rem;
-  border: 1px dashed rgba(148, 163, 184, 0.35);
+  border: 1px dashed var(--border-medium);
   padding: 0.75rem;
 }
 
@@ -322,6 +353,10 @@
   background: linear-gradient(90deg, #e5e7eb 25%, #f3f4f6 37%, #e5e7eb 63%);
   background-size: 400% 100%;
   animation: analyticsPulse 1.2s ease-in-out infinite;
+}
+
+html[data-theme="dark"] .analytics-skeleton-card {
+  background: linear-gradient(90deg, rgba(51, 65, 85, 0.65) 25%, rgba(71, 85, 105, 0.85) 37%, rgba(51, 65, 85, 0.65) 63%);
 }
 
 .spin {

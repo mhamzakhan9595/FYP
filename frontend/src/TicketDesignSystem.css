@@ -122,9 +122,15 @@ html[data-theme="light"] .ticket-ui {
 .ticket-ui .status-badge.listed,
 .ticket-ui .listing-badge.verified,
 .ticket-ui .listing-badge.own {
-  background: rgba(99, 102, 241, 0.13);
-  border-color: rgba(99, 102, 241, 0.25);
-  color: #4338ca;
+  background: var(--primary-50);
+  border-color: var(--bp-ticket-border);
+  color: var(--primary-700);
+}
+
+html[data-theme="dark"] .ticket-ui .status-badge.listed,
+html[data-theme="dark"] .ticket-ui .listing-badge.verified,
+html[data-theme="dark"] .ticket-ui .listing-badge.own {
+  color: #c7d2fe;
 }
 
 .ticket-ui .ticket-title-row h4,
@@ -250,10 +256,13 @@ html[data-theme="light"] .ticket-ui {
 .ticket-ui .ticket-price-value {
   font-size: 1.45rem;
   font-weight: 800;
-  background: linear-gradient(130deg, #4338ca, #0284c7);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: var(--primary-700);
+}
+
+html[data-theme="dark"] .ticket-ui .listing-price .price-value,
+html[data-theme="dark"] .ticket-ui .ticket-price-value {
+  color: #c4b5fd;
+  text-shadow: 0 0 24px rgba(129, 140, 248, 0.25);
 }
 
 .ticket-ui .ticket-footer,
@@ -519,21 +528,21 @@ html[data-theme="light"] .ticket-ui {
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
-  color: #334155;
-  background: rgba(255, 255, 255, 0.85);
-  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: var(--text-primary);
+  background: var(--surface-secondary);
+  border: 1px solid var(--border-medium);
 }
 
 .ticket-ui .bulk-inventory-summary__chip--primary {
-  color: #312e81;
-  background: rgba(224, 231, 255, 0.9);
-  border-color: rgba(99, 102, 241, 0.35);
+  color: var(--primary-700);
+  background: var(--primary-50);
+  border-color: var(--bp-ticket-border);
 }
 
 .ticket-ui .bulk-inventory-summary__chip--muted {
   font-weight: 500;
-  color: #64748b;
-  background: rgba(241, 245, 249, 0.95);
+  color: var(--text-tertiary);
+  background: var(--surface-tertiary);
 }
 
 .ticket-ui .bulk-inventory-summary__of {
@@ -563,7 +572,7 @@ html[data-theme="light"] .ticket-ui {
 .ticket-ui .bulk-inventory-field__label {
   font-size: 12px;
   font-weight: 600;
-  color: #475569;
+  color: var(--text-secondary);
 }
 
 .ticket-ui .bulk-inventory-field__error {
@@ -583,18 +592,18 @@ html[data-theme="light"] .ticket-ui {
   min-width: 0;
   padding: 8px 10px;
   border-radius: 10px;
-  border: 1px solid rgba(148, 163, 184, 0.55);
+  border: 1px solid var(--border-medium);
   font-size: 14px;
   font-weight: 600;
   text-align: center;
-  color: #0f172a;
-  background: #fff;
+  color: var(--bp-ticket-input-fg);
+  background: var(--bp-ticket-input-bg);
 }
 
 .ticket-ui .bulk-inventory-qty__input:focus {
   outline: none;
-  border-color: #6366f1;
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-100);
 }
 
 .ticket-ui .bulk-inventory-icon-btn {
@@ -604,17 +613,17 @@ html[data-theme="light"] .ticket-ui {
   width: 38px;
   height: 38px;
   border-radius: 10px;
-  border: 1px solid rgba(148, 163, 184, 0.45);
-  background: #fff;
-  color: #334155;
+  border: 1px solid var(--border-medium);
+  background: var(--bp-ticket-input-bg);
+  color: var(--text-primary);
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .ticket-ui .bulk-inventory-icon-btn:hover:not(:disabled) {
-  background: #f8fafc;
-  border-color: #6366f1;
-  color: #4338ca;
+  background: var(--surface-secondary);
+  border-color: var(--primary);
+  color: var(--primary-700);
 }
 
 .ticket-ui .bulk-inventory-icon-btn:disabled {
@@ -646,7 +655,7 @@ html[data-theme="light"] .ticket-ui {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #94a3b8;
+  color: var(--text-tertiary);
   margin-right: 4px;
 }
 
@@ -655,15 +664,15 @@ html[data-theme="light"] .ticket-ui {
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
-  border: 1px solid rgba(99, 102, 241, 0.35);
-  background: rgba(255, 255, 255, 0.95);
-  color: #4338ca;
+  border: 1px solid var(--bp-ticket-border);
+  background: var(--surface-secondary);
+  color: var(--primary-700);
   cursor: pointer;
   transition: background 0.15s ease, transform 0.1s ease;
 }
 
 .ticket-ui .bulk-inventory-pill:hover:not(:disabled) {
-  background: #eef2ff;
+  background: var(--primary-50);
 }
 
 .ticket-ui .bulk-inventory-pill:active:not(:disabled) {
@@ -676,19 +685,19 @@ html[data-theme="light"] .ticket-ui {
 }
 
 .ticket-ui .bulk-inventory-pill--accent {
-  background: linear-gradient(135deg, #6366f1, #4f46e5);
-  color: #fff;
+  background: var(--gradient-primary);
+  color: var(--text-on-gradient);
   border-color: transparent;
 }
 
 .ticket-ui .bulk-inventory-pill--accent:hover:not(:disabled) {
-  background: linear-gradient(135deg, #4f46e5, #4338ca);
+  filter: brightness(1.06);
 }
 
 .ticket-ui .bulk-inventory-pill--outline {
   border-style: dashed;
-  color: #475569;
-  border-color: rgba(100, 116, 139, 0.45);
+  color: var(--text-secondary);
+  border-color: var(--border-medium);
 }
 
 .ticket-ui .bulk-inventory-toolbar__actions {
@@ -699,7 +708,7 @@ html[data-theme="light"] .ticket-ui {
   justify-content: flex-end;
   margin-top: 16px;
   padding-top: 14px;
-  border-top: 1px solid rgba(148, 163, 184, 0.25);
+  border-top: 1px solid var(--border-light);
 }
 
 .ticket-ui .bulk-inventory-list-cta {
@@ -710,7 +719,7 @@ html[data-theme="light"] .ticket-ui {
   margin: 12px 0 0;
   font-size: 12px;
   line-height: 1.5;
-  color: #64748b;
+  color: var(--text-tertiary);
 }
 
 .ticket-ui .bulk-inventory-mobile-bar {
@@ -725,8 +734,8 @@ html[data-theme="light"] .ticket-ui {
     z-index: 20;
     margin: 12px -12px -8px;
     padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0));
-    background: linear-gradient(180deg, rgba(248, 250, 252, 0), rgba(248, 250, 252, 0.97) 18%);
-    border-top: 1px solid rgba(148, 163, 184, 0.35);
+    background: linear-gradient(180deg, transparent, var(--surface-elevated) 22%);
+    border-top: 1px solid var(--border-light);
     backdrop-filter: blur(10px);
   }
 

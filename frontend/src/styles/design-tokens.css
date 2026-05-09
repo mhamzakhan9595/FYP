@@ -79,10 +79,28 @@ html[data-theme="dark"] {
   --surface-elevated: rgba(30, 41, 59, 0.72);
 
   --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
-  --text-tertiary: #64748b;
+  /* Stronger body/meta contrast on dark glass (WCAG-friendly) */
+  --text-secondary: #cbd5e1;
+  --text-tertiary: #94a3b8;
+  --text-muted: #64748b;
   --text-on-primary: #0f172a;
   --text-on-gradient: #ffffff;
+
+  /* Lucide / semantic icons — tied to theme, not OS preference */
+  --icon-neutral: #e2e8f0;
+  --icon-muted: #94a3b8;
+  --icon-admin: #a5b4fc;
+  --icon-security: #818cf8;
+  --icon-success: #34d399;
+  --icon-warning: #fbbf24;
+  --icon-danger: #f87171;
+  --icon-market: #facc15;
+  --icon-ticket: #c4b5fd;
+  --icon-event: #38bdf8;
+  --icon-analytics: #7dd3fc;
+  --icon-chain: #93c5fd;
+  --icon-qr: #2dd4bf;
+  --icon-bg-glass: rgba(30, 41, 59, 0.72);
 
   --border-light: rgba(148, 163, 184, 0.22);
   --border-medium: rgba(148, 163, 184, 0.35);
@@ -201,10 +219,26 @@ html[data-theme="light"] {
   --surface-elevated: #ffffff;
 
   --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-tertiary: #64748b;
+  --text-secondary: #334155;
+  --text-tertiary: #475569;
+  --text-muted: #64748b;
   --text-on-primary: #ffffff;
   --text-on-gradient: #ffffff;
+
+  --icon-neutral: #475569;
+  --icon-muted: #64748b;
+  --icon-admin: #4f46e5;
+  --icon-security: #4338ca;
+  --icon-success: #059669;
+  --icon-warning: #d97706;
+  --icon-danger: #dc2626;
+  --icon-market: #b45309;
+  --icon-ticket: #6d28d9;
+  --icon-event: #0369a1;
+  --icon-analytics: #1d4ed8;
+  --icon-chain: #2563eb;
+  --icon-qr: #0d9488;
+  --icon-bg-glass: rgba(255, 255, 255, 0.94);
 
   --border-light: rgba(99, 102, 241, 0.12);
   --border-medium: rgba(99, 102, 241, 0.2);

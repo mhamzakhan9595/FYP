@@ -226,7 +226,7 @@ const MarketplaceHub = () => {
             ))}
           </div>
         ) : featuredEvents.length === 0 ? (
-          <div className="card ticket-empty-state" style={{ padding: '2rem', textAlign: 'center', color: '#94a3b8' }}>
+          <div className="card ticket-empty-state mp-hub-empty" style={{ padding: '2rem', textAlign: 'center' }}>
             No upcoming events yet. Check back soon.
           </div>
         ) : (
@@ -290,7 +290,7 @@ const MarketplaceHub = () => {
         {loading ? (
           <div className="mp-skeleton" style={{ minHeight: 120 }} />
         ) : trending.length === 0 ? (
-          <div className="card ticket-empty-state" style={{ padding: '2rem', textAlign: 'center', color: '#94a3b8' }}>
+          <div className="card ticket-empty-state mp-hub-empty" style={{ padding: '2rem', textAlign: 'center' }}>
             No active listings passed on-chain checks yet. Try refreshing on the resale screen.
           </div>
         ) : (
@@ -347,7 +347,13 @@ const MarketplaceHub = () => {
                       <p className="mp-ticket-sub" style={{ marginTop: 4 }}>
                         Listing #{listing.tokenId} · Seller {listing.seller ? formatOrganizer(listing.seller) : '—'}
                       </p>
-                      <p className="mp-ticket-sub" style={{ marginTop: 2, color: listing.premiumPercent > 30 ? '#ef4444' : '#94a3b8' }}>
+                      <p
+                        className="mp-ticket-sub"
+                        style={{
+                          marginTop: 2,
+                          color: listing.premiumPercent > 30 ? 'var(--danger-dark)' : 'var(--text-tertiary)',
+                        }}
+                      >
                         {listing.premiumPercent == null
                           ? 'Base unavailable'
                           : `${listing.premiumPercent >= 0 ? '+' : ''}${listing.premiumPercent.toFixed(1)}% vs base`} ({premiumLabel(listing.premiumPercent)})
@@ -373,7 +379,7 @@ const MarketplaceHub = () => {
           <h3><CalendarDays size={18} strokeWidth={1.8} /> Upcoming events</h3>
         </div>
         {!loading && upcomingEvents.length === 0 ? (
-          <p style={{ color: '#6b7280', fontSize: '0.9rem' }}>No upcoming events in the catalogue.</p>
+          <p className="mp-muted-copy" style={{ fontSize: '0.9rem' }}>No upcoming events in the catalogue.</p>
         ) : (
           <div className="card" style={{ padding: '0.85rem 1rem', borderRadius: 12 }}>
             <ul className="mp-upcoming-list">

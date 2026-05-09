@@ -159,7 +159,7 @@
 .tab-btn.active {
   background: var(--primary-600);
   border-color: var(--primary-600);
-  color: white;
+  color: var(--text-on-primary);
 }
 
 /* Section Header */
