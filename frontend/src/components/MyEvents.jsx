@@ -376,7 +376,7 @@ Potential Revenue: ${stats.revenue} ETH`;
                         <button
                           type="button"
                           className="btn btn-outline"
-                          onClick={() => navigate(`/events/${item.eventId}`)}
+                          onClick={() => navigate(`/marketplace/event/${item.eventId}`)}
                         >
                           <span className="btn-icon"><Eye size={14} strokeWidth={1.8} aria-hidden="true" /></span> Description
                         </button>

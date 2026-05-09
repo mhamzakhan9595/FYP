@@ -26,7 +26,7 @@ export function defaultChromeForPath(pathname) {
     return {
       ...base,
       title: 'Browse tickets',
-      subtitle: 'Official paths, resale, and filters',
+      subtitle: 'Official inventory and community resale',
     };
   }
 

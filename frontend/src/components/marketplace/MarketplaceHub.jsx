@@ -52,7 +52,7 @@ async function buildTrendingListings(listingsRaw, eventMap, targetCount = 6) {
 }
 
 const MarketplaceHub = () => {
-  const { user } = useAuth();
+  const { user, userRole } = useAuth();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [events, setEvents] = useState([]);
@@ -84,7 +84,7 @@ const MarketplaceHub = () => {
         if (!cancelled) setTrending(trend);
       } catch (e) {
         console.error(e);
-        if (!cancelled) setError('Unable to load marketplace snapshot. Open Resale for full data.');
+        if (!cancelled) setError('Unable to load marketplace overview. Open Browse tickets to try again.');
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -128,11 +128,30 @@ const MarketplaceHub = () => {
     [trendingClassified]
   );
   const premiumLabel = (p) => {
-    if (p == null) return 'Base unavailable';
+    if (p == null) return 'Face value n/a';
     if (p > 30) return 'High premium';
     if (p >= -5) return 'At/Fair price';
     return 'Discount';
   };
+
+  const goToListing = (listing, listingType) => {
+    const tid = String(listing.tokenId);
+    const eid = listing.eventId != null ? String(listing.eventId) : '';
+    if (listingType === 'official' && eid) {
+      navigate(`/marketplace/browse/official/event/${eid}?tokenId=${encodeURIComponent(tid)}`);
+      return;
+    }
+    if (listingType === 'resale' && eid) {
+      navigate(`/marketplace/browse/resale/event/${eid}?tokenId=${encodeURIComponent(tid)}`);
+      return;
+    }
+    const q = new URLSearchParams();
+    if (eid) q.set('eventId', eid);
+    q.set('tokenId', tid);
+    navigate(`/marketplace/browse?${q.toString()}`);
+  };
+
+  const canSeeAnalytics = userRole === 'organizer' || userRole === 'admin';
 
   return (
     <motion.div
@@ -146,16 +165,15 @@ const MarketplaceHub = () => {
       <section className="mp-hub-hero">
         <div className="mp-hub-hero-inner">
           <div>
-            <p className="mp-hub-kicker">Ticket Economy Hub</p>
-            <h1 className="mp-hub-title">Trade tickets with on-chain trust</h1>
+            <p className="mp-hub-kicker">Marketplace</p>
+            <h1 className="mp-hub-title">Buy, sell, and transfer tickets securely</h1>
             <p className="mp-hub-desc">
-              Discover events, browse verified resale, list your tickets, and stay inside one connected marketplace
-              flow — without leaving BlockPass.
+              Discover events, shop official and community resale, and manage listings in one place on BlockPass.
             </p>
             <div className="mp-hub-stat-row">
-              <span className="mp-hub-pill"><ShieldCheck size={14} strokeWidth={1.8} /> Verified contracts</span>
-              <span className="mp-hub-pill"><Store size={14} strokeWidth={1.8} /> {listingCount} API listings</span>
-              <span className="mp-hub-pill"><CalendarDays size={14} strokeWidth={1.8} /> {events.length} events live</span>
+              <span className="mp-hub-pill"><ShieldCheck size={14} strokeWidth={1.8} /> On-chain verified</span>
+              <span className="mp-hub-pill"><Store size={14} strokeWidth={1.8} /> {listingCount} active listings</span>
+              <span className="mp-hub-pill"><CalendarDays size={14} strokeWidth={1.8} /> {events.length} events</span>
             </div>
           </div>
           <div className="mp-hub-actions">
@@ -176,7 +194,7 @@ const MarketplaceHub = () => {
 
       <section className="mp-section">
         <div className="mp-section-head">
-          <h3><Sparkles size={18} strokeWidth={1.8} /> Marketplace actions</h3>
+          <h3><Sparkles size={18} strokeWidth={1.8} /> Quick actions</h3>
         </div>
         <div className="mp-action-tiles">
           <button type="button" className="mp-action-tile" onClick={() => navigate('/marketplace/browse')}>
@@ -202,13 +220,15 @@ const MarketplaceHub = () => {
           <button type="button" className="mp-action-tile" onClick={() => navigate('/marketplace/activity')}>
             <Zap size={18} strokeWidth={1.8} />
             Recent activity
-            <span className="desc">Latest marketplace motion</span>
+            <span className="desc">Latest listing updates</span>
           </button>
-          <button type="button" className="mp-action-tile" onClick={() => navigate('/analytics')}>
-            <TrendingUp size={18} strokeWidth={1.8} />
-            Analytics
-            <span className="desc">Open platform analytics</span>
-          </button>
+          {canSeeAnalytics && (
+            <button type="button" className="mp-action-tile" onClick={() => navigate('/analytics')}>
+              <TrendingUp size={18} strokeWidth={1.8} />
+              Analytics
+              <span className="desc">Organizer insights</span>
+            </button>
+          )}
         </div>
       </section>
 
@@ -291,19 +311,19 @@ const MarketplaceHub = () => {
           <div className="mp-skeleton" style={{ minHeight: 120 }} />
         ) : trending.length === 0 ? (
           <div className="card ticket-empty-state mp-hub-empty" style={{ padding: '2rem', textAlign: 'center' }}>
-            No active listings passed on-chain checks yet. Try refreshing on the resale screen.
+            No listings verified on-chain yet. Open Browse tickets to refresh.
           </div>
         ) : (
           <div>
             {trendingOfficial.length > 0 && (
               <div style={{ marginBottom: '0.9rem' }}>
                 <div className="mp-section-head" style={{ marginBottom: '0.55rem' }}>
-                  <h3 style={{ fontSize: '0.95rem' }}><ShieldCheck size={16} strokeWidth={1.8} /> Primary Listings (Official)</h3>
+                  <h3 style={{ fontSize: '0.95rem' }}><ShieldCheck size={16} strokeWidth={1.8} /> Official (primary)</h3>
                 </div>
                 {trendingOfficial.map((listing) => (
                   <div key={listing.tokenId} className="mp-ticket-row">
                     <div className="mp-ticket-thumb" title="Event-first">
-                      {listing.eventName ? listing.eventName.slice(0, 28) : `Token ${listing.tokenId}`}
+                      {listing.eventName ? listing.eventName.slice(0, 28) : 'Ticket listing'}
                     </div>
                     <div className="mp-ticket-main">
                       <p className="mp-ticket-title">{listing.eventName || `Event #${listing.eventId ?? '—'}`}</p>
@@ -313,14 +333,15 @@ const MarketplaceHub = () => {
                         {listing.organizerLabel && <> · Org {formatOrganizer(listing.organizerLabel)}</>}
                       </p>
                       <p className="mp-ticket-sub" style={{ marginTop: 4 }}>
-                        Listing #{listing.tokenId} · Seller {listing.seller ? formatOrganizer(listing.seller) : '—'}
+                        Seller {listing.seller ? formatOrganizer(listing.seller) : '—'}
+                        <span style={{ color: 'var(--text-muted)', fontSize: '0.8em' }}> · Ref. {listing.tokenId}</span>
                       </p>
                     </div>
                     <div className="mp-ticket-price">
                       <span className="eth">{formatEth(listing.price)} ETH</span>
                       <span className="badge">Official Seller</span>
-                      <button type="button" className="btn btn-primary" style={{ marginTop: 8, display: 'block', width: '100%' }} onClick={() => navigate('/marketplace/browse')}>
-                        Buy there
+                      <button type="button" className="btn btn-primary" style={{ marginTop: 8, display: 'block', width: '100%' }} onClick={() => goToListing(listing, 'official')}>
+                        View listing
                       </button>
                     </div>
                   </div>
@@ -330,12 +351,12 @@ const MarketplaceHub = () => {
             {trendingResale.length > 0 && (
               <div>
                 <div className="mp-section-head" style={{ marginBottom: '0.55rem' }}>
-                  <h3 style={{ fontSize: '0.95rem' }}><TrendingUp size={16} strokeWidth={1.8} /> Resale Listings (Community)</h3>
+                  <h3 style={{ fontSize: '0.95rem' }}><TrendingUp size={16} strokeWidth={1.8} /> Community resale</h3>
                 </div>
                 {trendingResale.map((listing) => (
                   <div key={listing.tokenId} className="mp-ticket-row">
                     <div className="mp-ticket-thumb" title="Event-first">
-                      {listing.eventName ? listing.eventName.slice(0, 28) : `Token ${listing.tokenId}`}
+                      {listing.eventName ? listing.eventName.slice(0, 28) : 'Ticket listing'}
                     </div>
                     <div className="mp-ticket-main">
                       <p className="mp-ticket-title">{listing.eventName || `Event #${listing.eventId ?? '—'}`}</p>
@@ -345,7 +366,8 @@ const MarketplaceHub = () => {
                         {listing.organizerLabel && <> · Org {formatOrganizer(listing.organizerLabel)}</>}
                       </p>
                       <p className="mp-ticket-sub" style={{ marginTop: 4 }}>
-                        Listing #{listing.tokenId} · Seller {listing.seller ? formatOrganizer(listing.seller) : '—'}
+                        Seller {listing.seller ? formatOrganizer(listing.seller) : '—'}
+                        <span style={{ color: 'var(--text-muted)', fontSize: '0.8em' }}> · Ref. {listing.tokenId}</span>
                       </p>
                       <p
                         className="mp-ticket-sub"
@@ -362,8 +384,8 @@ const MarketplaceHub = () => {
                     <div className="mp-ticket-price">
                       <span className="eth">{formatEth(listing.price)} ETH</span>
                       <span className="badge">Resale</span>
-                      <button type="button" className="btn btn-primary" style={{ marginTop: 8, display: 'block', width: '100%' }} onClick={() => navigate('/marketplace/browse')}>
-                        Buy there
+                      <button type="button" className="btn btn-primary" style={{ marginTop: 8, display: 'block', width: '100%' }} onClick={() => goToListing(listing, 'resale')}>
+                        View listing
                       </button>
                     </div>
                   </div>

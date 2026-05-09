@@ -2,7 +2,7 @@
 // Changes: added /admin route (admin only), wrapped organizer/sell routes with RoleRoute,
 //          imported AdminDashboard.
 import React, { useState, useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { motion }            from 'framer-motion';
 import { AuthProvider }      from './contexts/AuthContext';
 import ProtectedRoute        from './components/ProtectedRoute';
@@ -26,6 +26,12 @@ import AdminDashboard        from './components/AdminDashboard';     // NEW
 import AnalyticsDashboard    from './components/AnalyticsDashboard';
 import './App.css';
 import OrganizerApplication from './components/OrganizerApplication';
+
+function LegacyEventDetailRedirect() {
+  const { eventId } = useParams();
+  return <Navigate to={`/marketplace/event/${eventId}`} replace />;
+}
+
 function App() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
@@ -94,27 +100,11 @@ function App() {
                 </MainLayout>
               } />
 
-              <Route path="/events" element={
-                <MainLayout isSidebarCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar}>
-                  <AvailableEvents mode="chooser" />
-                </MainLayout>
-              } />
-              <Route path="/events/upcoming" element={
-                <MainLayout isSidebarCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar}>
-                  <AvailableEvents mode="upcoming" pageTitle="Upcoming / Ongoing Events" />
-                </MainLayout>
-              } />
-              <Route path="/events/past" element={
-                <MainLayout isSidebarCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar}>
-                  <AvailableEvents mode="past" pageTitle="Past Events Archive" />
-                </MainLayout>
-              } />
-
-              <Route path="/events/:eventId" element={
-                <MainLayout isSidebarCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar}>
-                  <EventDetailPage />
-                </MainLayout>
-              } />
+              {/* Legacy /events URLs → canonical marketplace discovery (bookmarks still work) */}
+              <Route path="/events" element={<Navigate to="/marketplace/events" replace />} />
+              <Route path="/events/upcoming" element={<Navigate to="/marketplace/events/upcoming" replace />} />
+              <Route path="/events/past" element={<Navigate to="/marketplace/events/past" replace />} />
+              <Route path="/events/:eventId" element={<LegacyEventDetailRedirect />} />
 
               {/* Ticket Economy Hub — nested marketplace (legacy flat routes below stay compatible) */}
               <Route path="/marketplace" element={

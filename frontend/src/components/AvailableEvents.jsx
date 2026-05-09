@@ -20,7 +20,7 @@ import ResalePathCard from './ui/ResalePathCard';
 import MarketplaceInsightsPanel from './ui/MarketplaceInsightsPanel';
 
 const AvailableEvents = ({
-  eventDetailBasePath = '/events',
+  eventDetailBasePath = '/marketplace/event',
   pageTitle = 'Available Events',
   pageSubtitle = null,
   mode = 'chooser',

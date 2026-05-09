@@ -14,12 +14,12 @@ import MarketplaceChromeBar from './MarketplaceChromeBar';
 import { defaultChromeForPath } from '../../utils/marketplaceChromeDefaults.js';
 
 const nav = [
-  { to: '/marketplace', end: true, label: 'Hub', icon: LayoutGrid },
-  { to: '/marketplace/browse', end: false, label: 'Buy Ticket', icon: Search },
+  { to: '/marketplace', end: true, label: 'Overview', icon: LayoutGrid },
+  { to: '/marketplace/browse', end: false, label: 'Browse tickets', icon: Search },
   {
     to: '/marketplace/events',
     end: false,
-    label: 'All Events',
+    label: 'Events',
     icon: CalendarDays,
     isActivePath: (p) => p === '/marketplace/events' || /^\/marketplace\/event\//.test(p),
   },
@@ -60,7 +60,7 @@ const MarketplaceLayout = () => {
     <div className="mp-layout ticket-ui">
       <div className="mp-subnav-wrap">
         <div className="mp-subnav-row">
-          <div className="mp-subnav" role="navigation" aria-label="Marketplace sections">
+          <div className="mp-subnav" role="navigation" aria-label="Marketplace">
             {nav.map(({ to, end, label, icon: Icon, isActivePath }) => (
               <NavLink
                 key={to}

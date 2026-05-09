@@ -132,7 +132,7 @@ const Dashboard = () => {
       title: 'Browse Events',
       description: 'Discover events to attend',
       icon: CalendarDays,
-      path: '/events',
+      path: '/marketplace/events',
       color: 'success',
       count: quickStats.totalEvents
     },
@@ -346,7 +346,7 @@ const Dashboard = () => {
                 <p>No tickets yet</p>
                 <button 
                   className="btn btn-sm btn-primary"
-                  onClick={() => navigate('/events')}
+                  onClick={() => navigate('/marketplace/events')}
                 >
                   Browse Events
                 </button>
@@ -360,7 +360,7 @@ const Dashboard = () => {
               <h3>Upcoming Events</h3>
               <button 
                 className="btn btn-sm btn-outline"
-                onClick={() => navigate('/events')}
+                onClick={() => navigate('/marketplace/events')}
               >
                 View All
               </button>

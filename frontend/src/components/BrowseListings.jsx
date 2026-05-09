@@ -51,7 +51,9 @@ const BrowseListings = ({
   const [success, setSuccess] = useState('');
   const [activeListingAction, setActiveListingAction] = useState(null);
   const [realBalance, setRealBalance] = useState('');
-  const [search, setSearch] = useState('');
+  const initialHighlight =
+    searchParams.get('tokenId') || searchParams.get('listing') || '';
+  const [search, setSearch] = useState(initialHighlight);
   const [sortBy, setSortBy] = useState('newest'); // 'newest', 'oldest', 'price-low', 'price-high'
   const defaultFilters = {
     // Do not silently hide higher priced resale listings.
@@ -113,7 +115,7 @@ const BrowseListings = ({
       backFallback = '/marketplace/browse';
     } else {
       title = 'Browse tickets';
-      subtitle = 'Official paths, resale, and filters';
+      subtitle = 'Official inventory and community resale';
     }
 
     const showBack = Boolean(lockedEventId);
@@ -134,6 +136,11 @@ const BrowseListings = ({
     fetchListings();
     checkBalance();
   }, []);
+
+  useEffect(() => {
+    const t = searchParams.get('tokenId') || searchParams.get('listing');
+    if (t != null && String(t).length > 0) setSearch(String(t));
+  }, [location.search, searchParams]);
 
   useEffect(() => {
     if (!myListingsOnly) return;
@@ -1157,7 +1164,7 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
                     <button
                       type="button"
                       className="btn btn-outline"
-                      onClick={() => navigate(`/events/${item.eventId}`)}
+                      onClick={() => navigate(`/marketplace/event/${item.eventId}`)}
                     >
                       Description
                     </button>
@@ -1225,7 +1232,7 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
                     <button
                       type="button"
                       className="btn btn-outline"
-                      onClick={() => navigate(`/events/${item.eventId}`)}
+                      onClick={() => navigate(`/marketplace/event/${item.eventId}`)}
                     >
                       Description
                     </button>

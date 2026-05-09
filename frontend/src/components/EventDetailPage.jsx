@@ -5,14 +5,7 @@ import { motion } from 'framer-motion';
 import { eventsAPI, marketplaceAPI } from '../services/api.js';
 import blockchainService from '../services/blockchain.js';
 import { useAuth } from '../contexts/AuthContext';
-import {
-  ShoppingBag,
-  ChevronLeft,
-  RefreshCw,
-  ChevronRight,
-  Star,
-  ArrowRight,
-} from 'lucide-react';
+import { ShoppingBag, RefreshCw, ArrowRight } from 'lucide-react';
 import '../AvailableEvents.css';
 import '../Common.css';
 import '../ResaleDiscovery.css';
@@ -25,27 +18,25 @@ const EventDetailPage = () => {
   const [event, setEvent] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [currentImage, setCurrentImage] = useState(0);
   const [listingSummary, setListingSummary] = useState({
     loading: true,
     official: 0,
     resale: 0,
     total: 0,
   });
-  const galleryImages = useMemo(
-    () => [
-      'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&fit=crop&w=1200&q=80',
-      'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=1200&q=80',
-      'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=1200&q=80',
-    ],
-    []
-  );
 
   const marketplaceContext = location.pathname.startsWith('/marketplace');
-  const eventsListPath = marketplaceContext ? '/marketplace/events' : '/events';
+  const eventsListPath = '/marketplace/events';
   const { mergeChrome } = useMarketplaceChrome();
 
   const hardRefresh = useCallback(() => navigate(0), [navigate]);
+
+  const heroHue = useMemo(() => {
+    const id = String(eventId ?? '0');
+    let h = 0;
+    for (let i = 0; i < id.length; i += 1) h = (h * 31 + id.charCodeAt(i)) % 360;
+    return h;
+  }, [eventId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -137,6 +128,29 @@ const EventDetailPage = () => {
     };
   }, [eventId]);
 
+  const eventHeaderActions = useMemo(
+    () => (
+      <button type="button" className="btn btn-outline" onClick={hardRefresh}>
+        <RefreshCw size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden />
+        Refresh
+      </button>
+    ),
+    [hardRefresh]
+  );
+
+  useEffect(() => {
+    if (!marketplaceContext || !event) return;
+    const eventDate = new Date(event.date);
+    const isPastEvent = eventDate <= new Date();
+    mergeChrome({
+      title: event.name,
+      subtitle: `${isPastEvent ? 'Past event' : 'Upcoming'} · Ref. ${event.eventId}`,
+      backFallback: '/marketplace/events',
+      showBack: true,
+      actions: eventHeaderActions,
+    });
+  }, [marketplaceContext, event, mergeChrome, eventHeaderActions]);
+
   const formatOrganizer = (address) =>
     address ? `${String(address).slice(0, 10)}…${String(address).slice(-8)}` : null;
 
@@ -164,29 +178,6 @@ const EventDetailPage = () => {
 
   const eventDate = new Date(event.date);
   const isPast = eventDate <= new Date();
-  const nextImage = () => setCurrentImage((prev) => (prev + 1) % galleryImages.length);
-  const prevImage = () => setCurrentImage((prev) => (prev - 1 + galleryImages.length) % galleryImages.length);
-
-  const eventHeaderActions = useMemo(
-    () => (
-      <button type="button" className="btn btn-outline" onClick={hardRefresh}>
-        <RefreshCw size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden />
-        Refresh
-      </button>
-    ),
-    [hardRefresh]
-  );
-
-  useEffect(() => {
-    if (!marketplaceContext || !event) return;
-    mergeChrome({
-      title: event.name,
-      subtitle: `${isPast ? 'Past event' : 'Upcoming'} · ID ${event.eventId}`,
-      backFallback: '/marketplace/events',
-      showBack: true,
-      actions: eventHeaderActions,
-    });
-  }, [marketplaceContext, event, isPast, mergeChrome, eventHeaderActions]);
 
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
@@ -196,7 +187,7 @@ const EventDetailPage = () => {
             <h2>{event.name}</h2>
             <p className="page-subtitle" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <span className="status-dot connected" />
-              {isPast ? 'Past event' : 'Upcoming'} · ID {event.eventId}
+              {isPast ? 'Past event' : 'Upcoming'} · Ref. {event.eventId}
             </p>
           </div>
           <div className="header-actions">
@@ -209,37 +200,36 @@ const EventDetailPage = () => {
       )}
 
       <div className="card resale-discovery-panel" style={{ overflow: 'hidden', marginBottom: '1.25rem' }}>
-        <div style={{ position: 'relative', minHeight: 320 }}>
-          <img
-            src={galleryImages[currentImage]}
-            alt={event.name}
-            style={{ width: '100%', height: 320, objectFit: 'cover', display: 'block' }}
+        <div
+          role="img"
+          aria-label={event.name}
+          style={{
+            position: 'relative',
+            minHeight: 280,
+            background: `linear-gradient(135deg, hsl(${heroHue}, 42%, 28%) 0%, hsl(${(heroHue + 48) % 360}, 38%, 16%) 48%, #020617 100%)`,
+          }}
+        >
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              background: 'linear-gradient(to top, rgba(2,6,23,0.85), rgba(2,6,23,0.15))',
+            }}
           />
-          <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(2,6,23,0.8), rgba(2,6,23,0.2))' }} />
-          <div style={{ position: 'absolute', top: 12, left: 12, display: 'flex', gap: 8 }}>
-            <span className="resale-chip">Event Spotlight</span>
-            <span className="resale-chip neutral">
-              <Star size={12} strokeWidth={1.8} aria-hidden="true" /> 4.8
-            </span>
-          </div>
-          <div style={{ position: 'absolute', top: 12, right: 12, display: 'flex', gap: 8 }}>
-            <button type="button" className="btn btn-outline" onClick={prevImage}>
-              <ChevronLeft size={16} strokeWidth={1.8} />
-            </button>
-            <button type="button" className="btn btn-outline" onClick={nextImage}>
-              <ChevronRight size={16} strokeWidth={1.8} />
-            </button>
+          <div style={{ position: 'absolute', top: 12, left: 12, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <span className="resale-chip">BlockPass event</span>
+            {isPast && <span className="resale-chip neutral">Archive</span>}
           </div>
           <div style={{ position: 'absolute', bottom: 14, left: 14, right: 14, color: '#fff' }}>
             <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800 }}>{event.name}</h3>
             <p style={{ margin: '4px 0 0', color: '#cbd5e1', fontSize: '0.85rem' }}>
-              {isPast ? 'Past event' : 'Upcoming'} · ID {event.eventId}
+              {isPast ? 'Past event' : 'Upcoming'} · Ref. {event.eventId}
             </p>
           </div>
         </div>
 
         <div style={{ padding: '1rem 1.1rem 1.1rem' }}>
-          <p style={{ margin: '0 0 0.75rem', color: '#64748b', lineHeight: 1.6 }}>{event.description}</p>
+          <p style={{ margin: '0 0 0.75rem', color: 'var(--text-tertiary)', lineHeight: 1.6 }}>{event.description}</p>
           <div className="event-details" style={{ marginBottom: 12 }}>
             <div className="detail-item">
               <div className="detail-label">Date & Time</div>
@@ -268,7 +258,7 @@ const EventDetailPage = () => {
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <p style={{ margin: 0, color: '#334155', fontWeight: 700 }}>
+            <p style={{ margin: 0, color: 'var(--text-secondary)', fontWeight: 700 }}>
               {listingSummary.loading
                 ? 'Checking available listings for this event...'
                 : listingSummary.total > 0
@@ -301,7 +291,7 @@ const EventDetailPage = () => {
             </button>
           )}
           {!listingSummary.loading && listingSummary.total === 0 && (
-            <span style={{ color: '#94a3b8', alignSelf: 'center' }}>
+            <span style={{ color: 'var(--text-muted)', alignSelf: 'center' }}>
               Tickets are not listed yet.
             </span>
           )}
@@ -315,7 +305,7 @@ const EventDetailPage = () => {
           </button>
         </div>
       ) : (
-        <p style={{ color: '#94a3b8' }}>This event has ended — resale browsing may still show historical listings.</p>
+        <p style={{ color: 'var(--text-muted)' }}>This event has ended — resale browsing may still show historical listings.</p>
       )}
     </motion.div>
   );

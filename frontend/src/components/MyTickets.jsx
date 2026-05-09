@@ -356,7 +356,7 @@ const MyTickets = ({
           </button>
           <button 
             className="btn btn-secondary"
-            onClick={() => navigate('/events')}
+            onClick={() => navigate('/marketplace/events')}
           >
             <span className="action-icon"><CalendarDays size={16} strokeWidth={1.8} aria-hidden="true" /></span>
             Browse Events

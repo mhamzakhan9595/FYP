@@ -6,6 +6,7 @@ import {
   BarChart3,
   Ticket,
   CalendarDays,
+  CalendarRange,
   Briefcase,
   ShoppingBag,
   QrCode,
@@ -30,20 +31,35 @@ const ProfessionalNavbar = () => {
 
   const navItems = [
     { id: 'dashboard', label: 'Dashboard', icon: BarChart3, path: '/dashboard', roles: ['user', 'organizer', 'admin'] },
-        { id: 'organizer', label: 'Organizer Hub', icon: Briefcase, path: '/organizer', roles: ['organizer', 'admin'] },
+    { id: 'browse-events', label: 'Browse events', icon: CalendarRange, path: '/marketplace/events', roles: ['user', 'organizer', 'admin'] },
+    { id: 'organizer', label: 'Organizer Hub', icon: Briefcase, path: '/organizer', roles: ['organizer', 'admin'] },
     { id: 'organizer-events', label: 'My Events', icon: CalendarDays, path: '/organizer/events', roles: ['organizer', 'admin'] },
     { id: 'tickets', label: 'My Tickets', icon: Ticket, path: '/tickets', roles: ['user', 'organizer', 'admin'] },
-   // { id: 'events', label: 'ALL Events', icon: CalendarDays, path: '/events', roles: ['user', 'organizer', 'admin'] },
-        { id: 'marketplace', label: 'Marketplace', icon: ShoppingBag, path: '/marketplace', roles: ['user', 'organizer', 'admin'] },
-
+    { id: 'marketplace', label: 'Marketplace', icon: ShoppingBag, path: '/marketplace', roles: ['user', 'organizer', 'admin'] },
   ];
 
   const visibleNavItems = navItems.filter((item) => !userRole || item.roles.includes(userRole));
 
   const getActiveTab = () => {
-    const exact = visibleNavItems.find(item => location.pathname === item.path);
+    const p = location.pathname;
+    const exact = visibleNavItems.find((item) => p === item.path);
     if (exact) return exact.id;
-    if (location.pathname.startsWith('/marketplace')) return 'marketplace';
+    if (visibleNavItems.some((i) => i.id === 'browse-events') && (p.startsWith('/marketplace/events') || /^\/marketplace\/event\//.test(p))) {
+      return 'browse-events';
+    }
+    if (visibleNavItems.some((i) => i.id === 'marketplace') && p.startsWith('/marketplace')) return 'marketplace';
+    if (visibleNavItems.some((i) => i.id === 'tickets') && p.startsWith('/tickets')) return 'tickets';
+    if (visibleNavItems.some((i) => i.id === 'organizer-events') && p.startsWith('/organizer/events')) return 'organizer-events';
+    if (
+      visibleNavItems.some((i) => i.id === 'organizer') &&
+      p.startsWith('/organizer') &&
+      !p.startsWith('/organizer/events')
+    ) {
+      return 'organizer';
+    }
+    if (p.startsWith('/analytics')) return 'dashboard';
+    if (p.startsWith('/apply-organizer')) return 'dashboard';
+    if (p.startsWith('/admin')) return 'dashboard';
     return 'dashboard';
   };
 
@@ -124,7 +140,7 @@ const ProfessionalNavbar = () => {
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.95 }}
                   >
-                    <span className={`nav-item-icon icon-chip icon-chip--sm ${item.id.includes('marketplace') ? 'icon-chip--market' : item.id === 'events' || item.id === 'organizer-events' ? 'icon-chip--event' : item.id === 'tickets' ? 'icon-chip--ticket' : item.id === 'organizer' ? 'icon-chip--admin' : ''}`}>
+                    <span className={`nav-item-icon icon-chip icon-chip--sm ${item.id.includes('marketplace') ? 'icon-chip--market' : item.id === 'browse-events' || item.id === 'organizer-events' ? 'icon-chip--event' : item.id === 'tickets' ? 'icon-chip--ticket' : item.id === 'organizer' ? 'icon-chip--admin' : ''}`}>
                       <item.icon size={12} strokeWidth={1.8} aria-hidden="true" />
                     </span>
                     <span className="nav-item-label">{item.label}</span>
@@ -193,7 +209,7 @@ const ProfessionalNavbar = () => {
                     className={`mobile-nav-item ${getActiveTab() === item.id ? 'active' : ''}`}
                     onClick={() => handleTabChange(item.path)}
                   >
-                    <span className={`mobile-nav-icon icon-chip icon-chip--sm ${item.id.includes('marketplace') ? 'icon-chip--market' : item.id === 'events' || item.id === 'organizer-events' ? 'icon-chip--event' : item.id === 'tickets' ? 'icon-chip--ticket' : item.id === 'organizer' ? 'icon-chip--admin' : ''}`}>
+                    <span className={`mobile-nav-icon icon-chip icon-chip--sm ${item.id.includes('marketplace') ? 'icon-chip--market' : item.id === 'browse-events' || item.id === 'organizer-events' ? 'icon-chip--event' : item.id === 'tickets' ? 'icon-chip--ticket' : item.id === 'organizer' ? 'icon-chip--admin' : ''}`}>
                       <item.icon size={12} strokeWidth={1.8} aria-hidden="true" />
                     </span>
                     <span className="mobile-nav-label">{item.label}</span>

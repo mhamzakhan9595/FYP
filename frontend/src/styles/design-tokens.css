@@ -185,6 +185,19 @@ html[data-theme="dark"] {
   --bp-combobox-trigger-bg: linear-gradient(165deg, rgba(15, 23, 42, 0.95), rgba(30, 41, 59, 0.85));
   --bp-combobox-panel-bg: linear-gradient(165deg, rgba(15, 23, 42, 0.98), rgba(30, 41, 59, 0.96));
   --bp-combobox-search-bg: rgba(15, 23, 42, 0.65);
+
+  /* App sidebar — theme-aligned shell */
+  --bp-sidebar-bg: linear-gradient(180deg, #1e1b4b 0%, #0f172a 100%);
+  --bp-sidebar-fg: #f8fafc;
+  --bp-sidebar-muted: rgba(248, 250, 252, 0.72);
+  --bp-sidebar-border: rgba(148, 163, 184, 0.18);
+  --bp-sidebar-user-bg: rgba(255, 255, 255, 0.08);
+  --bp-sidebar-nav-hover: rgba(255, 255, 255, 0.06);
+  --bp-sidebar-nav-active-bg: rgba(99, 102, 241, 0.45);
+  --bp-sidebar-stat-tickets-bg: rgba(99, 102, 241, 0.22);
+  --bp-sidebar-stat-balance-bg: rgba(16, 185, 129, 0.2);
+  --bp-sidebar-logout-bg: rgba(239, 68, 68, 0.18);
+  --bp-sidebar-logout-fg: #fca5a5;
 }
 
 /* ─── Light (premium SaaS / Web3 — not flat admin white) ─── */
@@ -295,6 +308,18 @@ html[data-theme="light"] {
   --mp-surface: rgba(255, 255, 255, 0.78);
   --mp-chrome-bg: rgba(255, 255, 255, 0.82);
   --mp-chrome-title: #0f172a;
+
+  --bp-sidebar-bg: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%);
+  --bp-sidebar-fg: #0f172a;
+  --bp-sidebar-muted: rgba(15, 23, 42, 0.55);
+  --bp-sidebar-border: rgba(99, 102, 241, 0.12);
+  --bp-sidebar-user-bg: rgba(255, 255, 255, 0.85);
+  --bp-sidebar-nav-hover: rgba(99, 102, 241, 0.08);
+  --bp-sidebar-nav-active-bg: rgba(99, 102, 241, 0.22);
+  --bp-sidebar-stat-tickets-bg: rgba(99, 102, 241, 0.12);
+  --bp-sidebar-stat-balance-bg: rgba(16, 185, 129, 0.12);
+  --bp-sidebar-logout-bg: rgba(239, 68, 68, 0.1);
+  --bp-sidebar-logout-fg: #dc2626;
   --mp-chrome-subtitle: #475569;
   --mp-subnav-scrim: linear-gradient(180deg, rgba(248, 250, 252, 0.98) 55%, rgba(248, 250, 252, 0.88) 85%, transparent);
   --mp-back-bg: rgba(99, 102, 241, 0.1);

@@ -72,7 +72,7 @@ const MarketplaceActivity = () => {
   useEffect(() => {
     mergeChrome({
       title: 'Recent activity',
-      subtitle: 'Latest listings from the API — confirm status on the resale screen before you buy',
+      subtitle: 'Latest listings — open Browse tickets to confirm price and availability before you buy',
       backFallback: '/marketplace',
       showBack: false,
       actions: headerActions,
@@ -105,22 +105,29 @@ const MarketplaceActivity = () => {
                   <th>Price</th>
                   <th>Seller</th>
                   <th>Listed</th>
-                  <th>Token</th>
+                  <th>Ref.</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((l) => (
                   <tr  key={`${l.tokenId}-${l.createdAt}`}>
-                    <td style={{ color: '#070707' }}>{l.eventName || '—'}</td>
-                    <td style={{ color: '#070707' }}>{l.eventVenue || '—'}</td>
-                    <td style={{ color: '#010101' }}>{parseFloat(l.price || 0).toFixed(4)} ETH</td>
-                    <td style={{ color: '#070707' }}>{formatAddr(l.seller)}</td>
-                    <td style={{ color: '#070707' }}>
+                    <td style={{ color: 'var(--text-primary)' }}>{l.eventName || '—'}</td>
+                    <td style={{ color: 'var(--text-primary)' }}>{l.eventVenue || '—'}</td>
+                    <td style={{ color: 'var(--text-primary)' }}>{parseFloat(l.price || 0).toFixed(4)} ETH</td>
+                    <td style={{ color: 'var(--text-primary)' }}>{formatAddr(l.seller)}</td>
+                    <td style={{ color: 'var(--text-primary)' }}>
                       {l.createdAt ? new Date(l.createdAt).toLocaleString() : '—'}
                     </td>
                     <td>
-                      <button type="button" className="btn btn-outline" style={{ padding: '2px 8px', fontSize: '0.75rem' }} onClick={() => navigate('/marketplace/browse')}>
-                        #{l.tokenId}
+                      <button
+                        type="button"
+                        className="btn btn-outline"
+                        style={{ padding: '2px 8px', fontSize: '0.75rem' }}
+                        onClick={() =>
+                          navigate(`/marketplace/browse?tokenId=${encodeURIComponent(String(l.tokenId))}`)
+                        }
+                      >
+                        Open
                       </button>
                     </td>
                   </tr>

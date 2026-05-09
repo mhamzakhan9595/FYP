@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo } from "react";
 import { AlertTriangle, CheckCircle2, Moon, Sun, Wallet, XCircle } from "lucide-react";
+import { useTheme } from "../../contexts/ThemeContext";
 import "./animated-sign-in.css";
 
 type AnimatedWalletSignInProps = {
@@ -29,25 +30,12 @@ const AnimatedWalletSignIn: React.FC<AnimatedWalletSignInProps> = ({
   backendStatus = false,
   error = "",
   walletName = "MetaMask",
-  networkLabel = "Hardhat Network (31337 / 0x7A69)",
+  networkLabel = "Use the network your wallet prompts for",
 }) => {
-  const [isDarkMode, setIsDarkMode] = useState(false);
+  const { theme, toggleTheme } = useTheme();
+  const isDarkMode = theme === "dark";
 
   const canConnect = useMemo(() => hasWallet && backendStatus && !loading, [hasWallet, backendStatus, loading]);
-
-  const toggleDarkMode = () => {
-    setIsDarkMode((prev) => {
-      const next = !prev;
-      document.documentElement.classList.toggle("wallet-dark-mode", next);
-      return next;
-    });
-  };
-
-  useEffect(() => {
-    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    setIsDarkMode(prefersDark);
-    document.documentElement.classList.toggle("wallet-dark-mode", prefersDark);
-  }, []);
 
   useEffect(() => {
     const canvas = document.getElementById("wallet-particles") as HTMLCanvasElement | null;
@@ -78,7 +66,9 @@ const AnimatedWalletSignIn: React.FC<AnimatedWalletSignInProps> = ({
         this.size = Math.random() * 2.2 + 0.7;
         this.speedX = (Math.random() - 0.5) * 0.35;
         this.speedY = (Math.random() - 0.5) * 0.35;
-        this.color = isDarkMode ? `rgba(255,255,255,${Math.random() * 0.18})` : `rgba(79,70,229,${Math.random() * 0.16})`;
+        this.color = isDarkMode
+          ? `rgba(255,255,255,${Math.random() * 0.18})`
+          : `rgba(79,70,229,${Math.random() * 0.16})`;
       }
 
       update() {
@@ -122,10 +112,15 @@ const AnimatedWalletSignIn: React.FC<AnimatedWalletSignInProps> = ({
   }, [isDarkMode]);
 
   return (
-    <div className={`wallet-login-container ${isDarkMode ? "dark" : "light"}`}>
+    <div className="wallet-login-container">
       <canvas id="wallet-particles" className="wallet-particles-canvas" />
 
-      <button type="button" className="wallet-theme-toggle" onClick={toggleDarkMode} aria-label="Toggle theme">
+      <button
+        type="button"
+        className="wallet-theme-toggle"
+        onClick={() => toggleTheme()}
+        aria-label={isDarkMode ? "Switch to light theme" : "Switch to dark theme"}
+      >
         {isDarkMode ? <Sun size={18} /> : <Moon size={18} />}
       </button>
 
@@ -142,8 +137,8 @@ const AnimatedWalletSignIn: React.FC<AnimatedWalletSignInProps> = ({
           <div className="wallet-alert warning">
             <AlertTriangle size={16} />
             <div>
-              <strong>Backend Server Unavailable</strong>
-              <p>Please make sure backend is running on port 3001.</p>
+              <strong>Service unavailable</strong>
+              <p>We can&apos;t reach the BlockPass server. Check that the backend is running, then try again.</p>
             </div>
           </div>
         )}
@@ -172,7 +167,7 @@ const AnimatedWalletSignIn: React.FC<AnimatedWalletSignInProps> = ({
         )}
 
         <div className="wallet-requirements">
-          <p>Requirements</p>
+          <p>Before you connect</p>
           <ul>
             <li>
               {hasWallet ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
@@ -184,7 +179,7 @@ const AnimatedWalletSignIn: React.FC<AnimatedWalletSignInProps> = ({
             </li>
             <li>
               {backendStatus ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
-              Backend server running
+              BlockPass server reachable
             </li>
           </ul>
         </div>

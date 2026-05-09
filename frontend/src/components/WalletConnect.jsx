@@ -38,6 +38,11 @@ const WalletConnect = () => {
     }
   };
 
+  const networkLabel =
+    import.meta.env.DEV === true
+      ? 'Local dev: use the network your environment expects (switch in MetaMask if asked)'
+      : 'Use the network your wallet prompts for';
+
   return (
     <motion.div
       initial={{ opacity: 0, scale: 0.9 }}
@@ -56,7 +61,7 @@ const WalletConnect = () => {
         backendStatus={backendStatus}
         error={error}
         walletName="MetaMask"
-        networkLabel="Hardhat Network (31337 / 0x7A69)"
+        networkLabel={networkLabel}
       />
     </motion.div>
   );
