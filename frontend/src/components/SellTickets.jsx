@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { eventsAPI, ticketsAPI } from '../services/api.js';
 import blockchainService, {
@@ -34,12 +34,14 @@ import "../TicketDesignSystem.css";
 import "../ResaleDiscovery.css";
 import ExpandingEventCards from './ui/ExpandingEventCards';
 import ResalePathCard from './ui/ResalePathCard';
+import MarketplaceInsightsPanel from './ui/MarketplaceInsightsPanel';
 
 const SellTickets = ({
   mode = 'chooser', // chooser | upcoming | past | event
 } = {}) => {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const { eventId: routeEventId } = useParams();
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -64,6 +66,7 @@ const SellTickets = ({
   const [selectedEventKey, setSelectedEventKey] = useState('');
   const isEventMode = mode === 'event' && Boolean(routeEventId);
   const isChooserMode = mode === 'chooser';
+  const isMarketplaceRoute = location.pathname.startsWith('/marketplace');
 
   useEffect(() => {
     if (user?.wallet) {
@@ -75,6 +78,7 @@ const SellTickets = ({
   }, [user?.wallet]);
 
   const checkBalance = async () => {
+    if (isMarketplaceRoute) return;
     try {
       const balance = await blockchainService.getRealBalance();
       setRealBalance(balance);
@@ -633,18 +637,20 @@ const SellTickets = ({
       <div className="page-header">
         <div>
           <h2>Sell Tickets</h2>
-          <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <div className="balance-display">
-              <div className="status-dot connected" />
-              Wallet: {formatAddress(user?.wallet)}
-            </div>
-            {realBalance && (
+          {!isMarketplaceRoute && (
+            <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 10 }}>
               <div className="balance-display">
-                <span className="balance-icon"><Wallet size={16} strokeWidth={1.8} aria-hidden="true" /></span>
-                Balance: {realBalance} ETH
+                <div className="status-dot connected" />
+                Wallet: {formatAddress(user?.wallet)}
               </div>
-            )}
-          </div>
+              {realBalance && (
+                <div className="balance-display">
+                  <span className="balance-icon"><Wallet size={16} strokeWidth={1.8} aria-hidden="true" /></span>
+                  Balance: {realBalance} ETH
+                </div>
+              )}
+            </div>
+          )}
         </div>
         <div className="header-actions">
           <button
@@ -687,47 +693,75 @@ const SellTickets = ({
         </div>
       )}
 
-      <div className="resale-discovery-panel card" style={{ marginBottom: 14 }}>
-        <div className="resale-discovery-head">
-          <div>
-            <h3>Resale Discovery Intelligence</h3>
-            <p>{discoveryPanelCopy.description}</p>
-            <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--text-secondary, #64748b)', fontWeight: 500 }}>
-              Scope: {discoveryPanelCopy.titleNote}
-            </p>
-          </div>
-        </div>
-        <div className="resale-discovery-grid">
-          <div className="resale-discovery-card">
-            <p>Available to Sell</p>
-            <strong>{isChooserMode ? stats.available : discoveryStats.available}</strong>
-            <span>
-              {isChooserMode
-                ? 'Owned tickets ready for listing'
-                : 'Ready for listing in this view'}
-            </span>
-          </div>
-          <div className="resale-discovery-card">
-            <p>Currently Listed</p>
-            <strong>{isChooserMode ? stats.listed : discoveryStats.listed}</strong>
-            <span>
-              {isChooserMode
-                ? 'Tickets already on market'
-                : 'Listed in this view'}
-            </span>
-          </div>
-          <div className="resale-discovery-card">
-            <p>{discoveryPanelCopy.thirdLabel}</p>
-            <strong>{discoveryPanelCopy.thirdValue}</strong>
-            <span>{discoveryPanelCopy.thirdHint}</span>
-          </div>
-        </div>
-        <div className="resale-benchmark-actions">
-          <button type="button" className="btn btn-outline" onClick={fetchTickets}>
+      <MarketplaceInsightsPanel
+        title="Resale Discovery Intelligence"
+        subtitle={discoveryPanelCopy.description}
+        badgeText="Live inventory intelligence"
+        headerRight={
+          <button type="button" className="btn btn-outline" onClick={fetchTickets} disabled={selling}>
             <RefreshCw size={14} strokeWidth={1.8} aria-hidden="true" />Refresh
           </button>
-        </div>
-      </div>
+        }
+        primary={{
+          label: 'Scope',
+          value: discoveryPanelCopy.titleNote,
+          sub: 'Selling inventory insights grouped by event timeline.',
+          pill: (
+            <>
+              <Ticket size={14} strokeWidth={1.8} style={{ marginRight: 4 }} aria-hidden="true" />
+              Inventory readiness
+            </>
+          ),
+          footLeft: (
+            <>
+              Available to sell:&nbsp;
+              <strong>{isChooserMode ? stats.available : discoveryStats.available}</strong>
+            </>
+          ),
+          footRight: (
+            <>
+              Listed:&nbsp;<strong>{isChooserMode ? stats.listed : discoveryStats.listed}</strong>
+            </>
+          ),
+        }}
+        miniCards={[
+          {
+            icon: <Ticket size={13} strokeWidth={1.8} aria-hidden="true" />,
+            label: 'Available to sell',
+            value: isChooserMode ? stats.available : discoveryStats.available,
+            meta: isChooserMode ? 'Owned tickets ready for listing' : 'Ready for listing in this view',
+          },
+          {
+            icon: <Wallet size={13} strokeWidth={1.8} aria-hidden="true" />,
+            label: 'Currently listed',
+            value: isChooserMode ? stats.listed : discoveryStats.listed,
+            meta: isChooserMode ? 'Tickets already on market' : 'Listed in this view',
+          },
+          {
+            icon: <BarChart3 size={13} strokeWidth={1.8} aria-hidden="true" />,
+            label: discoveryPanelCopy.thirdLabel,
+            value: discoveryPanelCopy.thirdValue,
+            meta: discoveryPanelCopy.thirdHint,
+          },
+          {
+            icon: <Clock3 size={13} strokeWidth={1.8} aria-hidden="true" />,
+            label: 'View mode',
+            value: mode === 'chooser' ? 'All owned tickets' : mode === 'upcoming' ? 'Upcoming' : mode === 'past' ? 'Past' : 'Event',
+            meta: 'Counts update with your current sell scope.',
+          },
+        ]}
+        footerLeft={
+          <>
+            Scope: <strong>{discoveryPanelCopy.titleNote}</strong>
+          </>
+        }
+        footerRight={
+          <>
+            <span className="resale-insights-footer-chip-dot" />
+            Refresh pulls latest ownership and listing state.
+          </>
+        }
+      />
 
       {isChooserMode ? (
         <div className="resale-discovery-panel card" style={{ marginTop: 14 }}>

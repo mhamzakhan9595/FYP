@@ -1,39 +1,76 @@
 import Listing from '../models/Listing.js';
-import blockchainService from '../services/blockchainService.js';  // CORRECT
+import blockchainService from '../services/blockchainService.js';
 
 // =========================
 // Marketplace Controller (READ-ONLY)
 // =========================
 
-// Get all listings (cache only)
+/**
+ * DB snapshot of marketplace listings only.
+ *
+ * IMPORTANT: Do not RPC-read the chain once per listing here — with many rows the route
+ * runs past client timeouts (axios 10s). Callers such as BrowseListings already refresh
+ * each token on-chain when rendering; GET /listing/:tokenId stays available for detail.
+ *
+ * Opt-in enrichment: GET /marketplace/listings?enrich=true (parallel, capped) for dashboards.
+ */
+const ENRICH_CONCURRENCY = 15;
+
+async function mapWithConcurrency(items, concurrency, mapper) {
+  const out = new Array(items.length);
+  let i = 0;
+  const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (i < items.length) {
+      const idx = i++;
+      out[idx] = await mapper(items[idx], idx);
+    }
+  });
+  await Promise.all(workers);
+  return out;
+}
+
 export const getListings = async (req, res) => {
   try {
-    const { active } = req.query;
+    const { active, enrich } = req.query;
     const filter = active !== undefined ? { active: active === 'true' } : {};
 
     const listings = await Listing.find(filter).sort({ createdAt: -1 });
-    const response = [];
+    let response;
 
-    for (const listing of listings) {
-      let blockchainVerified = null;
-      try {
-        blockchainVerified = await blockchainService.getListing(listing.tokenId);
-      } catch (error) {
-        console.error(`Blockchain read error for listing ${listing.tokenId}:`, error);
-      }
+    const toRow = (listing, blockchainVerified = null) => ({
+      tokenId: listing.tokenId,
+      seller: listing.seller,
+      price: listing.price,
+      maxPrice: listing.maxPrice,
+      active: listing.active,
+      listedAt: listing.listedAt,
+      soldAt: listing.soldAt,
+      cancelledAt: listing.cancelledAt,
+      source: 'cache',
+      blockchainVerified,
+    });
 
-      response.push({
-        tokenId: listing.tokenId,
-        seller: listing.seller,
-        price: listing.price,
-        maxPrice: listing.maxPrice,
-        active: listing.active,
-        listedAt: listing.listedAt,
-        soldAt: listing.soldAt,
-        cancelledAt: listing.cancelledAt,
-        source: 'cache',
-        blockchainVerified
+    const wantEnrich = enrich === 'true' || enrich === '1';
+    const capEnrich = 200;
+
+    if (wantEnrich && listings.length > 0) {
+      const slice = listings.slice(0, capEnrich);
+      response = await mapWithConcurrency(slice, ENRICH_CONCURRENCY, async (listing) => {
+        let blockchainVerified = null;
+        try {
+          blockchainVerified = await blockchainService.getListing(listing.tokenId);
+        } catch (error) {
+          console.error(`Blockchain read error for listing ${listing.tokenId}:`, error.message);
+        }
+        return toRow(listing, blockchainVerified);
       });
+      if (listings.length > capEnrich) {
+        response.push(
+          ...listings.slice(capEnrich).map((l) => toRow(l, null))
+        );
+      }
+    } else {
+      response = listings.map((listing) => toRow(listing, null));
     }
 
     res.json({ success: true, listings: response });

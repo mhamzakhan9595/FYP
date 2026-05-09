@@ -59,9 +59,19 @@ export const ticketsAPI = {
 };
 
 // ── Marketplace ───────────────────────────────────────────────────────────────
+/** Listings payloads can grow large; server must stay fast — see marketplace controller avoid N× RPC per default. */
+const MARKETPLACE_LISTINGS_TIMEOUT_MS = 45000;
+
 export const marketplaceAPI = {
-  getListings:      (active = true) => apiClient.get(CONFIG.api.marketplace.listings, { params: { active } }),
-  getListingDetails: (tokenId)      => apiClient.get(CONFIG.api.marketplace.listing.replace(':tokenId', tokenId)),
+  getListings: (active = true) =>
+    apiClient.get(CONFIG.api.marketplace.listings, {
+      params: { active },
+      timeout: MARKETPLACE_LISTINGS_TIMEOUT_MS,
+    }),
+  getListingDetails: (tokenId) =>
+    apiClient.get(CONFIG.api.marketplace.listing.replace(':tokenId', tokenId), {
+      timeout: MARKETPLACE_LISTINGS_TIMEOUT_MS,
+    }),
 };
 
 // ── QR ────────────────────────────────────────────────────────────────────────

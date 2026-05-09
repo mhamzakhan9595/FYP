@@ -11,12 +11,13 @@ import { motion }      from 'framer-motion';
 import { eventsAPI }   from '../services/api.js';
 import blockchainService from '../services/blockchain.js';
 import { navigateToPrevious } from '../utils/navigation.js';
-import { Search, CalendarDays, Clock3, RefreshCw, ShoppingBag, ArrowLeft } from 'lucide-react';
+import { Search, CalendarDays, Clock3, RefreshCw, ShoppingBag, ArrowLeft, Activity, Archive, BarChart3, Sparkles, TrendingUp } from 'lucide-react';
 import '../AvailableEvents.css';
 import '../Common.css';
 import '../ResaleDiscovery.css';
 import ExpandingEventCards from './ui/ExpandingEventCards';
 import ResalePathCard from './ui/ResalePathCard';
+import MarketplaceInsightsPanel from './ui/MarketplaceInsightsPanel';
 
 const AvailableEvents = ({
   eventDetailBasePath = '/events',
@@ -69,6 +70,7 @@ const AvailableEvents = ({
   };
 
   const checkBalance = async () => {
+    if (isMarketplacePage) return;
     try {
       const balance = await blockchainService.getRealBalance();
       setRealBalance(balance);
@@ -137,21 +139,21 @@ High-premium share: ${highPremiumShare.toFixed(1)}%`;
       <div className="page-header">
         <div className="header-content">
           <h2>{pageTitle}</h2>
-          <div style={{ marginTop: 10, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            {user?.wallet && (
-              <div className="balance-display">
-                <div className="status-dot connected" />
-                Wallet: {formatAddress(user.wallet)}
-              </div>
-            )}
-            {realBalance && (
-              <div className="balance-display">
-                
-                Balance: {realBalance} ETH
-              </div>
-            )}
-              
-          </div>
+          {!isMarketplacePage && (
+            <div style={{ marginTop: 10, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              {user?.wallet && (
+                <div className="balance-display">
+                  <div className="status-dot connected" />
+                  Wallet: {formatAddress(user.wallet)}
+                </div>
+              )}
+              {realBalance && (
+                <div className="balance-display">
+                  Balance: {realBalance} ETH
+                </div>
+              )}
+            </div>
+          )}
         </div>
         <div className="header-actions">
           {isMarketplacePage && (
@@ -168,60 +170,98 @@ High-premium share: ${highPremiumShare.toFixed(1)}%`;
 
       {error && <div className="error-message">{error}</div>}
 
-      <div className="resale-discovery-panel card" style={{ marginBottom: 14 }}>
-        <div className="resale-discovery-head">
-          <div>
-            <h3>Resale Discovery Intelligence</h3>
-            <p>
-              {mode === 'past'
-                ? 'Past-event timeline intelligence and archived market scope.'
-                : mode === 'upcoming'
-                  ? 'Upcoming and ongoing event market scope.'
-                  : 'Event market scope and timeline intelligence.'}
-            </p>
+      <MarketplaceInsightsPanel
+        title="Resale Discovery Intelligence"
+        subtitle={
+          mode === 'past'
+            ? 'Past-event timeline intelligence and archived market scope.'
+            : mode === 'upcoming'
+              ? 'Upcoming and ongoing event market scope.'
+              : 'Event market scope and timeline intelligence.'
+        }
+        badgeText="Event market intelligence"
+        headerRight={
+          <div className="resale-benchmark-actions" style={{ marginTop: 0 }}>
+            <button type="button" className="btn btn-secondary" onClick={() => navigate(eventsBasePath)}>
+              Share view
+            </button>
+            <button type="button" className="btn btn-outline" onClick={handleCopyEventSnapshot}>
+              Copy snapshot
+            </button>
+            <button type="button" className="btn btn-outline" onClick={fetchEvents}>
+              <RefreshCw size={14} strokeWidth={1.8} aria-hidden="true" />Refresh
+            </button>
           </div>
-        </div>
-        <div className="resale-discovery-grid">
-          <div className="resale-discovery-card">
-            <p>All Events</p>
-            <strong>{events.length}</strong>
-            <span>Events in scope</span>
-          </div>
-          <div className="resale-discovery-card">
-            <p>Upcoming / Ongoing</p>
-            <strong>{upcomingCount}</strong>
-            <span>Live and future event inventory</span>
-          </div>
-          <div className="resale-discovery-card">
-            <p>Past Events</p>
-            <strong>{pastCount}</strong>
-            <span>Completed event archive</span>
-          </div>
-          <div className="resale-discovery-card warning">
-            <p>High Premium</p>
-            <strong>0</strong>
-            <span>{highPremiumShare.toFixed(1)}% high-premium share</span>
-          </div>
-          {isOrganizer && myDraftEvents.length > 0 && (
-            <div className="resale-discovery-card">
-              <p>Awaiting Approval</p>
-              <strong>{myDraftEvents.length}</strong>
-              <span>Organizer submissions pending review</span>
-            </div>
-          )}
-        </div>
-        <div className="resale-benchmark-actions">
-          <button type="button" className="btn btn-secondary" onClick={() => navigate(eventsBasePath)}>
-            Share view
-          </button>
-          <button type="button" className="btn btn-outline" onClick={handleCopyEventSnapshot}>
-            Copy snapshot
-          </button>
-          <button type="button" className="btn btn-outline" onClick={fetchEvents}>
-            <RefreshCw size={14} strokeWidth={1.8} aria-hidden="true" />Refresh
-          </button>
-        </div>
-      </div>
+        }
+        primary={{
+          label: 'All Events',
+          value: `${events.length}`,
+          sub: 'Events in scope',
+          pill: (
+            <>
+              <CalendarDays size={14} strokeWidth={1.8} style={{ marginRight: 4 }} aria-hidden="true" />
+              Timeline scope
+            </>
+          ),
+          footLeft: (
+            <>
+              Upcoming / Ongoing:&nbsp;<strong>{upcomingCount}</strong>
+            </>
+          ),
+          footRight: (
+            <>
+              Past:&nbsp;<strong>{pastCount}</strong>
+            </>
+          ),
+        }}
+        miniCards={[
+          {
+            icon: <Activity size={13} strokeWidth={1.8} aria-hidden="true" />,
+            label: 'Upcoming / Ongoing',
+            value: upcomingCount,
+            meta: 'Live and future event inventory',
+          },
+          {
+            icon: <Archive size={13} strokeWidth={1.8} aria-hidden="true" />,
+            label: 'Past Events',
+            value: pastCount,
+            meta: 'Completed event archive',
+          },
+          {
+            icon: <TrendingUp size={13} strokeWidth={1.8} aria-hidden="true" />,
+            label: 'High Premium',
+            value: 0,
+            meta: `${highPremiumShare.toFixed(1)}% high-premium share`,
+          },
+          {
+            icon: <BarChart3 size={13} strokeWidth={1.8} aria-hidden="true" />,
+            label: isOrganizer && myDraftEvents.length > 0 ? 'Awaiting Approval' : 'Market signal',
+            value: isOrganizer && myDraftEvents.length > 0 ? myDraftEvents.length : 'Stable',
+            meta: isOrganizer && myDraftEvents.length > 0
+              ? 'Organizer submissions pending review'
+              : 'No premium volatility flagged in this snapshot.',
+            pill: isOrganizer && myDraftEvents.length > 0 ? <><Sparkles size={12} strokeWidth={1.8} aria-hidden="true" /> Organizer</> : null,
+          },
+        ]}
+        footerLeft={
+          <>
+            View:&nbsp;
+            <strong>
+              {activeFilter === 'upcoming'
+                ? 'Upcoming / Ongoing'
+                : activeFilter === 'past'
+                  ? 'Past Events'
+                  : 'All Events'}
+            </strong>
+          </>
+        }
+        footerRight={
+          <>
+            <span className="resale-insights-footer-chip-dot" />
+            Snapshot actions preserve existing share/copy behavior.
+          </>
+        }
+      />
 
       {/* NEW: Organizer's Pending/Rejected Events section */}
       {isOrganizer && myDraftEvents.length > 0 && (

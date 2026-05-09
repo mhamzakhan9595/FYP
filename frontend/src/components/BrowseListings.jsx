@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { useNavigate, useSearchParams, useParams } from 'react-router-dom';
+import { useNavigate, useSearchParams, useParams, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { eventsAPI, marketplaceAPI, ticketsAPI } from '../services/api.js';
 import blockchainService from '../services/blockchain.js';
@@ -32,6 +32,7 @@ import "../ResaleDiscovery.css";
 import ResaleBenchmarkCard from './ui/ResaleBenchmarkCard';
 import ResalePathCard from './ui/ResalePathCard';
 import ExpandingEventCards from './ui/ExpandingEventCards';
+import MarketplaceInsightsPanel from './ui/MarketplaceInsightsPanel';
 const BrowseListings = ({
   lockedEventId: lockedEventProp,
   myListingsOnly,
@@ -41,6 +42,7 @@ const BrowseListings = ({
 } = {}) => {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const routeParams = useParams();
   const lockedEventId = lockedEventProp ?? routeParams.eventId ?? searchParams.get('eventId') ?? null;
@@ -74,6 +76,7 @@ const BrowseListings = ({
   );
   const isEventResultPage = Boolean(!myListingsOnly && forcedListingType && lockedEventId);
   const isMyListingsEventPage = Boolean(myListingsOnly && lockedEventId);
+  const isMarketplaceRoute = location.pathname.startsWith('/marketplace');
 
   useEffect(() => {
     fetchListings();
@@ -131,6 +134,7 @@ const BrowseListings = ({
   }, [isEventResultPage, forcedListingType, lockedEventId]);
 
   const checkBalance = async () => {
+    if (isMarketplaceRoute) return;
     try {
       if (user?.wallet) {
         const balance = await blockchainService.getRealBalance();
@@ -205,38 +209,50 @@ const BrowseListings = ({
         eventMap[String(event.eventId)] = event;
       });
 
+      const rawListings = listingsResponse.listings || [];
       const verifiedListings = [];
-      for (const listing of listingsResponse.listings || []) {
-        try {
-          const cachedOnChain = listing.blockchainVerified || null;
-          const directOnChain = await blockchainService.getListing(listing.tokenId).catch(() => null);
-          const onChainListing = directOnChain || cachedOnChain;
-          const isActive = Boolean(onChainListing?.active ?? listing.active);
-          if (!isActive) continue;
+      /** Parallel RPC in small chunks so Browse loads quickly after the DB snapshot responds. */
+      const ON_CHAIN_CHUNK = 16;
+      for (let off = 0; off < rawListings.length; off += ON_CHAIN_CHUNK) {
+        const chunk = rawListings.slice(off, off + ON_CHAIN_CHUNK);
+        const batch = await Promise.all(
+          chunk.map(async (listing) => {
+            try {
+              const cachedOnChain = listing.blockchainVerified || null;
+              const directOnChain = await blockchainService.getListing(listing.tokenId).catch(() => null);
+              const onChainListing = directOnChain || cachedOnChain;
+              const isActive = Boolean(onChainListing?.active ?? listing.active);
+              if (!isActive) return null;
 
-          const resolvedEventId =
-            listing.eventId ?? (await blockchainService.getEventId(listing.tokenId).catch(() => null));
-          const eventDetails = eventMap[String(resolvedEventId)] || {};
-          verifiedListings.push({
-            ...listing,
-            eventId: resolvedEventId,
-            eventName: listing.eventName || eventDetails.name || null,
-            eventVenue: listing.eventVenue || eventDetails.venue || null,
-            eventDate: listing.eventDate || eventDetails.date || null,
-            eventOrganizer: eventDetails.organizer || listing.organizer || null,
-            verified: true,
-            onChainData: onChainListing || { active: listing.active },
-          });
-        } catch (error) {
-          console.error(`Error verifying listing ${listing.tokenId}:`, error);
-          if (listing.active) {
-            verifiedListings.push({
-              ...listing,
-              verified: false,
-              onChainData: { active: true },
-            });
-          }
-        }
+              const resolvedEventId =
+                listing.eventId ?? (await blockchainService.getEventId(listing.tokenId).catch(() => null));
+              const eventDetails = eventMap[String(resolvedEventId)] || {};
+              return {
+                ...listing,
+                eventId: resolvedEventId,
+                eventName: listing.eventName || eventDetails.name || null,
+                eventVenue: listing.eventVenue || eventDetails.venue || null,
+                eventDate: listing.eventDate || eventDetails.date || null,
+                eventOrganizer: eventDetails.organizer || listing.organizer || null,
+                verified: true,
+                onChainData: onChainListing || { active: listing.active },
+              };
+            } catch (error) {
+              console.error(`Error verifying listing ${listing.tokenId}:`, error);
+              if (listing.active) {
+                return {
+                  ...listing,
+                  verified: false,
+                  onChainData: { active: true },
+                };
+              }
+              return null;
+            }
+          })
+        );
+        batch.forEach((row) => {
+          if (row != null) verifiedListings.push(row);
+        });
       }
 
       setListings(verifiedListings);
@@ -776,18 +792,20 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
               </button>
             </div>
           )}
-          <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <div className="balance-display">
-              <div className="status-dot connected" />
-              Wallet: {formatAddress(user?.wallet)}
-            </div>
-            {realBalance && (
+          {!isMarketplaceRoute && (
+            <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 10 }}>
               <div className="balance-display">
-                <span className="balance-icon"><Wallet size={16} strokeWidth={1.8} aria-hidden="true" /></span>
-                Balance: {realBalance} ETH
+                <div className="status-dot connected" />
+                Wallet: {formatAddress(user?.wallet)}
               </div>
-            )}
-          </div>
+              {realBalance && (
+                <div className="balance-display">
+                  <span className="balance-icon"><Wallet size={16} strokeWidth={1.8} aria-hidden="true" /></span>
+                  Balance: {realBalance} ETH
+                </div>
+              )}
+            </div>
+          )}
         </div>
         <div className="header-actions">
           <button
@@ -826,47 +844,84 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
       )}
 
       {myListingsOnly && myResaleInsights && (
-        <div className="marketplace-stats-overview card" style={{ marginTop: 14 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, gap: 8, flexWrap: 'wrap' }}>
-            <h3 style={{ margin: 0, fontSize: '1rem', color: '#0f172a' }}>My Resale Insights</h3>
-            <span style={{ fontSize: '0.8rem', color: '#64748b' }}>
-              Personal marketplace performance
-            </span>
-          </div>
-          <div className="stats-grid">
-            <div className="stat-card">
-              <div className="stat-icon"><Wallet size={18} strokeWidth={1.8} aria-hidden="true" /></div>
-              <div className="stat-content">
-                <div className="stat-value">{myResaleInsights.totalValue} ETH</div>
-                <div className="stat-label">Total Listed Value</div>
-              </div>
-            </div>
-            <div className="stat-card">
-              <div className="stat-icon"><Zap size={18} strokeWidth={1.8} aria-hidden="true" /></div>
-              <div className="stat-content">
-                <div className="stat-value">{myResaleInsights.highest} ETH</div>
-                <div className="stat-label">Highest Listing Price</div>
-              </div>
-            </div>
-            <div className="stat-card">
-              <div className="stat-icon"><Store size={18} strokeWidth={1.8} aria-hidden="true" /></div>
-              <div className="stat-content">
-                <div className="stat-value">{myResaleInsights.eventsCount}</div>
-                <div className="stat-label">Events With Listings</div>
-              </div>
-            </div>
-            <div className="stat-card">
-              <div className="stat-icon"><RefreshCw size={18} strokeWidth={1.8} aria-hidden="true" /></div>
-              <div className="stat-content">
-                <div className="stat-value">{myResaleInsights.recentListings}</div>
-                <div className="stat-label">New Listings (7d)</div>
-              </div>
-            </div>
-          </div>
-          <div style={{ marginTop: 10, fontSize: '0.85rem', color: '#475569' }}>
-            Top event by activity: <strong>{myResaleInsights.topEventName}</strong> ({myResaleInsights.topEventCount} listing{myResaleInsights.topEventCount === 1 ? '' : 's'})
-          </div>
-        </div>
+        <MarketplaceInsightsPanel
+          title="My Resale Insights"
+          subtitle="Personal marketplace performance"
+          badgeText="Live on-chain analytics"
+          primary={{
+            label: 'Total listed value',
+            value: `${myResaleInsights.totalValue} ETH`,
+            sub: (
+              <>
+                Highest single listing&nbsp;<strong>{myResaleInsights.highest} ETH</strong>
+              </>
+            ),
+            pill: (
+              <>
+                <Wallet size={14} strokeWidth={1.8} style={{ marginRight: 4 }} aria-hidden="true" />
+                Resale wallet performance
+              </>
+            ),
+            footLeft: (
+              <>
+                Active across <strong>{myResaleInsights.eventsCount}</strong> event
+                {myResaleInsights.eventsCount === 1 ? '' : 's'}
+              </>
+            ),
+            footRight: (
+              <>
+                <RefreshCw size={12} strokeWidth={1.8} style={{ marginRight: 4 }} aria-hidden="true" />
+                {myResaleInsights.recentListings} new listing
+                {myResaleInsights.recentListings === 1 ? '' : 's'} (7d)
+              </>
+            ),
+          }}
+          miniCards={[
+            {
+              icon: <Zap size={13} strokeWidth={1.8} aria-hidden="true" />,
+              label: 'Peak ticket',
+              value: `${myResaleInsights.highest} ETH`,
+              meta: 'Highest current listing price across your resale inventory.',
+            },
+            {
+              icon: <Store size={13} strokeWidth={1.8} aria-hidden="true" />,
+              label: 'Event coverage',
+              value: myResaleInsights.eventsCount,
+              meta: 'Events where you currently have tickets listed for resale.',
+            },
+            {
+              icon: <RefreshCw size={13} strokeWidth={1.8} aria-hidden="true" />,
+              label: 'Weekly flow',
+              value: myResaleInsights.recentListings,
+              meta: 'New listings you created in the last 7 days.',
+            },
+            {
+              icon: <TrendingUp size={13} strokeWidth={1.8} aria-hidden="true" />,
+              label: 'Top event',
+              pill: `${myResaleInsights.topEventCount} listing${myResaleInsights.topEventCount === 1 ? '' : 's'}`,
+              value: myResaleInsights.topEventName || '—',
+              meta: 'Event with the highest listing activity in your wallet.',
+            },
+          ]}
+          footerLeft={
+            <>
+              Top event by activity:&nbsp;
+              <strong>{myResaleInsights.topEventName || 'No active resale events yet'}</strong>
+              {myResaleInsights.topEventCount > 0 && (
+                <>
+                  {' '}
+                  ({myResaleInsights.topEventCount} listing{myResaleInsights.topEventCount === 1 ? '' : 's'})
+                </>
+              )}
+            </>
+          }
+          footerRight={
+            <>
+              <span className="resale-insights-footer-chip-dot" />
+              Resale insights refresh automatically as your listings change.
+            </>
+          }
+        />
       )}
 
       {!myListingsOnly && showSegmentChooser && !lockedEventId && !forcedListingType && (
