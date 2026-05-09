@@ -1,15 +1,14 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useMarketplaceChrome } from '../hooks/useMarketplaceChrome.js';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { eventsAPI, marketplaceAPI } from '../services/api.js';
 import blockchainService from '../services/blockchain.js';
 import { useAuth } from '../contexts/AuthContext';
-import { navigateToPrevious } from '../utils/navigation.js';
 import {
   ShoppingBag,
   ChevronLeft,
   RefreshCw,
-  ArrowLeft,
   ChevronRight,
   Star,
   ArrowRight,
@@ -44,6 +43,9 @@ const EventDetailPage = () => {
 
   const marketplaceContext = location.pathname.startsWith('/marketplace');
   const eventsListPath = marketplaceContext ? '/marketplace/events' : '/events';
+  const { mergeChrome } = useMarketplaceChrome();
+
+  const hardRefresh = useCallback(() => navigate(0), [navigate]);
 
   useEffect(() => {
     let cancelled = false;
@@ -165,32 +167,46 @@ const EventDetailPage = () => {
   const nextImage = () => setCurrentImage((prev) => (prev + 1) % galleryImages.length);
   const prevImage = () => setCurrentImage((prev) => (prev - 1 + galleryImages.length) % galleryImages.length);
 
+  const eventHeaderActions = useMemo(
+    () => (
+      <button type="button" className="btn btn-outline" onClick={hardRefresh}>
+        <RefreshCw size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden />
+        Refresh
+      </button>
+    ),
+    [hardRefresh]
+  );
+
+  useEffect(() => {
+    if (!marketplaceContext || !event) return;
+    mergeChrome({
+      title: event.name,
+      subtitle: `${isPast ? 'Past event' : 'Upcoming'} · ID ${event.eventId}`,
+      backFallback: '/marketplace/events',
+      showBack: true,
+      actions: eventHeaderActions,
+    });
+  }, [marketplaceContext, event, isPast, mergeChrome, eventHeaderActions]);
+
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
-      <div className="page-header">
-        <div>
-          <h2>{event.name}</h2>
-          <p className="page-subtitle" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <span className="status-dot connected" />
-            {isPast ? 'Past event' : 'Upcoming'} · ID {event.eventId}
-          </p>
-        </div>
-        <div className="header-actions">
-          {marketplaceContext && (
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => navigateToPrevious(navigate, '/marketplace/events')}
-            >
-              Back <ArrowLeft size={16} strokeWidth={1.8} style={{ marginLeft: 6 }} />
+      {!marketplaceContext && (
+        <div className="page-header">
+          <div>
+            <h2>{event.name}</h2>
+            <p className="page-subtitle" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span className="status-dot connected" />
+              {isPast ? 'Past event' : 'Upcoming'} · ID {event.eventId}
+            </p>
+          </div>
+          <div className="header-actions">
+            <button type="button" className="btn btn-outline" onClick={hardRefresh}>
+              <RefreshCw size={14} strokeWidth={1.8} style={{ marginRight: 6 }} />
+              Refresh
             </button>
-          )}
-          <button type="button" className="btn btn-outline" onClick={() => navigate(0)}>
-            <RefreshCw size={14} strokeWidth={1.8} style={{ marginRight: 6 }} />
-            Refresh
-          </button>
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="card resale-discovery-panel" style={{ overflow: 'hidden', marginBottom: '1.25rem' }}>
         <div style={{ position: 'relative', minHeight: 320 }}>

@@ -1,0 +1,155 @@
+/**
+ * Default shell chrome for marketplace routes before child pages apply overrides.
+ * @param {string} pathname
+ * @returns {{ title: string, subtitle: string | null, showBack: boolean, backFallback: string, actions: null }}
+ */
+export function defaultChromeForPath(pathname) {
+  const base = {
+    title: 'Marketplace',
+    subtitle: null,
+    showBack: true,
+    backFallback: '/marketplace',
+    actions: null,
+  };
+
+  if (pathname === '/marketplace') {
+    return {
+      ...base,
+      title: '',
+      subtitle: null,
+      backFallback: '/dashboard',
+    };
+  }
+
+  if (pathname === '/marketplace/browse') {
+    return {
+      ...base,
+      title: 'Browse tickets',
+      subtitle: 'Official paths, resale, and filters',
+    };
+  }
+
+  if (pathname.startsWith('/marketplace/browse/official')) {
+    return {
+      ...base,
+      title: 'Official inventory',
+      subtitle: 'Primary listings from organizers',
+      backFallback: '/marketplace/browse',
+    };
+  }
+
+  if (pathname.startsWith('/marketplace/browse/resale')) {
+    return {
+      ...base,
+      title: 'Community resale',
+      subtitle: 'Peer-to-peer verified listings',
+      backFallback: '/marketplace/browse',
+    };
+  }
+
+  if (pathname.startsWith('/marketplace/browse/memories')) {
+    return {
+      ...base,
+      title: 'Past event memories',
+      subtitle: 'Collectible archive inventory',
+      backFallback: '/marketplace/browse',
+    };
+  }
+
+  if (pathname === '/marketplace/my-listings') {
+    return {
+      ...base,
+      title: 'Your listings',
+      subtitle: 'On-chain listings from your wallet',
+    };
+  }
+
+  if (pathname.startsWith('/marketplace/my-listings/event/')) {
+    return {
+      ...base,
+      title: 'Your listings',
+      subtitle: 'Event-scoped inventory',
+      backFallback: '/marketplace/my-listings',
+    };
+  }
+
+  if (pathname === '/marketplace/sell') {
+    return {
+      ...base,
+      title: 'Sell tickets',
+      subtitle: 'Choose timeline, then list inventory',
+    };
+  }
+
+  if (pathname === '/marketplace/sell/upcoming') {
+    return {
+      ...base,
+      title: 'Sell tickets · Upcoming',
+      subtitle: 'Active and upcoming events',
+      backFallback: '/marketplace/sell',
+    };
+  }
+
+  if (pathname === '/marketplace/sell/past') {
+    return {
+      ...base,
+      title: 'Sell tickets · Past',
+      subtitle: 'Archive event inventory',
+      backFallback: '/marketplace/sell',
+    };
+  }
+
+  if (pathname.startsWith('/marketplace/sell/event/')) {
+    return {
+      ...base,
+      title: 'Sell tickets',
+      subtitle: 'Event-scoped listing',
+      backFallback: '/marketplace/sell/upcoming',
+    };
+  }
+
+  if (pathname === '/marketplace/events') {
+    return {
+      ...base,
+      title: 'Discover events',
+      subtitle: 'Browse drops, venues, and resale in one flow',
+    };
+  }
+
+  if (pathname === '/marketplace/events/upcoming') {
+    return {
+      ...base,
+      title: 'Discover events · Upcoming',
+      subtitle: 'Ongoing and future drops',
+      backFallback: '/marketplace/events',
+    };
+  }
+
+  if (pathname === '/marketplace/events/past') {
+    return {
+      ...base,
+      title: 'Discover events · Past',
+      subtitle: 'Archive and memory events',
+      backFallback: '/marketplace/events',
+    };
+  }
+
+  if (/^\/marketplace\/event\/[^/]+$/.test(pathname)) {
+    return {
+      ...base,
+      title: 'Event',
+      subtitle: 'Details and marketplace links',
+      backFallback: '/marketplace/events',
+    };
+  }
+
+  if (pathname === '/marketplace/activity') {
+    return {
+      ...base,
+      title: 'Recent activity',
+      subtitle: 'Latest API listings — confirm on-chain before you buy',
+    };
+  }
+
+  return base;
+}

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   LayoutGrid,
@@ -10,6 +10,8 @@ import {
 } from 'lucide-react';
 import './MarketplaceLayout.css';
 import MarketplaceWalletInfo from './MarketplaceWalletInfo';
+import MarketplaceChromeBar from './MarketplaceChromeBar';
+import { defaultChromeForPath } from '../../utils/marketplaceChromeDefaults.js';
 
 const nav = [
   { to: '/marketplace', end: true, label: 'Hub', icon: LayoutGrid },
@@ -34,6 +36,7 @@ const MarketplaceLayout = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const [chrome, setChrome] = useState(() => defaultChromeForPath(location.pathname));
 
   useEffect(() => {
     if (location.pathname !== '/marketplace') return;
@@ -43,30 +46,43 @@ const MarketplaceLayout = () => {
     }
   }, [location.pathname, searchParams, navigate]);
 
+  useEffect(() => {
+    setChrome(defaultChromeForPath(location.pathname));
+  }, [location.pathname]);
+
+  const mergeChrome = useCallback((patch) => {
+    setChrome((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const outletContext = useMemo(() => ({ mergeChrome }), [mergeChrome]);
+
   return (
     <div className="mp-layout ticket-ui">
       <div className="mp-subnav-wrap">
         <div className="mp-subnav-row">
           <div className="mp-subnav" role="navigation" aria-label="Marketplace sections">
-          {nav.map(({ to, end, label, icon: Icon, isActivePath }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              className={({ isActive }) =>
-                (isActivePath ? isActivePath(location.pathname) : isActive) ? 'active' : ''
-              }
-            >
-              <span className="mp-nav-icon"><Icon size={15} strokeWidth={1.8} aria-hidden /></span>
-              {label}
-            </NavLink>
-          ))}
+            {nav.map(({ to, end, label, icon: Icon, isActivePath }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                className={({ isActive }) =>
+                  (isActivePath ? isActivePath(location.pathname) : isActive) ? 'active' : ''
+                }
+              >
+                <span className="mp-nav-icon">
+                  <Icon size={15} strokeWidth={1.8} aria-hidden />
+                </span>
+                {label}
+              </NavLink>
+            ))}
           </div>
           <MarketplaceWalletInfo />
         </div>
+        <MarketplaceChromeBar chrome={chrome} />
       </div>
 
-      <Outlet />
+      <Outlet context={outletContext} />
     </div>
   );
 };

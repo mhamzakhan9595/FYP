@@ -4,7 +4,6 @@ import { motion } from 'framer-motion';
 import { eventsAPI, marketplaceAPI } from '../../services/api.js';
 import blockchainService from '../../services/blockchain.js';
 import { useAuth } from '../../contexts/AuthContext';
-import { navigateToPrevious } from '../../utils/navigation.js';
 import {
   Sparkles,
   CalendarDays,
@@ -12,7 +11,6 @@ import {
   Store,
   ShieldCheck,
   ArrowRight,
-  ArrowLeft,
   Ticket,
   Zap,
 } from 'lucide-react';
@@ -144,15 +142,6 @@ const MarketplaceHub = () => {
       className="browse-listings-page ticket-ui"
     >
       {error && <div className="error-message" style={{ marginBottom: 16 }}>{error}</div>}
-      <div style={{ marginBottom: 12 }}>
-        <button
-          type="button"
-          className="btn btn-primary"
-          onClick={() => navigateToPrevious(navigate, '/dashboard')}
-        >
-          Back <ArrowLeft size={16} strokeWidth={1.8} style={{ marginLeft: 6 }} />
-        </button>
-      </div>
 
       <section className="mp-hub-hero">
         <div className="mp-hub-hero-inner">

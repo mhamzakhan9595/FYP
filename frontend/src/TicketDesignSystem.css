@@ -1,13 +1,18 @@
-:root {
-  --ticket-surface: rgba(255, 255, 255, 0.92);
-  --ticket-surface-strong: #ffffff;
-  --ticket-border: rgba(99, 102, 241, 0.16);
-  --ticket-border-strong: rgba(99, 102, 241, 0.28);
-  --ticket-shadow: 0 14px 30px -20px rgba(30, 41, 59, 0.55);
-  --ticket-shadow-hover: 0 28px 48px -24px rgba(30, 41, 59, 0.55);
+.ticket-ui {
+  --ticket-surface: var(--bp-ticket-surface);
+  --ticket-surface-strong: var(--bp-ticket-surface-strong);
+  --ticket-border: var(--bp-ticket-border);
+  --ticket-border-strong: var(--bp-ticket-border-strong);
+  --ticket-shadow: var(--shadow-md);
+  --ticket-shadow-hover: var(--shadow-lg);
+  --ticket-glow: radial-gradient(circle at top right, rgba(99, 102, 241, 0.22), transparent 55%);
+  --ticket-grad: linear-gradient(140deg, rgba(99, 102, 241, 0.14), rgba(14, 165, 233, 0.1));
+  --ticket-radius: 1.1rem;
+}
+
+html[data-theme="light"] .ticket-ui {
   --ticket-glow: radial-gradient(circle at top right, rgba(99, 102, 241, 0.2), transparent 55%);
   --ticket-grad: linear-gradient(140deg, rgba(99, 102, 241, 0.11), rgba(14, 165, 233, 0.08));
-  --ticket-radius: 1.1rem;
 }
 
 .ticket-ui .ticket-shell,
@@ -144,8 +149,8 @@
 .ticket-ui .listing-details,
 .ticket-ui .ticket-stats,
 .ticket-ui .ticket-meta {
-  background: rgba(248, 250, 252, 0.85);
-  border: 1px solid rgba(203, 213, 225, 0.65);
+  background: var(--bp-ticket-meta-bg);
+  border: 1px solid var(--bp-ticket-meta-border);
   border-radius: 0.9rem;
   padding: 0.9rem;
 }
@@ -212,8 +217,8 @@
 }
 
 .ticket-ui .listing-event-card {
-  background: rgba(248, 250, 252, 0.9);
-  border: 1px solid rgba(203, 213, 225, 0.6);
+  background: var(--bp-ticket-meta-bg);
+  border: 1px solid var(--bp-ticket-meta-border);
   border-radius: 0.82rem;
   padding: 0.6rem 0.72rem;
 }
@@ -234,7 +239,7 @@
 
 .ticket-ui .listing-event-venue {
   margin: 0.25rem 0 0;
-  color: #475569;
+  color: var(--text-secondary);
   font-size: 0.8rem;
   display: flex;
   align-items: center;
@@ -278,7 +283,7 @@
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #475569;
+  color: var(--text-secondary);
 }
 
 .ticket-ui .sell-ticket-card .price-suggestion {
@@ -288,9 +293,9 @@
   gap: 0.75rem;
   padding: 0.75rem 0.85rem;
   margin-bottom: 0.8rem;
-  border: 1px solid rgba(99, 102, 241, 0.2);
+  border: 1px solid var(--bp-ticket-border);
   border-radius: 0.82rem;
-  background: linear-gradient(140deg, rgba(238, 242, 255, 0.65), rgba(240, 249, 255, 0.75));
+  background: var(--bp-ticket-suggestion-bg);
 }
 
 .ticket-ui .sell-ticket-card .suggestion-copy {
@@ -304,13 +309,13 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
   font-weight: 700;
-  color: #64748b;
+  color: var(--text-tertiary);
 }
 
 .ticket-ui .sell-ticket-card .suggestion-value {
   font-size: 1.02rem;
   font-weight: 800;
-  color: #312e81;
+  color: var(--text-primary);
   line-height: 1.2;
 }
 
@@ -323,14 +328,14 @@
   margin: 0 0 0.7rem;
   padding: 0.55rem 0.75rem;
   border-radius: 0.7rem;
-  background: rgba(241, 245, 249, 0.85);
-  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: var(--surface-secondary);
+  border: 1px solid var(--border-light);
   font-size: 0.82rem;
-  color: #475569;
+  color: var(--text-secondary);
 }
 
 .ticket-ui .sell-ticket-card .price-cap-note strong {
-  color: #1e293b;
+  color: var(--text-primary);
   font-weight: 700;
 }
 
@@ -343,16 +348,16 @@
   height: 46px;
   padding: 0.75rem 3.4rem 0.75rem 0.9rem;
   border-radius: 0.78rem;
-  border: 1px solid rgba(148, 163, 184, 0.45);
-  background: linear-gradient(140deg, rgba(255, 255, 255, 0.96), rgba(248, 250, 252, 0.92));
-  color: #0f172a;
+  border: 1px solid var(--border-medium);
+  background: var(--bp-ticket-input-bg);
+  color: var(--bp-ticket-input-fg);
   font-size: 0.93rem;
   font-weight: 600;
   transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
 }
 
 .ticket-ui .sell-ticket-card .input-with-symbol input::placeholder {
-  color: #94a3b8;
+  color: var(--text-tertiary);
   font-weight: 500;
 }
 
@@ -385,8 +390,8 @@
   transform: translateY(-50%);
   padding: 0.2rem 0.55rem;
   border-radius: 0.55rem;
-  background: rgba(99, 102, 241, 0.1);
-  color: #4338ca;
+  background: var(--primary-50);
+  color: var(--primary-700);
   font-size: 0.74rem;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -395,8 +400,8 @@
 
 .ticket-ui .ticket-qr-panel,
 .ticket-ui .used-notice {
-  background: rgba(241, 245, 249, 0.7);
-  border: 1px solid rgba(203, 213, 225, 0.7);
+  background: var(--bp-ticket-meta-bg);
+  border: 1px solid var(--bp-ticket-meta-border);
   border-radius: 1rem;
   width: 100%;
   padding: 1.2rem;
@@ -405,8 +410,8 @@
 
 .ticket-ui .ticket-empty-state,
 .ticket-ui .empty-state.card {
-  border: 2px dashed rgba(148, 163, 184, 0.45);
-  background: linear-gradient(140deg, rgba(248, 250, 252, 0.95), rgba(239, 246, 255, 0.85));
+  border: 2px dashed var(--border-medium);
+  background: var(--surface-secondary);
 }
 
 .ticket-ui .ticket-skeleton {
@@ -451,5 +456,303 @@
 @media (max-width: 1100px) and (min-width: 769px) {
   .ticket-ui .sell-tickets-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* —— Bulk listing inventory toolbar (Sell Tickets) —— */
+.ticket-ui .bulk-inventory-toolbar {
+  margin-bottom: 14px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1px solid rgba(79, 70, 229, 0.28);
+  background: linear-gradient(145deg, rgba(79, 70, 229, 0.07), rgba(99, 102, 241, 0.04));
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.06);
+}
+
+.ticket-ui .bulk-inventory-toolbar__head {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+@media (min-width: 900px) {
+  .ticket-ui .bulk-inventory-toolbar__head {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+  }
+}
+
+.ticket-ui .bulk-inventory-toolbar__title {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.ticket-ui .bulk-inventory-toolbar__title strong {
+  font-size: 15px;
+  color: #1e293b;
+}
+
+.ticket-ui .bulk-inventory-toolbar__subtitle {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #64748b;
+  max-width: 42rem;
+}
+
+.ticket-ui .bulk-inventory-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.ticket-ui .bulk-inventory-summary__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+}
+
+.ticket-ui .bulk-inventory-summary__chip--primary {
+  color: #312e81;
+  background: rgba(224, 231, 255, 0.9);
+  border-color: rgba(99, 102, 241, 0.35);
+}
+
+.ticket-ui .bulk-inventory-summary__chip--muted {
+  font-weight: 500;
+  color: #64748b;
+  background: rgba(241, 245, 249, 0.95);
+}
+
+.ticket-ui .bulk-inventory-summary__of {
+  font-weight: 500;
+  opacity: 0.85;
+}
+
+.ticket-ui .bulk-inventory-toolbar__grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 768px) {
+  .ticket-ui .bulk-inventory-toolbar__grid {
+    grid-template-columns: minmax(200px, 1fr) minmax(260px, 1.35fr);
+    align-items: start;
+  }
+}
+
+.ticket-ui .bulk-inventory-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ticket-ui .bulk-inventory-field__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.ticket-ui .bulk-inventory-field__error {
+  font-size: 12px;
+  color: #ef4444;
+}
+
+.ticket-ui .bulk-inventory-qty__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ticket-ui .bulk-inventory-qty__input {
+  width: 4.5rem;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.55);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  color: #0f172a;
+  background: #fff;
+}
+
+.ticket-ui .bulk-inventory-qty__input:focus {
+  outline: none;
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+}
+
+.ticket-ui .bulk-inventory-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  background: #fff;
+  color: #334155;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.ticket-ui .bulk-inventory-icon-btn:hover:not(:disabled) {
+  background: #f8fafc;
+  border-color: #6366f1;
+  color: #4338ca;
+}
+
+.ticket-ui .bulk-inventory-icon-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ticket-ui .bulk-inventory-apply-btn {
+  margin-left: auto;
+}
+
+@media (max-width: 480px) {
+  .ticket-ui .bulk-inventory-apply-btn {
+    margin-left: 0;
+    width: 100%;
+  }
+}
+
+.ticket-ui .bulk-inventory-quick-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.ticket-ui .bulk-inventory-quick-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #94a3b8;
+  margin-right: 4px;
+}
+
+.ticket-ui .bulk-inventory-pill {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid rgba(99, 102, 241, 0.35);
+  background: rgba(255, 255, 255, 0.95);
+  color: #4338ca;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+
+.ticket-ui .bulk-inventory-pill:hover:not(:disabled) {
+  background: #eef2ff;
+}
+
+.ticket-ui .bulk-inventory-pill:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.ticket-ui .bulk-inventory-pill:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ticket-ui .bulk-inventory-pill--accent {
+  background: linear-gradient(135deg, #6366f1, #4f46e5);
+  color: #fff;
+  border-color: transparent;
+}
+
+.ticket-ui .bulk-inventory-pill--accent:hover:not(:disabled) {
+  background: linear-gradient(135deg, #4f46e5, #4338ca);
+}
+
+.ticket-ui .bulk-inventory-pill--outline {
+  border-style: dashed;
+  color: #475569;
+  border-color: rgba(100, 116, 139, 0.45);
+}
+
+.ticket-ui .bulk-inventory-toolbar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.ticket-ui .bulk-inventory-list-cta {
+  min-width: 200px;
+}
+
+.ticket-ui .bulk-inventory-toolbar__footnote {
+  margin: 12px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #64748b;
+}
+
+.ticket-ui .bulk-inventory-mobile-bar {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .ticket-ui .bulk-inventory-mobile-bar {
+    display: block;
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    margin: 12px -12px -8px;
+    padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0));
+    background: linear-gradient(180deg, rgba(248, 250, 252, 0), rgba(248, 250, 252, 0.97) 18%);
+    border-top: 1px solid rgba(148, 163, 184, 0.35);
+    backdrop-filter: blur(10px);
+  }
+
+  .ticket-ui .bulk-inventory-mobile-bar__inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    max-width: 100%;
+  }
+
+  .ticket-ui .bulk-inventory-mobile-bar__count {
+    font-size: 13px;
+    font-weight: 600;
+    color: #1e293b;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .ticket-ui .bulk-inventory-mobile-bar__eth {
+    font-weight: 500;
+    color: #64748b;
+  }
+
+  .ticket-ui .bulk-inventory-mobile-bar__cta {
+    flex-shrink: 0;
+    white-space: nowrap;
   }
 }

@@ -1,20 +1,21 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { marketplaceAPI, eventsAPI } from '../../services/api.js';
-import { navigateToPrevious } from '../../utils/navigation.js';
-import { Activity, ArrowLeft, ArrowRight, RefreshCw } from 'lucide-react';
+import { useMarketplaceChrome } from '../../hooks/useMarketplaceChrome.js';
+import { Activity, ArrowRight, RefreshCw } from 'lucide-react';
 import '../../AvailableEvents.css';
 import '../../Common.css';
 import './MarketplaceHub.css';
 
 const MarketplaceActivity = () => {
   const navigate = useNavigate();
+  const { mergeChrome } = useMarketplaceChrome();
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const load = async () => {
+  const load = useCallback(async () => {
     try {
       setLoading(true);
       setError('');
@@ -43,15 +44,40 @@ const MarketplaceActivity = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     load();
-  }, []);
+  }, [load]);
 
   const rows = useMemo(() => listings, [listings]);
 
   const formatAddr = (a) => (a ? `${a.slice(0, 6)}…${a.slice(-4)}` : '—');
+
+  const headerActions = useMemo(
+    () => (
+      <>
+        <button type="button" className="btn btn-outline" onClick={load} disabled={loading}>
+          <RefreshCw size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden />
+          Refresh
+        </button>
+        <button type="button" className="btn btn-primary" onClick={() => navigate('/marketplace/browse')}>
+          Open resale <ArrowRight size={16} strokeWidth={1.8} style={{ marginLeft: 4 }} aria-hidden />
+        </button>
+      </>
+    ),
+    [load, loading, navigate]
+  );
+
+  useEffect(() => {
+    mergeChrome({
+      title: 'Recent activity',
+      subtitle: 'Latest listings from the API — confirm status on the resale screen before you buy',
+      backFallback: '/marketplace',
+      showBack: true,
+      actions: headerActions,
+    });
+  }, [mergeChrome, headerActions]);
 
   return (
     <motion.div
@@ -59,29 +85,6 @@ const MarketplaceActivity = () => {
       animate={{ opacity: 1, y: 0 }}
       className="browse-listings-page ticket-ui"
     >
-      <div className="page-header">
-        <div>
-          <h2>Recent activity</h2>
-          <p className="page-subtitle">Latest listings from the API — confirm status on the resale screen before you buy</p>
-        </div>
-        <div className="header-actions">
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => navigateToPrevious(navigate, '/marketplace')}
-          >
-            Back <ArrowLeft size={16} strokeWidth={1.8} style={{ marginLeft: 6 }} />
-          </button>
-          <button type="button" className="btn btn-outline" onClick={load} disabled={loading}>
-            <RefreshCw size={14} strokeWidth={1.8} style={{ marginRight: 6 }} />
-            Refresh
-          </button>
-          <button type="button" className="btn btn-primary" onClick={() => navigate('/marketplace/browse')}>
-            Open resale <ArrowRight size={16} strokeWidth={1.8} style={{ marginLeft: 4 }} />
-          </button>
-        </div>
-      </div>
-
       {error && <div className="error-message">{error}</div>}
 
       <div className="card mp-activity-card">

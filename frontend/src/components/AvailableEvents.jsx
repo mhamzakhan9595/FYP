@@ -4,14 +4,14 @@
 //   • If organizer is viewing, also shows their own pending/rejected events
 //     with status badges so they can track approval state
 //   • No change to the purchase flow (still routes to marketplace)
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { useMarketplaceChrome } from '../hooks/useMarketplaceChrome.js';
 import { useAuth }     from '../contexts/AuthContext';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { motion }      from 'framer-motion';
 import { eventsAPI }   from '../services/api.js';
 import blockchainService from '../services/blockchain.js';
-import { navigateToPrevious } from '../utils/navigation.js';
-import { Search, CalendarDays, Clock3, RefreshCw, ShoppingBag, ArrowLeft, Activity, Archive, BarChart3, Sparkles, TrendingUp } from 'lucide-react';
+import { Search, CalendarDays, Clock3, RefreshCw, ShoppingBag, Activity, Archive, BarChart3, Sparkles, TrendingUp } from 'lucide-react';
 import '../AvailableEvents.css';
 import '../Common.css';
 import '../ResaleDiscovery.css';
@@ -22,20 +22,44 @@ import MarketplaceInsightsPanel from './ui/MarketplaceInsightsPanel';
 const AvailableEvents = ({
   eventDetailBasePath = '/events',
   pageTitle = 'Available Events',
+  pageSubtitle = null,
   mode = 'chooser',
 } = {}) => {
   const { user, isOrganizer } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const isMarketplacePage = location.pathname.startsWith('/marketplace');
+  const { mergeChrome } = useMarketplaceChrome();
 
-  const [events,  setEvents]  = useState([]);
-  const [myDraftEvents, setMyDraftEvents] = useState([]); // NEW: organizer's pending/rejected
+  const [events, setEvents] = useState([]);
+  const [myDraftEvents, setMyDraftEvents] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error,   setError]   = useState('');
-  const [filter,  setFilter]  = useState('all');
-  const [search,  setSearch]  = useState('');
+  const [error, setError] = useState('');
+  const [filter, setFilter] = useState('all');
+  const [search, setSearch] = useState('');
   const [realBalance, setRealBalance] = useState('');
+
+  const eventsChrome = useMemo(() => {
+    if (!isMarketplacePage) return null;
+    const subtitle =
+      pageSubtitle ||
+      (mode === 'past'
+        ? 'Past-event timeline and archive scope'
+        : mode === 'upcoming'
+          ? 'Upcoming and ongoing market scope'
+          : 'Browse drops, venues, and resale in one flow');
+    return {
+      title: pageTitle,
+      subtitle,
+      backFallback: '/marketplace',
+      showBack: true,
+    };
+  }, [isMarketplacePage, pageTitle, pageSubtitle, mode]);
+
+  useEffect(() => {
+    if (!eventsChrome) return;
+    mergeChrome(eventsChrome);
+  }, [eventsChrome, mergeChrome]);
 
   useEffect(() => { fetchEvents(); }, [user?.wallet]);
   useEffect(() => {
@@ -135,11 +159,10 @@ High-premium share: ${highPremiumShare.toFixed(1)}%`;
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
-      {/* Header */}
-      <div className="page-header">
-        <div className="header-content">
-          <h2>{pageTitle}</h2>
-          {!isMarketplacePage && (
+      {!isMarketplacePage && (
+        <div className="page-header">
+          <div className="header-content">
+            <h2>{pageTitle}</h2>
             <div style={{ marginTop: 10, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
               {user?.wallet && (
                 <div className="balance-display">
@@ -153,20 +176,9 @@ High-premium share: ${highPremiumShare.toFixed(1)}%`;
                 </div>
               )}
             </div>
-          )}
+          </div>
         </div>
-        <div className="header-actions">
-          {isMarketplacePage && (
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => navigateToPrevious(navigate, '/marketplace')}
-            >
-              Back <ArrowLeft size={16} strokeWidth={1.8} style={{ marginLeft: 6 }} />
-            </button>
-          )}
-        </div>
-      </div>
+      )}
 
       {error && <div className="error-message">{error}</div>}
 

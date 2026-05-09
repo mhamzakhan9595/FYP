@@ -44,7 +44,7 @@ function App() {
   return (
     <Router>
       <AuthProvider>
-        <div className="app">
+        <div className="app bp-app-shell">
           <Routes>
 
             {/* ── Public ───────────────────────────────────────── */}

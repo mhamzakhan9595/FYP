@@ -1,19 +1,115 @@
-/* Ticket Economy Hub — layout shell (scoped) */
+/* Ticket Economy Hub — layout shell (tokens: styles/design-tokens.css) */
 .mp-layout {
-  --mp-accent: #a78bfa;
-  --mp-accent-dim: rgba(167, 139, 250, 0.15);
-  --mp-border: rgba(148, 163, 184, 0.2);
-  --mp-surface: rgba(15, 23, 42, 0.55);
+  isolation: isolate;
 }
 
 .mp-subnav-wrap {
   position: sticky;
   top: 0;
   z-index: 5;
-  margin: 0 0 1.25rem;
-  padding: 0.5rem 0;
-  background: linear-gradient(180deg, rgba(15, 23, 42, 0.98) 60%, transparent);
-  backdrop-filter: blur(8px);
+  margin: 0 0 1rem;
+  padding: 0.5rem 0 0.35rem;
+  background: var(--mp-subnav-scrim);
+  backdrop-filter: blur(10px);
+}
+
+/* Shared page chrome (title + back + actions) */
+.mp-chrome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin-top: 0.65rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 12px;
+  border: 1px solid var(--mp-border);
+  background: var(--mp-chrome-bg);
+  backdrop-filter: blur(12px);
+}
+
+.mp-chrome__main {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.mp-chrome__main--compact {
+  align-items: center;
+  flex: 0 1 auto;
+}
+
+.mp-chrome__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+  padding: 0.4rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid var(--mp-back-border);
+  background: var(--mp-back-bg);
+  color: var(--mp-back-color);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.mp-chrome__back:hover {
+  background: var(--mp-back-hover-bg);
+  border-color: var(--mp-back-hover-border);
+}
+
+.mp-chrome__back-spacer {
+  display: none;
+}
+
+.mp-chrome__titles {
+  min-width: 0;
+  flex: 1;
+}
+
+.mp-chrome__title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--mp-chrome-title);
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.mp-chrome__subtitle {
+  margin: 0.2rem 0 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--mp-chrome-subtitle);
+  max-width: 52rem;
+}
+
+.mp-chrome__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  flex: 0 1 auto;
+}
+
+@media (max-width: 640px) {
+  .mp-chrome {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .mp-chrome__actions {
+    justify-content: flex-start;
+  }
+
+  .mp-chrome__title {
+    font-size: 1.05rem;
+  }
 }
 
 .mp-subnav-row {
@@ -31,6 +127,7 @@
   border-radius: 12px;
   border: 1px solid var(--mp-border);
   background: var(--mp-surface);
+  backdrop-filter: blur(10px);
 }
 
 .mp-wallet {
@@ -48,29 +145,29 @@
   border: 1px solid var(--mp-border);
   border-radius: 999px;
   padding: 0.35rem 0.65rem;
-  background: rgba(15, 23, 42, 0.7);
-  color: #cbd5e1;
+  background: var(--mp-pill-bg);
+  color: var(--mp-pill-fg);
   font-size: 0.75rem;
-  box-shadow: 0 8px 18px -14px rgba(59, 130, 246, 0.8);
+  box-shadow: var(--shadow-sm);
 }
 
 .mp-wallet-pill--balance {
   border-color: rgba(99, 102, 241, 0.4);
-  background: linear-gradient(135deg, rgba(30, 41, 59, 0.78), rgba(30, 64, 175, 0.25));
+  background: var(--mp-wallet-balance-bg);
 }
 
 .mp-wallet-icon {
   display: inline-flex;
-  color: #93c5fd;
+  color: var(--mp-wallet-icon-color);
 }
 
 .mp-wallet-label {
-  color: #94a3b8;
+  color: var(--text-tertiary);
   font-weight: 600;
 }
 
 .mp-wallet-value {
-  color: #f8fafc;
+  color: var(--mp-chrome-title);
   font-weight: 700;
 }
 
@@ -82,7 +179,7 @@
   border-radius: 8px;
   font-size: 0.8125rem;
   font-weight: 600;
-  color: #cbd5e1;
+  color: var(--mp-subnav-link);
   text-decoration: none;
   border: 1px solid transparent;
   transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
@@ -90,13 +187,13 @@
 
 .mp-subnav a:hover {
   background: var(--mp-accent-dim);
-  color: #f1f5f9;
+  color: var(--mp-subnav-link-hover);
 }
 
 .mp-subnav a.active {
-  background: rgba(99, 102, 241, 0.25);
-  border-color: rgba(99, 102, 241, 0.45);
-  color: #e0e7ff;
+  background: var(--mp-subnav-active-bg);
+  border-color: var(--mp-subnav-active-border);
+  color: var(--mp-subnav-active-fg);
 }
 
 .mp-subnav a .mp-nav-icon {

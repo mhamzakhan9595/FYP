@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useMarketplaceChrome } from '../hooks/useMarketplaceChrome.js';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -8,7 +9,15 @@ import blockchainService, {
   LEGACY_BULK_LIST_MAX_TICKETS,
 } from '../services/blockchain.js';
 import { sanitizeDecimalInput, isValidEthLikePrice } from '../utils/formValidation.js';
-import { navigateToPrevious } from '../utils/navigation.js';
+import {
+  getOrderedListableTokenIds,
+  selectFirstNTokens,
+  expandSelectionByCount,
+  getPrefixSelectionLength,
+  shrinkSelectionOneFromOrderedEnd,
+  parseQuantityInput,
+  previewBatchTxCount,
+} from '../utils/bulkTicketSelection.js';
 import {
   Wallet,
   ShoppingBag,
@@ -20,12 +29,14 @@ import {
   List,
   TrendingUp,
   Trash2,
-  ArrowLeft,
   Clock3,
   BarChart3,
   CalendarDays,
   Layers,
   Zap,
+  Plus,
+  Minus,
+  Hash,
 } from 'lucide-react';
 import '../EventManagement.css';
 import "../AvailableEvents.css";
@@ -61,12 +72,43 @@ const SellTickets = ({
   const [bulkListConfirmOpen, setBulkListConfirmOpen] = useState(false);
   const [bulkListConfirmData, setBulkListConfirmData] = useState(null);
   const [bulkListConfirmLoading, setBulkListConfirmLoading] = useState(false);
+  const [bulkQtyInput, setBulkQtyInput] = useState('');
   const [eventNameMap, setEventNameMap] = useState({});
   const [eventDetailsMap, setEventDetailsMap] = useState({});
   const [selectedEventKey, setSelectedEventKey] = useState('');
   const isEventMode = mode === 'event' && Boolean(routeEventId);
   const isChooserMode = mode === 'chooser';
   const isMarketplaceRoute = location.pathname.startsWith('/marketplace');
+  const { mergeChrome } = useMarketplaceChrome();
+
+  const sellChrome = useMemo(() => {
+    let title = 'Sell tickets';
+    let subtitle = null;
+    let backFallback = '/marketplace';
+
+    if (isChooserMode) {
+      subtitle = 'Choose timeline to open event inventory';
+    } else if (isEventMode) {
+      title = `Sell tickets · ${eventNameMap[String(routeEventId)] || `Event #${routeEventId}`}`;
+      subtitle = 'List and manage resale for this event';
+      backFallback = '/marketplace/sell/upcoming';
+    } else if (mode === 'upcoming') {
+      title = 'Sell tickets · Upcoming';
+      subtitle = 'Active and upcoming events';
+      backFallback = '/marketplace/sell';
+    } else if (mode === 'past') {
+      title = 'Sell tickets · Past';
+      subtitle = 'Archive event inventory';
+      backFallback = '/marketplace/sell';
+    }
+
+    return { title, subtitle, backFallback, showBack: true };
+  }, [isChooserMode, isEventMode, mode, routeEventId, eventNameMap]);
+
+  useEffect(() => {
+    if (!isMarketplaceRoute) return;
+    mergeChrome(sellChrome);
+  }, [isMarketplaceRoute, sellChrome, mergeChrome]);
 
   useEffect(() => {
     if (user?.wallet) {
@@ -409,6 +451,80 @@ const SellTickets = ({
     );
   };
 
+  const listableOrderedIds = useMemo(
+    () => getOrderedListableTokenIds(listableInView),
+    [listableInView]
+  );
+
+  const bulkSelectedSet = useMemo(() => new Set(bulkSelectedTokenIds), [bulkSelectedTokenIds]);
+
+  const prefixSelectionLen = useMemo(
+    () => getPrefixSelectionLength(listableOrderedIds, bulkSelectedTokenIds),
+    [listableOrderedIds, bulkSelectedTokenIds]
+  );
+
+  const bulkBatchTxPreview = useMemo(
+    () => previewBatchTxCount(MARKETPLACE_MAX_LIST_BATCH, bulkSelectedTokenIds.length),
+    [bulkSelectedTokenIds.length]
+  );
+
+  const bulkEstimatedListingEth = useMemo(() => {
+    if (!bulkPriceInput || bulkPriceError) return null;
+    const p = parseFloat(String(bulkPriceInput).replace(/,/g, ''));
+    if (!Number.isFinite(p) || p < 0) return null;
+    if (bulkSelectedTokenIds.length === 0) return null;
+    return p * bulkSelectedTokenIds.length;
+  }, [bulkPriceInput, bulkPriceError, bulkSelectedTokenIds.length]);
+
+  const applyFirstNCount = useCallback(
+    (n) => {
+      setBulkSelectedTokenIds(selectFirstNTokens(listableOrderedIds, n));
+    },
+    [listableOrderedIds]
+  );
+
+  const applyQtyFromInput = useCallback(() => {
+    const n = parseQuantityInput(bulkQtyInput);
+    if (n === null) return;
+    applyFirstNCount(n);
+  }, [bulkQtyInput, applyFirstNCount]);
+
+  const expandBy = useCallback(
+    (delta) => {
+      setBulkSelectedTokenIds((prev) => expandSelectionByCount(listableOrderedIds, prev, delta));
+    },
+    [listableOrderedIds]
+  );
+
+  const handleQtyStep = useCallback(
+    (dir) => {
+      if (dir > 0) {
+        if (prefixSelectionLen !== null) {
+          applyFirstNCount(Math.min(listableOrderedIds.length, prefixSelectionLen + 1));
+        } else {
+          expandBy(1);
+        }
+      } else if (bulkSelectedTokenIds.length > 0) {
+        if (prefixSelectionLen !== null) {
+          applyFirstNCount(Math.max(0, prefixSelectionLen - 1));
+        } else {
+          setBulkSelectedTokenIds(
+            shrinkSelectionOneFromOrderedEnd(listableOrderedIds, bulkSelectedTokenIds)
+          );
+        }
+      }
+    },
+    [prefixSelectionLen, listableOrderedIds, bulkSelectedTokenIds, applyFirstNCount, expandBy]
+  );
+
+  const selectAllListable = useCallback(() => {
+    setBulkSelectedTokenIds([...listableOrderedIds]);
+  }, [listableOrderedIds]);
+
+  const clearBulkSelection = useCallback(() => {
+    setBulkSelectedTokenIds([]);
+  }, []);
+
   const formatBulkFailureSummary = (arr, heading = '') => {
     const detail = arr
       .slice(0, 5)
@@ -634,10 +750,10 @@ const SellTickets = ({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5 }}
     >
-      <div className="page-header">
-        <div>
-          <h2>Sell Tickets</h2>
-          {!isMarketplaceRoute && (
+      {!isMarketplaceRoute && (
+        <div className="page-header">
+          <div>
+            <h2>Sell Tickets</h2>
             <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 10 }}>
               <div className="balance-display">
                 <div className="status-dot connected" />
@@ -645,23 +761,16 @@ const SellTickets = ({
               </div>
               {realBalance && (
                 <div className="balance-display">
-                  <span className="balance-icon"><Wallet size={16} strokeWidth={1.8} aria-hidden="true" /></span>
+                  <span className="balance-icon">
+                    <Wallet size={16} strokeWidth={1.8} aria-hidden="true" />
+                  </span>
                   Balance: {realBalance} ETH
                 </div>
               )}
             </div>
-          )}
+          </div>
         </div>
-        <div className="header-actions">
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => navigateToPrevious(navigate, '/marketplace')}
-          >
-            Back <ArrowLeft size={16} strokeWidth={1.8} style={{ marginLeft: 6 }} />
-          </button>
-        </div>
-      </div>
+      )}
 
       {error && (
         <div className="error-message">
@@ -921,23 +1030,52 @@ const SellTickets = ({
                   <span className="badge">{isEventMode ? timelineTickets.length : selectedGroup.items.length} tickets</span>
                 </div>
                 {listableInView.length > 0 && (
-                  <div
-                    className="bulk-list-toolbar card"
-                    style={{
-                      marginBottom: 14,
-                      padding: '14px 16px',
-                      borderRadius: 12,
-                      border: '1px solid rgba(79, 70, 229, 0.28)',
-                      background: 'rgba(79, 70, 229, 0.06)',
-                    }}
-                  >
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div className="bulk-list-toolbar card bulk-inventory-toolbar">
+                    <div className="bulk-inventory-toolbar__head">
+                      <div className="bulk-inventory-toolbar__title">
                         <Layers size={18} strokeWidth={1.8} aria-hidden="true" />
-                        <strong style={{ fontSize: 14 }}>Bulk list</strong>
+                        <div>
+                          <strong>Bulk listing · inventory</strong>
+                          <p className="bulk-inventory-toolbar__subtitle">
+                            Choose a quantity, quick range, or fine-tune with checkboxes. Selection is ordered by ticket #
+                            (lowest first).
+                          </p>
+                        </div>
                       </div>
-                      <label style={{ flex: '1 1 180px', display: 'flex', flexDirection: 'column', gap: 4 }}>
-                        <span style={{ fontSize: 12, color: '#64748b' }}>Same price for all selected (ETH)</span>
+                      <div className="bulk-inventory-summary" aria-live="polite">
+                        <span className="bulk-inventory-summary__chip bulk-inventory-summary__chip--primary">
+                          <Hash size={14} strokeWidth={1.8} aria-hidden="true" />
+                          {bulkSelectedTokenIds.length} selected
+                          <span className="bulk-inventory-summary__of">
+                            / {listableOrderedIds.length} listable
+                          </span>
+                        </span>
+                        {prefixSelectionLen === null && bulkSelectedTokenIds.length > 0 && (
+                          <span className="bulk-inventory-summary__chip bulk-inventory-summary__chip--muted">
+                            Custom mix (manual)
+                          </span>
+                        )}
+                        {bulkEstimatedListingEth != null && (
+                          <span className="bulk-inventory-summary__chip" title="Listing price × selected count">
+                            ~{bulkEstimatedListingEth.toLocaleString(undefined, { maximumFractionDigits: 6 })} ETH
+                            exposure
+                          </span>
+                        )}
+                        {bulkSelectedTokenIds.length > 0 && (
+                          <span
+                            className="bulk-inventory-summary__chip"
+                            title={`When batch listing is available, up to ${MARKETPLACE_MAX_LIST_BATCH} tickets per on-chain batch`}
+                          >
+                            ≤{bulkBatchTxPreview} batch{bulkBatchTxPreview === 1 ? '' : 'es'} @{' '}
+                            {MARKETPLACE_MAX_LIST_BATCH}/tx
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="bulk-inventory-toolbar__grid">
+                      <label className="bulk-inventory-field">
+                        <span className="bulk-inventory-field__label">Same price for all selected (ETH)</span>
                         <div className="input-with-symbol">
                           <input
                             type="text"
@@ -952,28 +1090,106 @@ const SellTickets = ({
                           <span className="input-symbol">ETH</span>
                         </div>
                         {bulkPriceError && (
-                          <span style={{ fontSize: 12, color: '#ef4444' }}>{bulkPriceError}</span>
+                          <span className="bulk-inventory-field__error">{bulkPriceError}</span>
                         )}
                       </label>
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-secondary"
-                        onClick={() => setBulkSelectedTokenIds(listableInView.map((t) => t.tokenId))}
-                        disabled={selling || listableInView.length === 0}
-                      >
-                        Select all ({listableInView.length})
-                      </button>
+
+                      <div className="bulk-inventory-field bulk-inventory-qty">
+                        <span className="bulk-inventory-field__label">Select first N tickets (by #)</span>
+                        <div className="bulk-inventory-qty__row">
+                          <button
+                            type="button"
+                            className="bulk-inventory-icon-btn"
+                            onClick={() => handleQtyStep(-1)}
+                            disabled={selling || bulkSelectedTokenIds.length === 0}
+                            aria-label="Decrease selection by one"
+                          >
+                            <Minus size={16} strokeWidth={2} aria-hidden="true" />
+                          </button>
+                          <input
+                            className="bulk-inventory-qty__input"
+                            type="text"
+                            inputMode="numeric"
+                            value={bulkQtyInput}
+                            onChange={(e) => setBulkQtyInput(e.target.value.replace(/[^\d]/g, ''))}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                applyQtyFromInput();
+                              }
+                            }}
+                            placeholder={`max ${listableOrderedIds.length}`}
+                            disabled={selling}
+                            aria-label="Number of tickets to select from the start of inventory"
+                          />
+                          <button
+                            type="button"
+                            className="bulk-inventory-icon-btn"
+                            onClick={() => handleQtyStep(1)}
+                            disabled={selling || bulkSelectedTokenIds.length >= listableOrderedIds.length}
+                            aria-label="Increase selection by one"
+                          >
+                            <Plus size={16} strokeWidth={2} aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-secondary bulk-inventory-apply-btn"
+                            onClick={applyQtyFromInput}
+                            disabled={selling || listableOrderedIds.length === 0}
+                          >
+                            Apply
+                          </button>
+                        </div>
+                        <div className="bulk-inventory-quick-row" role="group" aria-label="Quick select first N">
+                          {[5, 10, 25, 50].map((n) => (
+                            <button
+                              key={n}
+                              type="button"
+                              className="bulk-inventory-pill"
+                              onClick={() => applyFirstNCount(Math.min(n, listableOrderedIds.length))}
+                              disabled={selling || listableOrderedIds.length === 0}
+                            >
+                              First {n}
+                            </button>
+                          ))}
+                          <button
+                            type="button"
+                            className="bulk-inventory-pill bulk-inventory-pill--accent"
+                            onClick={selectAllListable}
+                            disabled={selling || listableOrderedIds.length === 0}
+                          >
+                            Max ({listableOrderedIds.length})
+                          </button>
+                        </div>
+                        <div className="bulk-inventory-quick-row" role="group" aria-label="Add more tickets to selection">
+                          <span className="bulk-inventory-quick-label">Add next</span>
+                          {[5, 10, 25].map((n) => (
+                            <button
+                              key={`add-${n}`}
+                              type="button"
+                              className="bulk-inventory-pill bulk-inventory-pill--outline"
+                              onClick={() => expandBy(n)}
+                              disabled={selling || bulkSelectedTokenIds.length >= listableOrderedIds.length}
+                            >
+                              +{n}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="bulk-inventory-toolbar__actions">
                       <button
                         type="button"
                         className="btn btn-sm btn-outline"
-                        onClick={() => setBulkSelectedTokenIds([])}
+                        onClick={clearBulkSelection}
                         disabled={selling || bulkSelectedTokenIds.length === 0}
                       >
                         Clear selection
                       </button>
                       <button
                         type="button"
-                        className="btn btn-primary"
+                        className="btn btn-primary bulk-inventory-list-cta"
                         onClick={handleBulkListPrepare}
                         disabled={
                           selling ||
@@ -997,18 +1213,19 @@ const SellTickets = ({
                           </>
                         ) : (
                           <>
-                            List {bulkSelectedTokenIds.length} ticket{bulkSelectedTokenIds.length === 1 ? '' : 's'}
+                            Review & list {bulkSelectedTokenIds.length} ticket
+                            {bulkSelectedTokenIds.length === 1 ? '' : 's'}
                           </>
                         )}
                       </button>
                     </div>
-                    <p style={{ margin: '12px 0 0', fontSize: 13, color: '#475569', lineHeight: 1.45 }}>
-                      The marketplace only needs your approval once per wallet (via “approve all” for this NFT contract)
-                      when needed. After you click List, you’ll review estimated network fees (like minting), then
-                      confirm. If your deployed Marketplace supports it, up to {MARKETPLACE_MAX_LIST_BATCH} tickets are
-                      listed per batch. If it does not, bulk listing is only offered for up to {LEGACY_BULK_LIST_MAX_TICKETS}{' '}
-                      tickets (one confirmation each); larger bundles require redeploying Marketplace with batch listing.
-                      Tickets that fail validation are skipped and summarized in the message area.
+
+                    <p className="bulk-inventory-toolbar__footnote">
+                      One marketplace approval covers this NFT collection when required. After you continue, you review
+                      gas like a mint flow. With batch-enabled Marketplace, up to {MARKETPLACE_MAX_LIST_BATCH} tickets
+                      share one on-chain batch; larger picks are split automatically. Without batch listing, only{' '}
+                      {LEGACY_BULK_LIST_MAX_TICKETS} tickets can bulk-list (one confirmation each). Validation failures
+                      are skipped and summarized above.
                     </p>
                   </div>
                 )}
@@ -1030,7 +1247,7 @@ const SellTickets = ({
                       >
                         <input
                           type="checkbox"
-                          checked={bulkSelectedTokenIds.includes(ticket.tokenId)}
+                          checked={bulkSelectedSet.has(ticket.tokenId)}
                           onChange={() => toggleBulkToken(ticket.tokenId)}
                           disabled={selling}
                           aria-label={`Select ticket ${ticket.tokenId} for bulk listing`}
@@ -1274,6 +1491,35 @@ const SellTickets = ({
               </div>
             ))}
                 </div>
+                {listableInView.length > 0 && (
+                  <div className="bulk-inventory-mobile-bar" aria-live="polite">
+                    <div className="bulk-inventory-mobile-bar__inner">
+                      <span className="bulk-inventory-mobile-bar__count">
+                        {bulkSelectedTokenIds.length} selected
+                        {bulkEstimatedListingEth != null && (
+                          <span className="bulk-inventory-mobile-bar__eth">
+                            {' '}
+                            · ~{bulkEstimatedListingEth.toLocaleString(undefined, { maximumFractionDigits: 4 })} ETH
+                          </span>
+                        )}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm bulk-inventory-mobile-bar__cta"
+                        onClick={handleBulkListPrepare}
+                        disabled={
+                          selling ||
+                          bulkListConfirmLoading ||
+                          bulkSelectedTokenIds.length === 0 ||
+                          !bulkPriceInput ||
+                          Boolean(bulkPriceError)
+                        }
+                      >
+                        {bulkListConfirmLoading ? 'Estimating…' : 'Review & list'}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </>
             ) : (
               <div className="card" style={{ padding: '1.1rem', borderRadius: 12, color: '#475569' }}>

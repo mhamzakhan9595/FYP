@@ -1,11 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate, useSearchParams, useParams, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { eventsAPI, marketplaceAPI, ticketsAPI } from '../services/api.js';
 import blockchainService from '../services/blockchain.js';
 import { sanitizeText } from '../utils/formValidation.js';
-import { navigateToPrevious } from '../utils/navigation.js';
+import { useMarketplaceChrome } from '../hooks/useMarketplaceChrome.js';
 import {
   Wallet,
   Store,
@@ -17,7 +17,6 @@ import {
   Trash2,
   ShoppingBag,
   Eye,
-  ArrowLeft,
   ShieldCheck,
   MapPin,
   Sparkles,
@@ -77,6 +76,58 @@ const BrowseListings = ({
   const isEventResultPage = Boolean(!myListingsOnly && forcedListingType && lockedEventId);
   const isMyListingsEventPage = Boolean(myListingsOnly && lockedEventId);
   const isMarketplaceRoute = location.pathname.startsWith('/marketplace');
+  const { mergeChrome } = useMarketplaceChrome();
+
+  const browseChrome = useMemo(() => {
+    let title;
+    let subtitle = null;
+    let backFallback = '/marketplace';
+
+    if (myListingsOnly) {
+      if (lockedEventId) {
+        title = `Your listings${lockedEventTitle ? ` · ${lockedEventTitle}` : ''}`;
+        backFallback = '/marketplace/my-listings';
+      } else {
+        title = 'Your listings';
+      }
+    } else if (pastMemoriesMode) {
+      if (lockedEventId) {
+        title = `Past memories${lockedEventTitle ? ` · ${lockedEventTitle}` : ''}`;
+        backFallback = '/marketplace/browse/memories';
+      } else {
+        title = 'Past event memories';
+        backFallback = '/marketplace/browse';
+      }
+    } else if (lockedEventId) {
+      title = `Buy tickets${lockedEventTitle ? ` · ${lockedEventTitle}` : ''}`;
+      if (forcedListingType === 'official') backFallback = '/marketplace/browse/official';
+      else if (forcedListingType === 'resale') backFallback = '/marketplace/browse/resale';
+      else backFallback = '/marketplace/browse';
+    } else if (forcedListingType === 'official') {
+      title = 'Official inventory';
+      subtitle = 'Primary listings from organizers';
+      backFallback = '/marketplace/browse';
+    } else if (forcedListingType === 'resale') {
+      title = 'Community resale';
+      subtitle = 'Peer-to-peer verified listings';
+      backFallback = '/marketplace/browse';
+    } else {
+      title = 'Browse tickets';
+      subtitle = 'Official paths, resale, and filters';
+    }
+
+    return { title, subtitle, backFallback, showBack: true };
+  }, [
+    myListingsOnly,
+    pastMemoriesMode,
+    lockedEventId,
+    lockedEventTitle,
+    forcedListingType,
+  ]);
+
+  useEffect(() => {
+    mergeChrome(browseChrome);
+  }, [browseChrome, mergeChrome]);
 
   useEffect(() => {
     fetchListings();
@@ -769,30 +820,20 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5 }}
     >
-      <div className="page-header">
-        <div>
-          <h2>
-            {myListingsOnly
-              ? 'Your listings'
-              : pastMemoriesMode
-                ? (lockedEventId
+      {!isMarketplaceRoute && (
+        <div className="page-header">
+          <div>
+            <h2>
+              {myListingsOnly
+                ? 'Your listings'
+                : pastMemoriesMode
+                  ? lockedEventId
                     ? `Past event memory tickets${lockedEventTitle ? `: ${lockedEventTitle}` : ''}`
-                    : 'Past event memory tickets')
-              : lockedEventId
-                ? `Buy tickets${lockedEventTitle ? `: ${lockedEventTitle}` : ''}`
-                : 'Browse tickets'}
-          </h2>
-          {lockedEventId && (
-            <div style={{ marginTop: 8, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                <button type="button" className="btn btn-outline" onClick={() => navigate('/marketplace/browse')}>
-                Clear event filter
-              </button>
-              <button type="button" className="btn btn-outline" onClick={() => navigate(`/marketplace/event/${lockedEventId}`)}>
-                Event details
-              </button>
-            </div>
-          )}
-          {!isMarketplaceRoute && (
+                    : 'Past event memory tickets'
+                  : lockedEventId
+                    ? `Buy tickets${lockedEventTitle ? `: ${lockedEventTitle}` : ''}`
+                    : 'Browse tickets'}
+            </h2>
             <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 10 }}>
               <div className="balance-display">
                 <div className="status-dot connected" />
@@ -800,23 +841,39 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
               </div>
               {realBalance && (
                 <div className="balance-display">
-                  <span className="balance-icon"><Wallet size={16} strokeWidth={1.8} aria-hidden="true" /></span>
+                  <span className="balance-icon">
+                    <Wallet size={16} strokeWidth={1.8} aria-hidden="true" />
+                  </span>
                   Balance: {realBalance} ETH
                 </div>
               )}
             </div>
-          )}
+          </div>
         </div>
-        <div className="header-actions">
+      )}
+
+      {lockedEventId && (
+        <div
+          className="card mp-locked-event-bar"
+          style={{ marginBottom: 12, padding: '10px 14px', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}
+        >
+          <span style={{ fontSize: 13, color: '#475569', fontWeight: 600 }}>Event filter active</span>
           <button
             type="button"
-            className="btn btn-primary"
-            onClick={() => navigateToPrevious(navigate, '/marketplace')}
+            className="btn btn-outline btn-sm"
+            onClick={() => navigate(myListingsOnly ? '/marketplace/my-listings' : '/marketplace/browse')}
           >
-            Back <ArrowLeft size={16} strokeWidth={1.8} style={{ marginLeft: 6 }} />
+            Clear event filter
+          </button>
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            onClick={() => navigate(`/marketplace/event/${lockedEventId}`)}
+          >
+            Event details
           </button>
         </div>
-      </div>
+      )}
 
       {error && <div className="error-message">{error}</div>}
       {success && <div className="success-message">{success}</div>}

@@ -8,10 +8,10 @@ import {
   CalendarDays,
   Briefcase,
   ShoppingBag,
-  Wallet,
   QrCode,
   LogOut,
 } from 'lucide-react';
+import ThemeToggle from './ui/ThemeToggle';
 
 const ProfessionalNavbar = () => {
   const { user, logout, backendStatus, userRole } = useAuth();
@@ -95,18 +95,21 @@ const ProfessionalNavbar = () => {
                 </div>
               </motion.div>
               
-              {/* Mobile Menu Toggle */}
-              <button 
-                className="mobile-menu-toggle"
-                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                aria-label="Toggle menu"
-              >
-                <div className={`hamburger ${mobileMenuOpen ? 'open' : ''}`}>
-                  <span></span>
-                  <span></span>
-                  <span></span>
-                </div>
-              </button>
+              <div className="navbar-brand-actions">
+                <ThemeToggle className="navbar-theme-toggle" />
+                {/* Mobile Menu Toggle */}
+                <button 
+                  className="mobile-menu-toggle"
+                  onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                  aria-label="Toggle menu"
+                >
+                  <div className={`hamburger ${mobileMenuOpen ? 'open' : ''}`}>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                  </div>
+                </button>
+              </div>
             </div>
 
             {/* Desktop Navigation */}
@@ -125,17 +128,11 @@ const ProfessionalNavbar = () => {
                       <item.icon size={12} strokeWidth={1.8} aria-hidden="true" />
                     </span>
                     <span className="nav-item-label">{item.label}</span>
-                    {getActiveTab() === item.id && (
-                      <motion.div 
-                        className="nav-item-indicator"
-                        layoutId="nav-indicator"
-                        initial={false}
-                        transition={{ type: "spring", stiffness: 500, damping: 30 }}
-                      />
-                    )}
                   </motion.button>
                 ))}
               </div>
+
+              <ThemeToggle className="navbar-theme-toggle navbar-theme-toggle--desktop" />
 
               {/* Wallet Section */}
               {user && (
@@ -200,7 +197,6 @@ const ProfessionalNavbar = () => {
                       <item.icon size={12} strokeWidth={1.8} aria-hidden="true" />
                     </span>
                     <span className="mobile-nav-label">{item.label}</span>
-                    {getActiveTab() === item.id && <div className="mobile-nav-indicator" />}
                   </button>
                 ))}
                 
