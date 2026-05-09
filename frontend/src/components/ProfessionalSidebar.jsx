@@ -14,6 +14,7 @@ import {
   ListChecks,
   Wallet,
   ShieldCheck,
+  Banknote,
   LogOut,
   ChevronRight,
   ChevronLeft,
@@ -34,6 +35,7 @@ const ProfessionalSidebar = ({ isCollapsed = false, onToggleCollapse }) => {
     { id: 'analytics', icon: Activity, label: 'Analytics', path: '/analytics', roles: ['organizer', 'admin'] },
     { id: 'events', icon: CalendarDays, label: 'Browse events', path: '/marketplace/events', roles: ['user', 'organizer', 'admin'] },
     { id: 'tickets', icon: Ticket, label: 'My Tickets', path: '/tickets', roles: ['user', 'organizer', 'admin'] },
+    { id: 'refunds', icon: Banknote, label: 'Refunds', path: '/refunds', roles: ['user', 'organizer', 'admin'] },
     { id: 'marketplace', icon: ShoppingBag, label: 'Marketplace', path: '/marketplace', roles: ['user', 'organizer', 'admin'] },
     { id: 'apply-organizer', icon: FileText, label: 'Become Organizer', path: '/apply-organizer', roles: ['user'] },
     { id: 'organizer', icon: Briefcase, label: 'Organizer Hub', path: '/organizer', roles: ['organizer', 'admin'] },
@@ -85,6 +87,7 @@ const ProfessionalSidebar = ({ isCollapsed = false, onToggleCollapse }) => {
     if (menuItems.some((i) => i.id === 'marketplace-sell') && p.startsWith('/marketplace/sell')) return 'marketplace-sell';
     if (menuItems.some((i) => i.id === 'marketplace') && p.startsWith('/marketplace')) return 'marketplace';
     if (menuItems.some((i) => i.id === 'tickets') && p.startsWith('/tickets')) return 'tickets';
+    if (menuItems.some((i) => i.id === 'refunds') && p.startsWith('/refunds')) return 'refunds';
     if (menuItems.some((i) => i.id === 'organizer-events') && p.startsWith('/organizer/events')) return 'organizer-events';
     if (
       menuItems.some((i) => i.id === 'organizer') &&

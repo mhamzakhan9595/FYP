@@ -66,14 +66,18 @@ export const verifyQR = async (req, res) => {
         if (diff !== 0) return res.status(401).json({ error: 'Bad HMAC' });
 
         ticket.$isBlockchainUpdate = true;
-        ticket.isUsed = true; ticket.usedAt = new Date();
+        ticket.isUsed = true;
+        ticket.usedAt = new Date();
+        ticket.ticketState = 'used';
         await ticket.save();
 
         try {
             await blockchainService.markTicketUsed(tokenId);
         } catch (e) {
             ticket.$isBlockchainUpdate = true;
-            ticket.isUsed = false; ticket.usedAt = undefined;
+            ticket.isUsed = false;
+            ticket.usedAt = undefined;
+            ticket.ticketState = 'active';
             await ticket.save();
             console.error('markTicketUsed failed:', e.message);
             return res.status(500).json({ error: 'On-chain finalization failed' });

@@ -9,6 +9,7 @@ import SystemState from '../models/SystemState.js';
 import blockchainService, { provider } from './blockchainService.js';
 import { notifyWallet, notifyMany } from './notificationDispatch.js';
 import { tryAutoDelistAfterEventCancel } from './eventDelistingService.js';
+import { syncTicketsForCancelledEvent } from './refundService.js';
 dotenv.config();
 
 const BATCH_SIZE = 1000;
@@ -311,7 +312,9 @@ async startListening() {
             maxResalePrice: maxResalePrice ? maxResalePrice.toString() : '0',
             isUsed: false,
             resaleCount: 0,
-            createdBlockNumber: event.blockNumber || 0
+            createdBlockNumber: event.blockNumber || 0,
+            ticketState: 'active',
+            refundState: 'none',
         });
 
         await ticket.save();
@@ -478,6 +481,12 @@ async startListening() {
         }
       );
 
+      try {
+        await syncTicketsForCancelledEvent(eventId);
+      } catch (e) {
+        console.error('❌ Refund sync after cancel:', e.message);
+      }
+
       const tickets = await Ticket.find({ eventId }).lean();
       const wallets = new Set();
       if (cancelledBy) wallets.add(cancelledBy);
@@ -504,7 +513,7 @@ async startListening() {
       await notifyMany([...wallets], {
         type: 'event_cancelled',
         title: `Event #${eventId} cancelled on-chain`,
-        body: `This event was cancelled. Tickets are unusable for entry.${delistNote} Refunds are not automatic.`,
+        body: `This event was cancelled. Tickets are unusable for entry.${delistNote} Open Refunds in the app to request a refund if eligible — payouts are processed manually by the organizer.`,
         metadata: { eventId, txHash: event.transactionHash },
       });
 
@@ -552,7 +561,7 @@ async startListening() {
         this.isInitialized = false;
         console.log('🛑 Blockchain listener stopped');
     }
-}
+  }
 }
 
 const blockchainListener = new BlockchainListener();

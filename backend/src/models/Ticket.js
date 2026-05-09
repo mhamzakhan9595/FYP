@@ -52,7 +52,37 @@ const ticketSchema = new mongoose.Schema({
     type: Date,
     default: Date.now,
     index: true
-  }
+  },
+  /** Mirrors product lifecycle for UI (on-chain ownership unchanged). */
+  ticketState: {
+    type: String,
+    enum: ['active', 'used', 'cancelled'],
+    default: 'active',
+    index: true,
+  },
+  /**
+   * Refund / collectible workflow (backend ops; NFT not burned).
+   * collectible_only = proof-only after settlement or ineligible used ticket.
+   */
+  refundState: {
+    type: String,
+    enum: [
+      'none',
+      'refundable',
+      'refund_pending',
+      'refunded',
+      'refund_rejected',
+      'partially_refunded',
+      'collectible_only',
+    ],
+    default: 'none',
+    index: true,
+  },
+  refundLastRecordId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'RefundRecord',
+    default: null,
+  },
 }, {
   timestamps: true
 });
@@ -64,13 +94,16 @@ ticketSchema.pre('save', function(next) {
     return;
   }
   
-  if (this.$isBlockchainUpdate || this.$isCatchUp) {
+  if (this.$isBlockchainUpdate || this.$isCatchUp || this.$isRefundUpdate) {
     next();
     return;
   }
   
   // Check if modified fields are only block-related
-  const allowedFields = ['owner', 'resaleCount', 'isUsed', 'usedAt', 'lastUpdated'];
+  const allowedFields = [
+    'owner', 'resaleCount', 'isUsed', 'usedAt', 'lastUpdated', 'ticketState',
+    'refundState', 'refundLastRecordId',
+  ];
   const modifiedPaths = this.modifiedPaths();
   const isAllowedUpdate = modifiedPaths.every(path => 
     allowedFields.includes(path) || path.startsWith('$')

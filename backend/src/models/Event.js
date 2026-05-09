@@ -107,6 +107,18 @@ const eventSchema = new mongoose.Schema({
   chainLastSyncedAt: {
     type: Date,
   },
+
+  /** Organizer-configurable refund rules (operational; no auto on-chain payout). */
+  refundPolicy: {
+    refundsOpen: { type: Boolean, default: true },
+    includeUsedTickets: { type: Boolean, default: false },
+    /** 10000 = 100% refund guidance for ops */
+    defaultPartialRefundBps: { type: Number, default: 10000, min: 0, max: 10000 },
+    creditsNote: { type: String, default: '', maxlength: 2000 },
+    replacementEventId: { type: Number, default: null },
+    /** Shown on event page / refund exports */
+    compensationMessage: { type: String, default: '', maxlength: 2000 },
+  },
 }, {
   timestamps: true,
 });

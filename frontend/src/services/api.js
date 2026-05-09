@@ -66,6 +66,25 @@ export const supportAPI = {
   submitReport: (payload) => apiClient.post('/support/reports', payload),
 };
 
+/** Operational refunds (backend-tracked; manual payout confirmation). */
+export const refundsAPI = {
+  request: (tokenId, note = '') => apiClient.post('/refunds/request', { tokenId, note }),
+  my: () => apiClient.get('/refunds/my'),
+  getQueue: (eventId, params = {}) => apiClient.get(`/refunds/events/${eventId}/queue`, { params }),
+  patchPolicy: (eventId, body) => apiClient.patch(`/refunds/events/${eventId}/policy`, body),
+  approve: (eventId, recordId, body = {}) =>
+    apiClient.patch(`/refunds/events/${eventId}/records/${recordId}/approve`, body),
+  reject: (eventId, recordId, body = {}) =>
+    apiClient.patch(`/refunds/events/${eventId}/records/${recordId}/reject`, body),
+  recordPayout: (eventId, recordId, body = {}) =>
+    apiClient.patch(`/refunds/events/${eventId}/records/${recordId}/payout`, body),
+  payoutFailed: (eventId, recordId, body = {}) =>
+    apiClient.patch(`/refunds/events/${eventId}/records/${recordId}/payout-failed`, body),
+  batchApprove: (eventId, body) => apiClient.post(`/refunds/events/${eventId}/batch-approve`, body),
+  markCollectibleOnly: (eventId, tokenId) =>
+    apiClient.patch(`/refunds/events/${eventId}/tickets/${tokenId}/collectible-only`),
+};
+
 // ── Tickets ───────────────────────────────────────────────────────────────────
 export const ticketsAPI = {
   getOwnedTickets:     (wallet)   => apiClient.get(CONFIG.api.tickets.owned.replace(':wallet', wallet)),

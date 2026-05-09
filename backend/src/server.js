@@ -15,6 +15,7 @@ import marketplaceRoutes from './routes/marketplace.js';
 import adminRoutes from './routes/admin.js';
 import notificationRoutes from './routes/notifications.js';
 import supportRoutes from './routes/support.js';
+import refundRoutes from './routes/refunds.js';
 import { reconcileTicketBatch } from './services/reconcileFromChain.js';
 import User from './models/User.js';
 import blockchainListener from './services/blockchainListener.js';
@@ -153,6 +154,7 @@ const rl = (windowMs, max, msg) => rateLimit({
     app.use('/api/marketplace', rl(60 * 1000, 100, 'Too many requests'), marketplaceRoutes);
     app.use('/api/notifications', rl(60 * 1000, 120, 'Too many requests'), notificationRoutes);
     app.use('/api/support', rl(60 * 1000, 30, 'Too many requests'), supportRoutes);
+    app.use('/api/refunds', rl(60 * 1000, 120, 'Too many refund requests'), refundRoutes);
     app.use('/api/qr', rl(60 * 1000, 30, 'Too many QR requests'), qrRoutes);
 
     app.get('/api/health', (_req, res) => res.json({ status: 'OK', timestamp: new Date().toISOString() }));

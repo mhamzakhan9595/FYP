@@ -1,12 +1,14 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, XCircle, Clock3, Ban } from 'lucide-react';
 
 /**
  * @param {object} props
  * @param {object} [props.lifecycle] from API enrichEventPayload
  * @param {string} [props.status] DB event status pending|approved|rejected
+ * @param {string|number} [props.eventId] for refund center deep links
  */
-export default function EventLifecycleBanner({ lifecycle, status }) {
+export default function EventLifecycleBanner({ lifecycle, status, eventId }) {
   if (status === 'pending') {
     return (
       <div className="bp-lifecycle-banner bp-lifecycle-banner--pending" role="status">
@@ -51,7 +53,21 @@ export default function EventLifecycleBanner({ lifecycle, status }) {
         <div>
           <strong>Cancelled</strong>
           <p className="bp-lifecycle-banner__sub">
-            {label}. Tickets may be invalid for entry. Listings in marketplace escrow should be cancelled by sellers.
+            {label}. Entry utility is off; your NFT remains as proof of ownership. Escrow listings should be returned.
+            {' '}
+            <Link to="/refunds" style={{ color: 'inherit', textDecoration: 'underline' }}>
+              Open refund center
+            </Link>
+            {eventId != null && (
+              <>
+                {' '}
+                ·{' '}
+                <Link to={`/tickets/event/${eventId}`} style={{ color: 'inherit', textDecoration: 'underline' }}>
+                  Tickets for this event
+                </Link>
+              </>
+            )}
+            . Refunds are processed manually by the organizer (no automatic on-chain payout).
           </p>
         </div>
       </div>

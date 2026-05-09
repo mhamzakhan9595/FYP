@@ -26,6 +26,7 @@ import AdminDashboard        from './components/AdminDashboard';     // NEW
 import AnalyticsDashboard    from './components/AnalyticsDashboard';
 import './App.css';
 import OrganizerApplication from './components/OrganizerApplication';
+import RefundCenter from './components/RefundCenter.jsx';
 
 function LegacyEventDetailRedirect() {
   const { eventId } = useParams();
@@ -97,6 +98,12 @@ function App() {
               <Route path="/tickets/event/:eventId" element={
                 <MainLayout isSidebarCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar}>
                   <MyTickets mode="event" />
+                </MainLayout>
+              } />
+
+              <Route path="/refunds" element={
+                <MainLayout isSidebarCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar}>
+                  <RefundCenter />
                 </MainLayout>
               } />
 

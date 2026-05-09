@@ -38,7 +38,14 @@ const listingSchema = new mongoose.Schema({
   blockchainTxHash: {
     type: String,
     index: true
-  }
+  },
+  /** Operational listing classification (escrow architecture unchanged). */
+  listingState: {
+    type: String,
+    enum: ['buyable', 'auto_delisted', 'stale_escrow', 'refunded', 'permanently_unavailable'],
+    default: 'buyable',
+    index: true,
+  },
 }, {
   timestamps: true
 });

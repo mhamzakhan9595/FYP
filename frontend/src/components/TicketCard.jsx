@@ -35,11 +35,20 @@ const TicketCard = ({ ticket, eventInfo, onRefresh }) => {
   const [loading,    setLoading]    = useState(false);
   const [error,      setError]      = useState('');
 
+  const refundState = ticket.refundState || 'none';
+  const ticketState = ticket.ticketState || 'active';
+  const entryUtilityOff =
+    ticket.isUsed ||
+    ticketState === 'cancelled' ||
+    ['refund_pending', 'refunded', 'partially_refunded', 'collectible_only', 'refund_rejected'].includes(
+      refundState
+    );
+
   useEffect(() => {
-    if (ticket && !ticket.isUsed) {
+    if (ticket && !ticket.isUsed && !entryUtilityOff) {
       fetchQRCode();
     }
-  }, [ticket?.tokenId]);
+  }, [ticket?.tokenId, entryUtilityOff, ticket?.isUsed]);
 
   // FIX (ISSUE-05a+b): Use qrAPI (uses apiClient with absolute URL).
   // FIX (ISSUE-05b): Read `expiresIn` from top-level response, not from qrData.
@@ -98,12 +107,22 @@ const TicketCard = ({ ticket, eventInfo, onRefresh }) => {
       hour: '2-digit', minute: '2-digit',
     });
 
+  const refundBadge =
+    refundState !== 'none'
+      ? refundState.replace(/_/g, ' ').toUpperCase()
+      : null;
+
   return (
     <div className={`card ticket-shell ticket-ui ${ticket.isUsed ? 'ticket-used' : 'ticket-active'}`}>
       {/* Status Badge */}
       <div className={`ticket-status-badge ${ticket.isUsed ? 'used' : 'active'}`}>
-        {ticket.isUsed ? 'USED' : 'ACTIVE'}
+        {ticket.isUsed ? 'USED' : entryUtilityOff && ticketState === 'cancelled' ? 'CANCELLED' : 'ACTIVE'}
       </div>
+      {refundBadge && refundState !== 'none' && (
+        <div className="status-badge listed" style={{ marginTop: 8, display: 'inline-block' }}>
+          Refund: {refundBadge}
+        </div>
+      )}
 
       {/* Header */}
       <div className="ticket-header">
@@ -175,6 +194,14 @@ const TicketCard = ({ ticket, eventInfo, onRefresh }) => {
             </p>
           )}
         </div>
+      ) : entryUtilityOff ? (
+        <div className="ticket-qr-panel used-notice">
+          <div className="empty-icon"><XCircle size={32} strokeWidth={1.8} aria-hidden="true" /></div>
+          <p className="empty-title">Entry not available</p>
+          <p className="empty-description">
+            This event was cancelled or this ticket is in a refund / proof-only state. Your NFT ownership is unchanged.
+          </p>
+        </div>
       ) : (
         <div className="qr-section ticket-qr-panel">
           {loading ? (
@@ -217,7 +244,7 @@ const TicketCard = ({ ticket, eventInfo, onRefresh }) => {
       )}
 
       {/* Action Buttons */}
-      {!ticket.isUsed && (
+      {!ticket.isUsed && !entryUtilityOff && (
         <div className="ticket-actions">
           <button
             className="btn btn-primary"

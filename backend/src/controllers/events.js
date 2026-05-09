@@ -10,6 +10,7 @@ import {
   collectEscrowedListingTokenIdsForEvent,
   MARKETPLACE_MAX_CANCEL_BATCH,
 } from '../services/eventDelistingService.js';
+import { summarizeEventRefunds } from '../services/refundService.js';
 
 const formatEvent = (e, extra = {}) => {
     const o = typeof e.toObject === 'function' ? e.toObject() : e;
@@ -24,6 +25,14 @@ const formatEvent = (e, extra = {}) => {
         chainLifecycle: o.chainLifecycle || 'unknown',
         chainCancelledBy: o.chainCancelledBy || '',
         chainLastSyncedAt: o.chainLastSyncedAt,
+        refundPolicy: o.refundPolicy || {
+            refundsOpen: true,
+            includeUsedTickets: false,
+            defaultPartialRefundBps: 10000,
+            creditsNote: '',
+            replacementEventId: null,
+            compensationMessage: '',
+        },
         ...extra,
     };
 };
@@ -208,11 +217,18 @@ export const getEventOps = async (req, res) => {
             return res.status(403).json({ error: 'Forbidden' });
         }
 
-        const tokenRows = await Ticket.find({ eventId }).select('tokenId isUsed owner').lean();
+        const tokenRows = await Ticket.find({ eventId })
+            .select('tokenId isUsed owner refundState ticketState')
+            .lean();
         const tokenIds = tokenRows.map((r) => r.tokenId);
         const activeListings = tokenIds.length
             ? await Listing.countDocuments({ tokenId: { $in: tokenIds }, active: true })
             : 0;
+
+        let refundSummary = null;
+        try {
+            refundSummary = await summarizeEventRefunds(eventId);
+        } catch { /* ignore */ }
 
         res.json({
             success: true,
@@ -222,6 +238,8 @@ export const getEventOps = async (req, res) => {
                 checkIns: tokenRows.filter((t) => t.isUsed).length,
                 activeListings,
                 uniqueHolders: new Set(tokenRows.map((t) => t.owner)).size,
+                refundSummary,
+                refundableTickets: tokenRows.filter((t) => t.refundState === 'refundable').length,
             },
         });
     } catch (e) {

@@ -9,6 +9,7 @@ import { ShoppingBag, RefreshCw, ArrowRight, ShieldCheck, Ban } from 'lucide-rea
 import EventLifecycleBanner from './EventLifecycleBanner.jsx';
 import CancelEventConfirmModal from './CancelEventConfirmModal.jsx';
 import EventEscrowCleanupPanel from './EventEscrowCleanupPanel.jsx';
+import OrganizerRefundPanel from './OrganizerRefundPanel.jsx';
 import '../AvailableEvents.css';
 import '../Common.css';
 import '../ResaleDiscovery.css';
@@ -280,7 +281,15 @@ const EventDetailPage = () => {
 
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
-      <EventLifecycleBanner lifecycle={event.lifecycle} status={event.status} />
+      <EventLifecycleBanner lifecycle={event.lifecycle} status={event.status} eventId={event.eventId} />
+      {event.refundPolicy?.compensationMessage && (
+        <div className="bp-lifecycle-banner bp-lifecycle-banner--info" role="status" style={{ marginBottom: '0.75rem' }}>
+          <div>
+            <strong>Organizer note</strong>
+            <p className="bp-lifecycle-banner__sub">{event.refundPolicy.compensationMessage}</p>
+          </div>
+        </div>
+      )}
       {event.organizerVerified && (
         <div className="bp-lifecycle-banner bp-lifecycle-banner--ok" role="status" style={{ marginBottom: '0.75rem' }}>
           <ShieldCheck size={18} strokeWidth={1.8} aria-hidden />
@@ -299,6 +308,16 @@ const EventDetailPage = () => {
             onCleanupComplete={() => {
               reloadEventFromApi();
               setListingsTick((t) => t + 1);
+            }}
+          />
+        )}
+
+      {(event.lifecycle?.key === 'cancelled' || event?.chain?.active === false) &&
+        (isOrganizerViewer || isAdmin) && (
+          <OrganizerRefundPanel
+            eventId={event.eventId}
+            onUpdate={() => {
+              reloadEventFromApi();
             }}
           />
         )}

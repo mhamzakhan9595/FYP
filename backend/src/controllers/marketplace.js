@@ -1,5 +1,7 @@
 import Listing from '../models/Listing.js';
+import Ticket from '../models/Ticket.js';
 import blockchainService from '../services/blockchainService.js';
+import { MARKETPLACE_BLOCKED_REFUND_STATES } from '../services/refundService.js';
 
 // =========================
 // Marketplace Controller (READ-ONLY)
@@ -37,6 +39,17 @@ export const getListings = async (req, res) => {
     const listings = await Listing.find(filter).sort({ createdAt: -1 });
     let response;
 
+    const tokenIds = [...new Set(listings.map((l) => l.tokenId))];
+    const blockedRefund = tokenIds.length
+      ? await Ticket.find({
+          tokenId: { $in: tokenIds },
+          refundState: { $in: MARKETPLACE_BLOCKED_REFUND_STATES },
+        })
+          .select('tokenId refundState')
+          .lean()
+      : [];
+    const blockedSet = new Set(blockedRefund.map((t) => t.tokenId));
+
     const toRow = (listing, blockchainVerified = null) => ({
       tokenId: listing.tokenId,
       seller: listing.seller,
@@ -46,12 +59,17 @@ export const getListings = async (req, res) => {
       listedAt: listing.listedAt,
       soldAt: listing.soldAt,
       cancelledAt: listing.cancelledAt,
+      listingState: listing.listingState || 'buyable',
       source: 'cache',
       blockchainVerified,
+      refundBlocked: blockedSet.has(listing.tokenId),
     });
 
     const wantEnrich = enrich === 'true' || enrich === '1';
     const capEnrich = 200;
+
+    const filterRefundBlocked = (rows) =>
+      rows.filter((row) => !row.refundBlocked && row.listingState !== 'refunded' && row.listingState !== 'permanently_unavailable');
 
     if (wantEnrich && listings.length > 0) {
       const slice = listings.slice(0, capEnrich);
@@ -71,6 +89,11 @@ export const getListings = async (req, res) => {
       }
     } else {
       response = listings.map((listing) => toRow(listing, null));
+    }
+
+    const activeFilter = active !== undefined && active === 'true';
+    if (activeFilter) {
+      response = filterRefundBlocked(response);
     }
 
     res.json({ success: true, listings: response });

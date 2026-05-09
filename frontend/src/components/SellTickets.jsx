@@ -247,6 +247,13 @@ const SellTickets = ({
     if (ticket.isUsed) {
       return { ok: false, error: 'Ticket already used.' };
     }
+    const rs = ticket.refundState || 'none';
+    if (['refund_pending', 'refunded', 'partially_refunded', 'collectible_only'].includes(rs)) {
+      return {
+        ok: false,
+        error: 'This ticket cannot be listed (refund or collectible-only state).',
+      };
+    }
     const currentResaleCount = await blockchainService.getResaleCount(ticket.tokenId);
     const maxResales = await blockchainService.getMaxResales(ticket.tokenId);
     if (maxResales === 0) {

@@ -20,6 +20,8 @@ export const getOwnedTickets = async (req, res) => {
       owner: ticket.owner,  // Corrected to use 'owner'
 
       isUsed: ticket.isUsed,
+      ticketState: ticket.ticketState || 'active',
+      refundState: ticket.refundState || 'none',
       resaleCount: ticket.resaleCount,
       maxResales: ticket.maxResales,
       maxResalePrice: ticket.maxResalePrice,
@@ -81,6 +83,8 @@ export const getTicketDetails = async (req, res) => {
         owner: ticket.owner,
         currentOwner: ticket.currentOwner,
         isUsed: ticket.isUsed,
+        ticketState: ticket.ticketState || 'active',
+        refundState: ticket.refundState || 'none',
         resaleCount: ticket.resaleCount,
         maxResales: ticket.maxResales,
         maxResalePrice: ticket.maxResalePrice,

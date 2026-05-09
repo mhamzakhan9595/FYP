@@ -44,6 +44,7 @@ export interface MarketplaceInterface extends Interface {
     nameOrSignature:
       | "MAX_CANCEL_BATCH"
       | "MAX_LIST_BATCH"
+      | "MAX_PRICE_UPDATE_BATCH"
       | "batchCancelListings"
       | "blockPassNFT"
       | "buyTicket"
@@ -65,6 +66,8 @@ export interface MarketplaceInterface extends Interface {
       | "setMarketplaceFee"
       | "transferOwnership"
       | "unpause"
+      | "updateListingPrice"
+      | "updateListingsPricesBatch"
       | "withdraw"
   ): FunctionFragment;
 
@@ -72,6 +75,7 @@ export interface MarketplaceInterface extends Interface {
     nameOrSignatureOrTopic:
       | "EventListingCleanup"
       | "ListingCancelled"
+      | "ListingPriceUpdated"
       | "MarketplaceFeeUpdated"
       | "OwnershipTransferred"
       | "Paused"
@@ -88,6 +92,10 @@ export interface MarketplaceInterface extends Interface {
   ): string;
   encodeFunctionData(
     functionFragment: "MAX_LIST_BATCH",
+    values?: undefined
+  ): string;
+  encodeFunctionData(
+    functionFragment: "MAX_PRICE_UPDATE_BATCH",
     values?: undefined
   ): string;
   encodeFunctionData(
@@ -162,6 +170,14 @@ export interface MarketplaceInterface extends Interface {
     values: [AddressLike]
   ): string;
   encodeFunctionData(functionFragment: "unpause", values?: undefined): string;
+  encodeFunctionData(
+    functionFragment: "updateListingPrice",
+    values: [BigNumberish, BigNumberish]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "updateListingsPricesBatch",
+    values: [BigNumberish[], BigNumberish[]]
+  ): string;
   encodeFunctionData(functionFragment: "withdraw", values?: undefined): string;
 
   decodeFunctionResult(
@@ -170,6 +186,10 @@ export interface MarketplaceInterface extends Interface {
   ): Result;
   decodeFunctionResult(
     functionFragment: "MAX_LIST_BATCH",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "MAX_PRICE_UPDATE_BATCH",
     data: BytesLike
   ): Result;
   decodeFunctionResult(
@@ -226,6 +246,14 @@ export interface MarketplaceInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(functionFragment: "unpause", data: BytesLike): Result;
+  decodeFunctionResult(
+    functionFragment: "updateListingPrice",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "updateListingsPricesBatch",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(functionFragment: "withdraw", data: BytesLike): Result;
 }
 
@@ -257,6 +285,31 @@ export namespace ListingCancelledEvent {
   export interface OutputObject {
     tokenId: bigint;
     seller: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace ListingPriceUpdatedEvent {
+  export type InputTuple = [
+    tokenId: BigNumberish,
+    seller: AddressLike,
+    newPrice: BigNumberish,
+    maxPriceCap: BigNumberish
+  ];
+  export type OutputTuple = [
+    tokenId: bigint,
+    seller: string,
+    newPrice: bigint,
+    maxPriceCap: bigint
+  ];
+  export interface OutputObject {
+    tokenId: bigint;
+    seller: string;
+    newPrice: bigint;
+    maxPriceCap: bigint;
   }
   export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
   export type Filter = TypedDeferredTopicFilter<Event>;
@@ -443,6 +496,8 @@ export interface Marketplace extends BaseContract {
 
   MAX_LIST_BATCH: TypedContractMethod<[], [bigint], "view">;
 
+  MAX_PRICE_UPDATE_BATCH: TypedContractMethod<[], [bigint], "view">;
+
   batchCancelListings: TypedContractMethod<
     [tokenIds: BigNumberish[]],
     [void],
@@ -540,6 +595,18 @@ export interface Marketplace extends BaseContract {
 
   unpause: TypedContractMethod<[], [void], "nonpayable">;
 
+  updateListingPrice: TypedContractMethod<
+    [tokenId: BigNumberish, newPrice: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
+
+  updateListingsPricesBatch: TypedContractMethod<
+    [tokenIds: BigNumberish[], newPrices: BigNumberish[]],
+    [void],
+    "nonpayable"
+  >;
+
   withdraw: TypedContractMethod<[], [void], "nonpayable">;
 
   getFunction<T extends ContractMethod = ContractMethod>(
@@ -551,6 +618,9 @@ export interface Marketplace extends BaseContract {
   ): TypedContractMethod<[], [bigint], "view">;
   getFunction(
     nameOrSignature: "MAX_LIST_BATCH"
+  ): TypedContractMethod<[], [bigint], "view">;
+  getFunction(
+    nameOrSignature: "MAX_PRICE_UPDATE_BATCH"
   ): TypedContractMethod<[], [bigint], "view">;
   getFunction(
     nameOrSignature: "batchCancelListings"
@@ -651,6 +721,20 @@ export interface Marketplace extends BaseContract {
     nameOrSignature: "unpause"
   ): TypedContractMethod<[], [void], "nonpayable">;
   getFunction(
+    nameOrSignature: "updateListingPrice"
+  ): TypedContractMethod<
+    [tokenId: BigNumberish, newPrice: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
+  getFunction(
+    nameOrSignature: "updateListingsPricesBatch"
+  ): TypedContractMethod<
+    [tokenIds: BigNumberish[], newPrices: BigNumberish[]],
+    [void],
+    "nonpayable"
+  >;
+  getFunction(
     nameOrSignature: "withdraw"
   ): TypedContractMethod<[], [void], "nonpayable">;
 
@@ -667,6 +751,13 @@ export interface Marketplace extends BaseContract {
     ListingCancelledEvent.InputTuple,
     ListingCancelledEvent.OutputTuple,
     ListingCancelledEvent.OutputObject
+  >;
+  getEvent(
+    key: "ListingPriceUpdated"
+  ): TypedContractEvent<
+    ListingPriceUpdatedEvent.InputTuple,
+    ListingPriceUpdatedEvent.OutputTuple,
+    ListingPriceUpdatedEvent.OutputObject
   >;
   getEvent(
     key: "MarketplaceFeeUpdated"
@@ -746,6 +837,17 @@ export interface Marketplace extends BaseContract {
       ListingCancelledEvent.InputTuple,
       ListingCancelledEvent.OutputTuple,
       ListingCancelledEvent.OutputObject
+    >;
+
+    "ListingPriceUpdated(uint256,address,uint256,uint256)": TypedContractEvent<
+      ListingPriceUpdatedEvent.InputTuple,
+      ListingPriceUpdatedEvent.OutputTuple,
+      ListingPriceUpdatedEvent.OutputObject
+    >;
+    ListingPriceUpdated: TypedContractEvent<
+      ListingPriceUpdatedEvent.InputTuple,
+      ListingPriceUpdatedEvent.OutputTuple,
+      ListingPriceUpdatedEvent.OutputObject
     >;
 
     "MarketplaceFeeUpdated(uint256,uint256)": TypedContractEvent<
