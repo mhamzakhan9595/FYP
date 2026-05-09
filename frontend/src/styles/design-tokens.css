@@ -167,6 +167,24 @@ html[data-theme="dark"] {
   --bp-ticket-suggestion-bg: linear-gradient(140deg, rgba(79, 70, 229, 0.18), rgba(14, 165, 233, 0.1));
   --bp-dashboard-header-glass: linear-gradient(140deg, rgba(30, 41, 59, 0.75), rgba(15, 23, 42, 0.65));
   --bp-dashboard-header-border: rgba(148, 163, 184, 0.25);
+
+  /* Workspace / organizer forms — theme-aware surfaces */
+  --bp-workspace-form-card-bg: linear-gradient(160deg, rgba(15, 23, 42, 0.98), rgba(30, 41, 59, 0.96));
+  --bp-workspace-form-card-fg: var(--text-primary);
+  --bp-workspace-form-card-heading: var(--text-primary);
+  --bp-workspace-form-muted: var(--text-tertiary);
+  --bp-workspace-tabs-bg: rgba(30, 41, 59, 0.72);
+  --bp-workspace-tabs-border: rgba(148, 163, 184, 0.28);
+  --bp-workspace-tab-inactive-bg: rgba(51, 65, 85, 0.85);
+  --bp-workspace-tab-inactive-fg: var(--text-secondary);
+  --bp-workspace-tab-active-fg: var(--text-on-gradient);
+  --bp-form-input-bg: rgba(15, 23, 42, 0.72);
+  --bp-form-input-border: rgba(148, 163, 184, 0.38);
+  --bp-form-input-fg: var(--text-primary);
+  --bp-form-select-option-bg: rgba(15, 23, 42, 0.98);
+  --bp-combobox-trigger-bg: linear-gradient(165deg, rgba(15, 23, 42, 0.95), rgba(30, 41, 59, 0.85));
+  --bp-combobox-panel-bg: linear-gradient(165deg, rgba(15, 23, 42, 0.98), rgba(30, 41, 59, 0.96));
+  --bp-combobox-search-bg: rgba(15, 23, 42, 0.65);
 }
 
 /* ─── Light (premium SaaS / Web3 — not flat admin white) ─── */
@@ -305,6 +323,23 @@ html[data-theme="light"] {
   --bp-ticket-suggestion-bg: linear-gradient(140deg, rgba(238, 242, 255, 0.65), rgba(240, 249, 255, 0.75));
   --bp-dashboard-header-glass: linear-gradient(140deg, rgba(255, 255, 255, 0.88), rgba(241, 245, 249, 0.72));
   --bp-dashboard-header-border: rgba(148, 163, 184, 0.28);
+
+  --bp-workspace-form-card-bg: var(--surface-primary);
+  --bp-workspace-form-card-fg: var(--text-primary);
+  --bp-workspace-form-card-heading: var(--text-primary);
+  --bp-workspace-form-muted: var(--text-tertiary);
+  --bp-workspace-tabs-bg: rgba(241, 245, 249, 0.92);
+  --bp-workspace-tabs-border: var(--border-light);
+  --bp-workspace-tab-inactive-bg: rgba(255, 255, 255, 0.85);
+  --bp-workspace-tab-inactive-fg: var(--text-secondary);
+  --bp-workspace-tab-active-fg: var(--text-on-gradient);
+  --bp-form-input-bg: var(--surface-elevated);
+  --bp-form-input-border: var(--border-medium);
+  --bp-form-input-fg: var(--text-primary);
+  --bp-form-select-option-bg: var(--surface-elevated);
+  --bp-combobox-trigger-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.98), rgba(248, 250, 252, 0.92));
+  --bp-combobox-panel-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.99), rgba(241, 245, 249, 0.96));
+  --bp-combobox-search-bg: rgba(248, 250, 252, 0.95);
 }
 
 html {

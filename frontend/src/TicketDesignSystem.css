@@ -15,6 +15,13 @@ html[data-theme="light"] .ticket-ui {
   --ticket-grad: linear-gradient(140deg, rgba(99, 102, 241, 0.11), rgba(14, 165, 233, 0.08));
 }
 
+.ticket-ui .ticket-ui-hint {
+  margin: 0 0 14px;
+  color: var(--text-tertiary);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
 .ticket-ui .ticket-shell,
 .ticket-ui .listing-card,
 .ticket-ui .sell-ticket-card {
@@ -502,14 +509,14 @@ html[data-theme="dark"] .ticket-ui .ticket-price-value {
 
 .ticket-ui .bulk-inventory-toolbar__title strong {
   font-size: 15px;
-  color: #1e293b;
+  color: var(--text-primary);
 }
 
 .ticket-ui .bulk-inventory-toolbar__subtitle {
   margin: 4px 0 0;
   font-size: 12px;
   line-height: 1.45;
-  color: #64748b;
+  color: var(--text-tertiary);
   max-width: 42rem;
 }
 
@@ -750,14 +757,14 @@ html[data-theme="dark"] .ticket-ui .ticket-price-value {
   .ticket-ui .bulk-inventory-mobile-bar__count {
     font-size: 13px;
     font-weight: 600;
-    color: #1e293b;
+    color: var(--text-primary);
     min-width: 0;
     flex: 1;
   }
 
   .ticket-ui .bulk-inventory-mobile-bar__eth {
     font-weight: 500;
-    color: #64748b;
+    color: var(--text-tertiary);
   }
 
   .ticket-ui .bulk-inventory-mobile-bar__cta {

@@ -1,5 +1,6 @@
 /**
  * Default shell chrome for marketplace routes before child pages apply overrides.
+ * Top-level hub sections hide Back (subnav + browser history suffice); nested scopes show Back.
  * @param {string} pathname
  * @returns {{ title: string, subtitle: string | null, showBack: boolean, backFallback: string, actions: null }}
  */
@@ -7,7 +8,7 @@ export function defaultChromeForPath(pathname) {
   const base = {
     title: 'Marketplace',
     subtitle: null,
-    showBack: true,
+    showBack: false,
     backFallback: '/marketplace',
     actions: null,
   };
@@ -35,6 +36,7 @@ export function defaultChromeForPath(pathname) {
       title: 'Official inventory',
       subtitle: 'Primary listings from organizers',
       backFallback: '/marketplace/browse',
+      showBack: true,
     };
   }
 
@@ -44,6 +46,7 @@ export function defaultChromeForPath(pathname) {
       title: 'Community resale',
       subtitle: 'Peer-to-peer verified listings',
       backFallback: '/marketplace/browse',
+      showBack: true,
     };
   }
 
@@ -53,6 +56,7 @@ export function defaultChromeForPath(pathname) {
       title: 'Past event memories',
       subtitle: 'Collectible archive inventory',
       backFallback: '/marketplace/browse',
+      showBack: true,
     };
   }
 
@@ -70,6 +74,7 @@ export function defaultChromeForPath(pathname) {
       title: 'Your listings',
       subtitle: 'Event-scoped inventory',
       backFallback: '/marketplace/my-listings',
+      showBack: true,
     };
   }
 
@@ -87,6 +92,7 @@ export function defaultChromeForPath(pathname) {
       title: 'Sell tickets · Upcoming',
       subtitle: 'Active and upcoming events',
       backFallback: '/marketplace/sell',
+      showBack: true,
     };
   }
 
@@ -96,6 +102,7 @@ export function defaultChromeForPath(pathname) {
       title: 'Sell tickets · Past',
       subtitle: 'Archive event inventory',
       backFallback: '/marketplace/sell',
+      showBack: true,
     };
   }
 
@@ -105,6 +112,7 @@ export function defaultChromeForPath(pathname) {
       title: 'Sell tickets',
       subtitle: 'Event-scoped listing',
       backFallback: '/marketplace/sell/upcoming',
+      showBack: true,
     };
   }
 
@@ -122,6 +130,7 @@ export function defaultChromeForPath(pathname) {
       title: 'Discover events · Upcoming',
       subtitle: 'Ongoing and future drops',
       backFallback: '/marketplace/events',
+      showBack: true,
     };
   }
 
@@ -131,6 +140,7 @@ export function defaultChromeForPath(pathname) {
       title: 'Discover events · Past',
       subtitle: 'Archive and memory events',
       backFallback: '/marketplace/events',
+      showBack: true,
     };
   }
 
@@ -140,6 +150,7 @@ export function defaultChromeForPath(pathname) {
       title: 'Event',
       subtitle: 'Details and marketplace links',
       backFallback: '/marketplace/events',
+      showBack: true,
     };
   }
 

@@ -19,15 +19,15 @@ import {
   Link2,
   Zap,
   ShieldCheck,
-  LogOut,
 } from 'lucide-react';
+import { DashboardHero } from './ui/AppPageHeader';
 import "../AvailableEvents.css";
 import "../Common.css";
 import "../TicketDesignSystem.css";
 
 import "../Dashboard.css";
 const Dashboard = () => {
-  const { user, logout, userRole } = useAuth();
+  const { user, userRole } = useAuth();
   const navigate = useNavigate();
   const [tickets, setTickets] = useState([]);
   const [events, setEvents] = useState([]);
@@ -89,16 +89,6 @@ const Dashboard = () => {
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleLogout = () => {
-    logout();
-    navigate('/connect');
-  };
-
-  const formatAddress = (address) => {
-    if (!address) return '';
-    return `${address.slice(0, 8)}...${address.slice(-6)}`;
   };
 
   const formatNumber = (num) => {
@@ -208,34 +198,7 @@ const Dashboard = () => {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5 }}
     >
-      {/* Header with Welcome Message */}
-      <div className="dashboard-header">
-        <div className="header-content">
-          <div className="welcome-section">
-            <h2>Welcome back, {formatAddress(user?.wallet)}</h2>
-            <p className="welcome-subtitle">Here's what's happening with your tickets today</p>
-          </div>
-          
-          <div className="header-actions">
-            <div className="wallet-display">
-              <div className="wallet-info">
-                <div className="status-dot connected" />
-                <span className="wallet-balance">
-                  <span className="balance-icon"><Wallet size={16} strokeWidth={1.8} aria-hidden="true" /></span>
-                  {realBalance} ETH
-                </span>
-              </div>
-            </div>
-            <button 
-              className="btn btn-outline" 
-              onClick={fetchDashboardData}
-            >
-              <span className="btn-icon"><RefreshCw size={16} strokeWidth={1.8} aria-hidden="true" /></span>
-              Refresh
-            </button>
-          </div>
-        </div>
-      </div>
+      <DashboardHero title="Welcome back" subtitle="Here's what's happening with your tickets today." />
 
       {error && (
         <div className="error-message">
@@ -254,6 +217,13 @@ const Dashboard = () => {
 
       {/* Quick Stats Overview */}
       <div className="quick-stats-overview">
+        <div className="quick-stats-overview__head">
+          <h3 className="quick-stats-overview__title">Live overview</h3>
+          <button type="button" className="btn btn-outline btn-sm dashboard-sync-btn" onClick={fetchDashboardData}>
+            <RefreshCw size={16} strokeWidth={1.8} aria-hidden="true" />
+            Sync data
+          </button>
+        </div>
         <div className="stats-grid">
           <div className="stat-card primary">
             <div className="stat-icon"><Ticket size={18} strokeWidth={1.8} aria-hidden="true" /></div>
@@ -476,16 +446,6 @@ const Dashboard = () => {
         </div>
       </div>
 
-      {/* Logout Button */}
-      <div className="dashboard-footer">
-        <button 
-          className="btn btn-outline logout-btn"
-          onClick={handleLogout}
-        >
-          <span className="btn-icon"><LogOut size={16} strokeWidth={1.8} aria-hidden="true" /></span>
-          Logout
-        </button>
-      </div>
     </motion.div>
   );
 };

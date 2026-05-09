@@ -1,0 +1,125 @@
+/**
+ * Unified premium page hero — marketplace-aligned, theme-aware.
+ */
+
+.app-page-header {
+  position: relative;
+  margin-bottom: var(--spacing-6);
+  padding: var(--spacing-5) var(--spacing-6);
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--bp-dashboard-header-border);
+  background: var(--bp-dashboard-header-glass);
+  backdrop-filter: blur(14px);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+}
+
+.app-page-header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(420px 140px at 12% 0%, rgba(99, 102, 241, 0.2), transparent 65%),
+    radial-gradient(360px 120px at 92% 20%, rgba(14, 165, 233, 0.12), transparent 70%);
+  opacity: 0.9;
+}
+
+.app-page-header__inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--spacing-5);
+  flex-wrap: wrap;
+}
+
+.app-page-header__copy {
+  flex: 1;
+  min-width: min(100%, 280px);
+}
+
+.app-page-header__eyebrow {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+  margin: 0 0 var(--spacing-2);
+}
+
+.app-page-header__title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  margin-bottom: var(--spacing-2);
+}
+
+.app-page-header__icon {
+  flex-shrink: 0;
+}
+
+.app-page-header__title {
+  font-size: clamp(1.35rem, 2.5vw, 1.75rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  margin: 0;
+  background: var(--gradient-primary);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.app-page-header__subtitle {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  max-width: 42rem;
+}
+
+.app-page-header__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+/* Density variants */
+.app-page-header--compact {
+  padding: var(--spacing-4) var(--spacing-5);
+  margin-bottom: var(--spacing-5);
+}
+
+.app-page-header--dashboard .app-page-header__title {
+  font-size: clamp(1.5rem, 3vw, 2rem);
+}
+
+/* Creator / organizer workspace — slightly denser title */
+.app-page-header--workspace .app-page-header__title {
+  font-size: clamp(1.25rem, 2.2vw, 1.65rem);
+}
+
+/* Compact first-screen dashboard welcome */
+.app-page-header--welcome {
+  padding: var(--spacing-4) var(--spacing-5);
+  margin-bottom: var(--spacing-5);
+}
+
+.app-page-header--welcome .app-page-header__subtitle {
+  font-size: 0.9375rem;
+  max-width: 36rem;
+}
+
+@media (max-width: 640px) {
+  .app-page-header {
+    padding: var(--spacing-4);
+  }
+
+  .app-page-header__title-row {
+    align-items: flex-start;
+  }
+}

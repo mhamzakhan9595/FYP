@@ -102,7 +102,7 @@ const SellTickets = ({
       backFallback = '/marketplace/sell';
     }
 
-    return { title, subtitle, backFallback, showBack: true };
+    return { title, subtitle, backFallback, showBack: Boolean(isEventMode) };
   }, [isChooserMode, isEventMode, mode, routeEventId, eventNameMap]);
 
   useEffect(() => {

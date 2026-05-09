@@ -121,7 +121,7 @@ body {
 }
 
 .btn-secondary:hover {
-  background: #f9fafb;
+  background: var(--surface-secondary);
   border-color: var(--primary-300);
   color: var(--primary-600);
 }
@@ -1095,7 +1095,13 @@ select.form-control,
   background: rgba(255, 255, 255, 0.12);
   border-color: rgba(255, 255, 255, 0.2);
   box-shadow: none;
-  color: #e2e8f0;
+  color: var(--icon-neutral);
+}
+
+html[data-theme="light"] .icon-chip--on-dark {
+  background: rgba(15, 23, 42, 0.06);
+  border-color: var(--border-light);
+  color: var(--text-primary);
 }
 
 .icon-chip--ticket { color: var(--icon-ticket); background: linear-gradient(145deg, rgba(124, 58, 237, 0.16), rgba(99, 102, 241, 0.1)); border-color: rgba(124, 58, 237, 0.28); }

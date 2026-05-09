@@ -74,7 +74,7 @@ const MarketplaceActivity = () => {
       title: 'Recent activity',
       subtitle: 'Latest listings from the API — confirm status on the resale screen before you buy',
       backFallback: '/marketplace',
-      showBack: true,
+      showBack: false,
       actions: headerActions,
     });
   }, [mergeChrome, headerActions]);
@@ -91,7 +91,7 @@ const MarketplaceActivity = () => {
         {loading ? (
           <div className="mp-skeleton" style={{ margin: 16, minHeight: 200 }} />
         ) : rows.length === 0 ? (
-          <div className="ticket-empty-state" style={{ padding: '2.5rem', textAlign: 'center', color: '#176be1' }}>
+          <div className="ticket-empty-state" style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--primary-600)' }}>
             <Activity size={36} strokeWidth={1.8} style={{ marginBottom: 8 }} />
             <p>No listing activity to show.</p>
           </div>

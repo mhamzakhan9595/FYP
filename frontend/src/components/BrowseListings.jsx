@@ -116,7 +116,8 @@ const BrowseListings = ({
       subtitle = 'Official paths, resale, and filters';
     }
 
-    return { title, subtitle, backFallback, showBack: true };
+    const showBack = Boolean(lockedEventId);
+    return { title, subtitle, backFallback, showBack };
   }, [
     myListingsOnly,
     pastMemoriesMode,

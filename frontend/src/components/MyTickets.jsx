@@ -12,11 +12,12 @@ import "../TicketDesignSystem.css";
 import "../ResaleDiscovery.css";
 import ExpandingEventCards from './ui/ExpandingEventCards';
 import ResalePathCard from './ui/ResalePathCard';
+import { MarketplacePageHero } from './ui/AppPageHeader';
 
 const MyTickets = ({
   mode = 'chooser', // chooser | upcoming | past | all
 } = {}) => {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const { eventId: routeEventId } = useParams();
   const [searchParams] = useSearchParams();
@@ -56,16 +57,6 @@ const MyTickets = ({
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleLogout = () => {
-    logout();
-    navigate('/connect');
-  };
-
-  const formatAddress = (address) => {
-    if (!address) return '';
-    return `${address.slice(0, 10)}...${address.slice(-8)}`;
   };
 
   const now = new Date();
@@ -145,25 +136,12 @@ const MyTickets = ({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5 }}
     >
-      <div className="page-header">
-        <div>
-          <h2>My Tickets</h2>
-          <div className="wallet-info">
-            <div className="status-dot connected" />
-            <span className="wallet-address">
-              {formatAddress(user?.wallet)}
-            </span>
-          </div>
-        </div>
-        <div className="header-actions">
-          <button 
-            className="btn btn-secondary" 
-            onClick={handleLogout}
-          >
-            Logout
-          </button>
-        </div>
-      </div>
+      <MarketplacePageHero
+        eyebrow="NFT ticket inventory"
+        icon={Ticket}
+        title="My Tickets"
+        subtitle="Your collection — status, redemption, and resale in one premium view."
+      />
 
       {error && (
         <div className="error-message">
@@ -327,7 +305,7 @@ const MyTickets = ({
               </div>
             ) : (
               <div>
-                <p style={{ margin: '0 0 14px', color: '#64748b', fontSize: '0.85rem' }}>
+                <p className="ticket-ui-hint">
                   Select an event card to open tickets on a dedicated page.
                 </p>
                 <div style={{ marginBottom: '1rem' }}>

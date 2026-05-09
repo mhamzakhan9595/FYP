@@ -183,7 +183,7 @@
 }
 
 .resale-discovery-card.warning strong {
-  color: #b91c1c;
+  color: var(--danger-dark);
 }
 
 .resale-quick-filter-row {
@@ -669,8 +669,8 @@ html[data-theme="dark"] .resale-insights-footer-chip {
   position: relative;
   overflow: hidden;
   border-radius: 14px;
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  background: #0f172a;
+  border: 1px solid var(--border-medium);
+  background: var(--surface-tertiary);
   height: 320px;
   cursor: pointer;
   min-width: 0;
@@ -719,7 +719,7 @@ html[data-theme="dark"] .resale-insights-footer-chip {
 
 .expanding-active-body h4 {
   margin: 0 0 8px;
-  color: #f8fafc;
+  color: var(--text-primary);
   font-size: 1.12rem;
   line-height: 1.25;
   overflow-wrap: anywhere;
@@ -746,7 +746,7 @@ html[data-theme="dark"] .resale-insights-footer-chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #e2e8f0;
+  color: var(--text-secondary);
   font-size: 0.8rem;
 }
 

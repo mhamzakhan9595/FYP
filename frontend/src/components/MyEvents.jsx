@@ -30,11 +30,9 @@ import { motion } from 'framer-motion';
 import { eventsAPI } from '../services/api.js';
 import blockchainService from '../services/blockchain.js';
 import {
-  Settings,
-  Wallet,
+  Briefcase,
   CalendarDays,
   Clock3,
-  CheckCircle2,
   Ticket,
   RefreshCw,
   Search,
@@ -42,6 +40,7 @@ import {
   Sparkles,
   Store,
   BarChart3,
+  Wallet,
 } from 'lucide-react';
 import '../AvailableEvents.css';
 import '../Common.css';
@@ -50,6 +49,7 @@ import '../TicketDesignSystem.css';
 import '../ResaleDiscovery.css';
 import ExpandingEventCards from './ui/ExpandingEventCards';
 import ResalePathCard from './ui/ResalePathCard';
+import { WorkspaceHeader } from './ui/AppPageHeader';
 
 const MyEvents = ({
   mode = 'chooser', // chooser | upcoming | past | all
@@ -62,28 +62,30 @@ const MyEvents = ({
   const [error,       setError]       = useState('');
   const [filter,      setFilter]      = useState('all');
   const [search,      setSearch]      = useState('');
-  const [realBalance, setRealBalance] = useState('');
   const [stats, setStats] = useState({
     total: 0, upcoming: 0, past: 0, active: 0, totalTickets: 0, revenue: '0',
   });
+  const [realBalance, setRealBalance] = useState('');
 
   useEffect(() => {
     if (user?.wallet) {
       fetchEvents();
-      checkBalance();
     } else {
       navigate('/connect');
     }
   }, [user?.wallet]);
 
-  const checkBalance = async () => {
-    try {
-      const balance = await blockchainService.getRealBalance();
-      setRealBalance(balance);
-    } catch (err) {
-      console.error('Balance error:', err);
-    }
-  };
+  useEffect(() => {
+    if (!user?.wallet) return;
+    (async () => {
+      try {
+        const balance = await blockchainService.getRealBalance();
+        setRealBalance(balance);
+      } catch (err) {
+        console.error('Balance error:', err);
+      }
+    })();
+  }, [user?.wallet]);
 
   const fetchEvents = async () => {
     try {
@@ -108,9 +110,6 @@ const MyEvents = ({
       setLoading(false);
     }
   };
-
-  const formatAddress = (address) =>
-    address ? `${address.slice(0, 6)}...${address.slice(-4)}` : '';
 
   const formatDate = (dateString) =>
     new Date(dateString).toLocaleDateString('en-US', {
@@ -176,26 +175,18 @@ Potential Revenue: ${stats.revenue} ETH`;
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5 }}
     >
-      {/* Header */}
-      <div className="page-header">
-        <div>
-          <h2>My Events</h2>
-          <p className="page-subtitle">Manage all your created events</p>
-          <div className="organizer-info">
-            <div className="status-dot connected" />
-            <span className="organizer-address">Organizer: {formatAddress(user?.wallet)}</span>
-          </div>
-        </div>
-        <div className="header-actions">
-          <button className="btn btn-primary" onClick={() => navigate('/organizer')}>
-            <span className="btn-icon"><Settings size={16} strokeWidth={1.8} aria-hidden="true" /></span> Event Management
+      <WorkspaceHeader
+        eyebrow="Organizer workspace"
+        icon={CalendarDays}
+        title="My Events"
+        subtitle="Manage timelines, capacity, and minting — without the noise."
+        actions={
+          <button type="button" className="btn btn-outline" onClick={() => navigate('/organizer')}>
+            <Briefcase size={16} strokeWidth={1.8} aria-hidden="true" />
+            Organizer Hub
           </button>
-
-
-
-          
-        </div>
-      </div>
+        }
+      />
 
       {error && <div className="error-message">{error}</div>}
 
@@ -362,7 +353,7 @@ Potential Revenue: ${stats.revenue} ETH`;
             </div>
           ) : (
             <div>
-              <p style={{ margin: '0 0 14px', color: '#64748b', fontSize: '0.85rem' }}>
+              <p className="ticket-ui-hint">
                 Use the buttons on each event card to open public details or jump to minting.
               </p>
               <div style={{ marginBottom: '1rem' }}>

@@ -10,8 +10,8 @@ import { useAuth }     from '../contexts/AuthContext';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { motion }      from 'framer-motion';
 import { eventsAPI }   from '../services/api.js';
-import blockchainService from '../services/blockchain.js';
 import { Search, CalendarDays, Clock3, RefreshCw, ShoppingBag, Activity, Archive, BarChart3, Sparkles, TrendingUp } from 'lucide-react';
+import { MarketplacePageHero } from './ui/AppPageHeader';
 import '../AvailableEvents.css';
 import '../Common.css';
 import '../ResaleDiscovery.css';
@@ -37,10 +37,10 @@ const AvailableEvents = ({
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
-  const [realBalance, setRealBalance] = useState('');
-
   const eventsChrome = useMemo(() => {
     if (!isMarketplacePage) return null;
+    const path = location.pathname;
+    const isEventsChooser = path === '/marketplace/events';
     const subtitle =
       pageSubtitle ||
       (mode === 'past'
@@ -51,10 +51,10 @@ const AvailableEvents = ({
     return {
       title: pageTitle,
       subtitle,
-      backFallback: '/marketplace',
-      showBack: true,
+      backFallback: isEventsChooser ? '/marketplace' : '/marketplace/events',
+      showBack: !isEventsChooser,
     };
-  }, [isMarketplacePage, pageTitle, pageSubtitle, mode]);
+  }, [isMarketplacePage, location.pathname, pageTitle, pageSubtitle, mode]);
 
   useEffect(() => {
     if (!eventsChrome) return;
@@ -62,9 +62,6 @@ const AvailableEvents = ({
   }, [eventsChrome, mergeChrome]);
 
   useEffect(() => { fetchEvents(); }, [user?.wallet]);
-  useEffect(() => {
-    if (user?.wallet) checkBalance();
-  }, [user?.wallet]);
 
   const fetchEvents = async () => {
     try {
@@ -93,24 +90,19 @@ const AvailableEvents = ({
     }
   };
 
-  const checkBalance = async () => {
-    if (isMarketplacePage) return;
-    try {
-      const balance = await blockchainService.getRealBalance();
-      setRealBalance(balance);
-    } catch (err) {
-      console.error('Balance fetch error:', err);
-    }
-  };
-
   const handleBrowseTickets = (event) => {
     navigate(`/marketplace/browse?eventId=${event.eventId}`);
   };
 
-  const formatAddress = (address) =>
-    address ? `${address.slice(0, 10)}...${address.slice(-8)}` : '';
-
   const now = new Date();
+
+  const eventsPageSubtitle =
+    pageSubtitle ||
+    (mode === 'past'
+      ? 'Archive timelines and completed drops.'
+      : mode === 'upcoming'
+        ? 'Live and upcoming experiences.'
+        : 'Browse drops, venues, and tickets across the platform.');
 
   const activeFilter = mode === 'upcoming' || mode === 'past' ? mode : filter;
   const filteredEvents = events.filter(event => {
@@ -160,24 +152,12 @@ High-premium share: ${highPremiumShare.toFixed(1)}%`;
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
       {!isMarketplacePage && (
-        <div className="page-header">
-          <div className="header-content">
-            <h2>{pageTitle}</h2>
-            <div style={{ marginTop: 10, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              {user?.wallet && (
-                <div className="balance-display">
-                  <div className="status-dot connected" />
-                  Wallet: {formatAddress(user.wallet)}
-                </div>
-              )}
-              {realBalance && (
-                <div className="balance-display">
-                  Balance: {realBalance} ETH
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
+        <MarketplacePageHero
+          eyebrow="Events"
+          icon={CalendarDays}
+          title={pageTitle}
+          subtitle={eventsPageSubtitle}
+        />
       )}
 
       {error && <div className="error-message">{error}</div>}

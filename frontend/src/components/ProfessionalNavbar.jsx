@@ -88,7 +88,7 @@ const ProfessionalNavbar = () => {
                   )}
                 </div>
                 <div className="logo-text">
-                  <h1 className="logo-title">BlockPass</h1>
+                  <span className="logo-title">BlockPass</span>
                   <p className="logo-subtitle">
                     {backendStatus ? 'NFT Ticketing Platform' : 'Backend Offline'}
                   </p>
