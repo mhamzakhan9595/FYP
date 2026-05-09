@@ -149,6 +149,30 @@ const MyTickets = ({
         </div>
       )}
 
+      {tokenIdQuery &&
+        !loading &&
+        timelineFilteredTickets.length === 0 && (
+          <div className="card" style={{ marginBottom: 14, padding: '1rem', border: '1px solid var(--border-subtle, rgba(245,158,11,0.45))' }}>
+            <p style={{ margin: 0, fontWeight: 600 }}>
+              {tickets.length === 0
+                ? `No tickets in your wallet (requested #${tokenIdQuery})`
+                : `Ticket #${tokenIdQuery} is not in your wallet`}
+            </p>
+            <p style={{ margin: '8px 0 0', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
+              From marketplace browse, “View details” goes to your tickets only when you are the listing seller. Otherwise
+              you are sent to the event page.
+            </p>
+            <div style={{ marginTop: 12, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              <button type="button" className="btn btn-primary" onClick={() => navigate('/tickets')}>
+                Show all my tickets
+              </button>
+              <button type="button" className="btn btn-outline" onClick={() => navigate('/marketplace/browse')}>
+                Back to marketplace
+              </button>
+            </div>
+          </div>
+        )}
+
       <div className="resale-discovery-panel card" style={{ marginBottom: 14 }}>
         <div className="resale-discovery-head">
           <div>

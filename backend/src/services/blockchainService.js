@@ -177,6 +177,15 @@ class BlockchainService {
     async isTicketUsable(id) { 
         return Boolean(await this.nft.isTicketUsable(id)); 
     }
+
+    async ticketUsedOnChain(id) {
+        try {
+            return Boolean(await this.nft.ticketUsed(id));
+        } catch (e) {
+            console.error(`ticketUsedOnChain ${id}:`, e.message);
+            return false;
+        }
+    }
     
     async getMaxResales(id) { 
         return Number(await this.nft.getMaxResales(id)); 

@@ -13,6 +13,9 @@ import ticketRoutes from './routes/tickets.js';
 import qrRoutes from './routes/qr.js';
 import marketplaceRoutes from './routes/marketplace.js';
 import adminRoutes from './routes/admin.js';
+import notificationRoutes from './routes/notifications.js';
+import supportRoutes from './routes/support.js';
+import { reconcileTicketBatch } from './services/reconcileFromChain.js';
 import User from './models/User.js';
 import blockchainListener from './services/blockchainListener.js';
 import { requireAdmin } from './middleware/authMiddleware.js';
@@ -148,6 +151,8 @@ const rl = (windowMs, max, msg) => rateLimit({
     app.use('/api/events', rl(60 * 1000, 100, 'Too many requests'), eventRoutes);
     app.use('/api/tickets', rl(60 * 1000, 100, 'Too many requests'), ticketRoutes);
     app.use('/api/marketplace', rl(60 * 1000, 100, 'Too many requests'), marketplaceRoutes);
+    app.use('/api/notifications', rl(60 * 1000, 120, 'Too many requests'), notificationRoutes);
+    app.use('/api/support', rl(60 * 1000, 30, 'Too many requests'), supportRoutes);
     app.use('/api/qr', rl(60 * 1000, 30, 'Too many QR requests'), qrRoutes);
 
     app.get('/api/health', (_req, res) => res.json({ status: 'OK', timestamp: new Date().toISOString() }));
@@ -173,6 +178,19 @@ app.post('/api/system/sync-events', requireAdmin, async (_req, res) => {
     try {
         await recoveryService.syncEventsFromChain();
         res.json({ success: true, message: 'Events synced from blockchain' });
+    } catch (e) {
+        res.status(500).json({ error: e.message });
+    }
+});
+
+app.post('/api/system/reconcile-tickets', requireAdmin, async (req, res) => {
+    try {
+        const tokenIds = req.body?.tokenIds;
+        if (!Array.isArray(tokenIds) || tokenIds.length === 0) {
+            return res.status(400).json({ error: 'tokenIds array required' });
+        }
+        const results = await reconcileTicketBatch(tokenIds, 100);
+        res.json({ success: true, results });
     } catch (e) {
         res.status(500).json({ error: e.message });
     }

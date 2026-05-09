@@ -47,8 +47,21 @@ export const eventsAPI = {
   createEvent:  (eventData)  => apiClient.post(CONFIG.api.events.create, eventData),
   getEvents:    (params = {}) => apiClient.get(CONFIG.api.events.list, { params }),
   getEventById: (eventId)    => apiClient.get(CONFIG.api.events.get.replace(':id', eventId)),
-  updateOnChainTxHash: (eventId, txHash) => 
+  updateOnChainTxHash: (eventId, txHash) =>
     apiClient.patch(`/events/${eventId}/onchain-tx`, { txHash }),
+  getEventOps: (eventId) => apiClient.get(`/events/${eventId}/ops`),
+  getEventMessages: (eventId) => apiClient.get(`/events/${eventId}/messages`),
+  postEventMessage: (eventId, body) =>
+    apiClient.post(`/events/${eventId}/messages`, { body }),
+};
+
+export const notificationsAPI = {
+  list: (params = {}) => apiClient.get('/notifications', { params }),
+  markRead: (id) => apiClient.patch(`/notifications/${id}/read`),
+};
+
+export const supportAPI = {
+  submitReport: (payload) => apiClient.post('/support/reports', payload),
 };
 
 // ── Tickets ───────────────────────────────────────────────────────────────────

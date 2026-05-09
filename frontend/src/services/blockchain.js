@@ -15,6 +15,7 @@
 import { ethers } from 'ethers';
 import { CONFIG } from '../config.js';
 import { authAPI } from './api.js';
+import { pushTxRecord } from '../utils/txHistory.js';
 
 const CONTRACT_ADDRESSES = {
   nft:         CONFIG.contracts.nft,
@@ -29,6 +30,28 @@ export const MARKETPLACE_MAX_LIST_BATCH = 150;
 /** Above this count we refuse legacy one-tx-per-ticket bulk listing (too slow). Use batch-capable Marketplace. */
 export const LEGACY_BULK_LIST_MAX_TICKETS = 3;
 
+/**
+ * MetaMask `wallet_switchEthereumChain` / `wallet_addEthereumChain` requires an **unpadded**
+ * `0x`-prefixed hex chainId. `ethers.toBeHex()` can return padded values (e.g. `0x0539` for
+ * 1337), which MetaMask rejects with -32602.
+ */
+function chainIdToMetaMaskHex(chainId) {
+  const n = BigInt(chainId);
+  if (n <= 0n) throw new Error('chainId must be positive');
+  return `0x${n.toString(16)}`;
+}
+
+function normalizeHexChainId(hex) {
+  if (!hex || typeof hex !== 'string') return '';
+  const h = hex.trim().toLowerCase();
+  if (!h.startsWith('0x')) return '';
+  try {
+    return `0x${BigInt(h).toString(16)}`;
+  } catch {
+    return '';
+  }
+}
+
 // ── ABI: BlockPassNFT ────────────────────────────────────────
 // FIX (ISSUE-02): Added createEvent() and grantOrganizerRole()
 // which are required by the new AccessControl-based contract.
@@ -36,6 +59,7 @@ const BLOCKPASS_NFT_ABI = [
   // ── Write functions ──────────────────────────────────────
   // NEW: Required before mintTickets() — registers event on-chain
   'function createEvent(uint256 eventId, uint256 maxTickets, uint256 maxResales, uint256 endTime) external',
+  'function cancelEvent(uint256 eventId) external',
   'function mintTickets(uint256 eventId, address to, uint256 count, uint256 maxResales, uint256 maxResalePrice) external',
   'function approve(address to, uint256 tokenId) external',
   'function setApprovalForAll(address operator, bool approved) external',
@@ -43,7 +67,7 @@ const BLOCKPASS_NFT_ABI = [
 
   // Role management (used by admin/organizer setup flows)
   'function grantOrganizerRole(address account) external',
-  'function grantValidatorRole(address account) external',
+  'function grantEventValidator(uint256 eventId, address validator) external',
 
   // ── Read functions ────────────────────────────────────────
   'function ownerOf(uint256 tokenId) external view returns (address)',
@@ -70,11 +94,13 @@ const MARKETPLACE_ABI = [
   'function listTicketsBatch(uint256[] tokenIds, uint256[] prices) external',
   'function buyTicket(uint256 tokenId) external payable',
   'function cancelListing(uint256 tokenId) external',
+  'function withdraw() external',
 
   // Read
   'function getListing(uint256 tokenId) external view returns (address seller, uint256 price, uint256 maxPrice, bool active)',
   'function isListed(uint256 tokenId) external view returns (bool)',
   'function isPriceValid(uint256 tokenId, uint256 price) external view returns (bool)',
+  'function pendingWithdrawals(address payee) external view returns (uint256)',
 
   // Events
   'event TicketListed(uint256 indexed tokenId, address indexed seller, uint256 price, uint256 maxPrice)',
@@ -120,9 +146,9 @@ async connect() {
     if (!accounts?.length) throw new Error('No accounts');
 
     // FIX H-02: Chain check before signing
-    const chainHex = await window.ethereum.request({ method: 'eth_chainId' });
-    const wantHex = '0x' + Number(CONFIG.chainId).toString(16);
-    if (chainHex.toLowerCase() !== wantHex.toLowerCase()) {
+    const chainHex = normalizeHexChainId(await window.ethereum.request({ method: 'eth_chainId' }));
+    const wantHex = chainIdToMetaMaskHex(CONFIG.chainId);
+    if (chainHex !== wantHex) {
         const ok = await this.switchToHardhat();
         if (!ok) throw new Error(`Wrong network. Expected chainId ${CONFIG.chainId}`);
     }
@@ -261,6 +287,7 @@ async connect() {
       const receipt = await tx.wait();
       console.log('createEvent confirmed in block:', receipt.blockNumber);
 
+      pushTxRecord({ kind: 'create_event', hash: tx.hash, eventId });
       return {
         success:         true,
         transactionHash: tx.hash,
@@ -268,6 +295,54 @@ async connect() {
       };
     } catch (error) {
       console.error('createEvent error:', error);
+      return { success: false, error: this.formatError(error) };
+    }
+  }
+
+  async grantEventValidator(eventId, validatorAddress) {
+    try {
+      await this._ensureSigner();
+      const addr = ethers.getAddress(String(validatorAddress).trim());
+      const tx = await this.nftContract.grantEventValidator(eventId, addr, { gasLimit: 220_000 });
+      const receipt = await tx.wait();
+      pushTxRecord({ kind: 'grant_event_validator', hash: tx.hash, eventId, validator: addr });
+      return { success: true, transactionHash: tx.hash, blockNumber: receipt.blockNumber };
+    } catch (error) {
+      console.error('grantEventValidator error:', error);
+      return { success: false, error: this.formatError(error) };
+    }
+  }
+
+  /**
+   * On-chain event row: exists if organizer is non-zero; active is contract EventInfo.active (false after cancelEvent).
+   */
+  async getEventOnChainControl(eventId) {
+    try {
+      await this._ensureProvider();
+      if (!this.nftContract) this._initContracts();
+      const info = await this.nftContract.eventInfo(eventId);
+      const organizer = info.organizer ?? info[0];
+      const active = Boolean(info.active ?? info[4]);
+      const exists =
+        organizer != null &&
+        String(organizer).toLowerCase() !== ethers.ZeroAddress.toLowerCase();
+      return { exists, active, organizer };
+    } catch (e) {
+      console.warn('getEventOnChainControl', e?.message || e);
+      return { exists: false, active: false, organizer: null };
+    }
+  }
+
+  async cancelEventOnChain(eventId) {
+    try {
+      await this._ensureSigner();
+      const id = Number(eventId);
+      const tx = await this.nftContract.cancelEvent(id, { gasLimit: 220_000 });
+      const receipt = await tx.wait();
+      pushTxRecord({ kind: 'cancel_event', hash: tx.hash, eventId: id });
+      return { success: true, transactionHash: tx.hash, blockNumber: receipt.blockNumber };
+    } catch (error) {
+      console.error('cancelEventOnChain error:', error);
       return { success: false, error: this.formatError(error) };
     }
   }
@@ -653,6 +728,7 @@ async connect() {
         throw new Error('Could not retrieve minted token IDs from receipt');
       }
 
+      pushTxRecord({ kind: 'mint_tickets', hash: tx.hash, eventId, count: mintedTokens.length });
       return {
         success:         true,
         transactionHash: tx.hash,
@@ -740,6 +816,7 @@ async connect() {
       const listTx = await this.marketplaceContract.listTicket(tokenId, priceWei, { gasLimit: 300_000 });
       const receipt = await listTx.wait();
 
+      pushTxRecord({ kind: 'list_ticket', hash: listTx.hash, tokenId });
       return { success: true, transactionHash: listTx.hash, blockNumber: receipt.blockNumber };
     } catch (error) {
       console.error('listTicket error:', error);
@@ -789,6 +866,7 @@ async connect() {
       const tx = await this.marketplaceContract.listTicketsBatch(ids, wei, { gasLimit });
       const receipt = await tx.wait();
 
+      pushTxRecord({ kind: 'list_tickets_batch', hash: tx.hash, count: ids.length });
       return {
         success:           true,
         transactionHash:   tx.hash,
@@ -915,6 +993,7 @@ async connect() {
       const tx = await this.marketplaceContract.buyTicket(tokenId, { value: priceWei, gasLimit: 300_000 });
       const receipt = await tx.wait();
 
+      pushTxRecord({ kind: 'buy_ticket', hash: tx.hash, tokenId, price: String(price) });
       return { success: true, transactionHash: tx.hash, blockNumber: receipt.blockNumber };
     } catch (error) {
       console.error('buyTicket error:', error);
@@ -930,9 +1009,34 @@ async connect() {
       const tx = await this.marketplaceContract.cancelListing(tokenId, { gasLimit: 200_000 });
       const receipt = await tx.wait();
 
+      pushTxRecord({ kind: 'cancel_listing', hash: tx.hash, tokenId });
       return { success: true, transactionHash: tx.hash, blockNumber: receipt.blockNumber };
     } catch (error) {
       console.error('cancelListing error:', error);
+      return { success: false, error: this.formatError(error) };
+    }
+  }
+
+  async getMarketplacePendingWithdrawalEth() {
+    try {
+      await this._ensureSigner();
+      const w = await this.marketplaceContract.pendingWithdrawals(this.account);
+      return ethers.formatEther(w);
+    } catch (e) {
+      console.warn('getMarketplacePendingWithdrawalEth', e?.message || e);
+      return '0';
+    }
+  }
+
+  async withdrawMarketplaceProceeds() {
+    try {
+      await this._ensureSigner();
+      const tx = await this.marketplaceContract.withdraw({ gasLimit: 220_000 });
+      const receipt = await tx.wait();
+      pushTxRecord({ kind: 'marketplace_withdraw', hash: tx.hash });
+      return { success: true, transactionHash: tx.hash, blockNumber: receipt.blockNumber };
+    } catch (error) {
+      console.error('withdraw error:', error);
       return { success: false, error: this.formatError(error) };
     }
   }
@@ -1078,10 +1182,11 @@ async connect() {
   // FIX (ISSUE-09): chainId 0x7A69 = 31337, NOT 1337.
   // Display text updated to match.
 async switchToHardhat() {
+    const chainHex = chainIdToMetaMaskHex(CONFIG.chainId);
     try {
       await window.ethereum.request({
         method: 'wallet_switchEthereumChain',
-        params: [{ chainId: '0x539' }], // 0x539 = 1337 ← CORRECT for your Hardhat
+        params: [{ chainId: chainHex }],
       });
       return true;
     } catch (error) {
@@ -1090,19 +1195,19 @@ async switchToHardhat() {
           await window.ethereum.request({
             method: 'wallet_addEthereumChain',
             params: [{
-              chainId:     '0x539',  // 1337
-              chainName:   'Hardhat Local',
-              rpcUrls:     ['http://127.0.0.1:8545'],
+              chainId:     chainHex,
+              chainName:   'Local dev',
+              rpcUrls:     [CONFIG.rpcUrl || 'http://127.0.0.1:8545'],
               nativeCurrency: { name: 'ETH', symbol: 'ETH', decimals: 18 },
             }],
           });
           return true;
         } catch (addError) {
-          console.error('Error adding Hardhat network:', addError);
+          console.error('Error adding network:', addError);
           return false;
         }
       }
-      console.error('Error switching to Hardhat:', error);
+      console.error('Error switching chain:', error);
       return false;
     }
   }

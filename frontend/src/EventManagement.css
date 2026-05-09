@@ -1476,6 +1476,16 @@ html[data-theme="light"] .web3-form-input[type="datetime-local"]::-webkit-calend
   color: var(--success-dark);
 }
 
+.organizer-btn--danger {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(185, 28, 28, 0.55);
+  color: #b91c1c;
+}
+
+.organizer-btn--danger:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.2);
+}
+
 .organizer-pill-ok {
   font-size: 12px;
   color: var(--success);

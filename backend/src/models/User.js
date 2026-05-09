@@ -32,6 +32,11 @@ const userSchema = new mongoose.Schema({
     default: '',
     trim:    true,
   },
+  /** Platform-trusted organizer (admin-set groundwork; not on-chain). */
+  organizerVerified: {
+    type:    Boolean,
+    default: false,
+  },
   // Track when role was last changed and by whom (audit trail)
   roleChangedAt: { type: Date },
   roleChangedBy: { type: String, lowercase: true },

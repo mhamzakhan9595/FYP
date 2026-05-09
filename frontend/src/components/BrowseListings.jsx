@@ -350,7 +350,17 @@ const BrowseListings = ({
       setActiveListingAction(listing.tokenId);
       setError('');
       setSuccess('');
-      
+
+      const usableOnChain = await blockchainService.isTicketUsable(listing.tokenId);
+      if (!usableOnChain) {
+        setError(
+          'This ticket cannot be purchased: it is not usable on-chain (event may be cancelled or ended, ticket redeemed, or max resales reached). Cancel stale listings if your NFT is stuck in escrow.'
+        );
+        setLoading(false);
+        setActiveListingAction(null);
+        return;
+      }
+
       // Check resale limits
       const currentResaleCount = await blockchainService.getResaleCount(listing.tokenId);
       const maxResales = await blockchainService.getMaxResales(listing.tokenId);
@@ -750,7 +760,29 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
 
           <button
             className="btn btn-outline"
-            onClick={() => navigate(`/tickets?tokenId=${listing.tokenId}`)}
+            onClick={async () => {
+              const isSeller =
+                user?.wallet &&
+                listing.seller &&
+                String(listing.seller).toLowerCase() === String(user.wallet).toLowerCase();
+              if (isSeller) {
+                navigate(`/tickets?tokenId=${listing.tokenId}`);
+                return;
+              }
+              let eid = listing.eventId;
+              if (eid == null) {
+                try {
+                  eid = await blockchainService.getEventId(listing.tokenId);
+                } catch {
+                  eid = null;
+                }
+              }
+              if (eid != null) {
+                navigate(`/marketplace/event/${eid}?listingToken=${listing.tokenId}`);
+              } else {
+                navigate('/marketplace/browse');
+              }
+            }}
           >
             <span className="btn-icon"><Eye size={14} strokeWidth={1.8} aria-hidden="true" /></span>
             View Details

@@ -13,6 +13,8 @@ import {
   LogOut,
 } from 'lucide-react';
 import ThemeToggle from './ui/ThemeToggle';
+import NotificationBell from './NotificationBell.jsx';
+import SupportReportModal from './SupportReportModal.jsx';
 
 const ProfessionalNavbar = () => {
   const { user, logout, backendStatus, userRole } = useAuth();
@@ -20,6 +22,7 @@ const ProfessionalNavbar = () => {
   const location = useLocation();
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(false);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -150,6 +153,15 @@ const ProfessionalNavbar = () => {
 
               <ThemeToggle className="navbar-theme-toggle navbar-theme-toggle--desktop" />
 
+              {user && (
+                <div className="navbar-inline-tools-desktop" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <NotificationBell />
+                  <button type="button" className="bp-nav-text-btn" onClick={() => setSupportOpen(true)}>
+                    Support
+                  </button>
+                </div>
+              )}
+
               {/* Wallet Section */}
               {user && (
                 <motion.div 
@@ -203,6 +215,14 @@ const ProfessionalNavbar = () => {
           >
             <div className="container">
               <div className="mobile-menu-content">
+                {user && (
+                  <div className="mobile-menu-tools" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 0 12px', borderBottom: '1px solid var(--border-subtle, rgba(148,163,184,0.25))' }}>
+                    <NotificationBell />
+                    <button type="button" className="bp-nav-text-btn" onClick={() => { setSupportOpen(true); setMobileMenuOpen(false); }}>
+                      Support
+                    </button>
+                  </div>
+                )}
                 {visibleNavItems.map((item) => (
                   <button
                     key={item.id}
@@ -237,6 +257,8 @@ const ProfessionalNavbar = () => {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <SupportReportModal open={supportOpen} onClose={() => setSupportOpen(false)} />
     </>
   );
 };

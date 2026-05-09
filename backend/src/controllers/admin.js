@@ -33,6 +33,7 @@ export const getAllUsers = async (req, res) => {
                 role: u.role,
                 isBlocked: u.isBlocked,
                 displayName: u.displayName,
+                organizerVerified: u.organizerVerified || false,
                 roleChangedAt: u.roleChangedAt,
                 roleChangedBy: u.roleChangedBy,
                 createdAt: u.createdAt,

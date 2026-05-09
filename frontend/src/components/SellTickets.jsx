@@ -37,6 +37,7 @@ import {
   Plus,
   Minus,
   Hash,
+  CircleDollarSign,
 } from 'lucide-react';
 import '../EventManagement.css';
 import "../AvailableEvents.css";
@@ -72,6 +73,8 @@ const SellTickets = ({
   const [bulkListConfirmOpen, setBulkListConfirmOpen] = useState(false);
   const [bulkListConfirmData, setBulkListConfirmData] = useState(null);
   const [bulkListConfirmLoading, setBulkListConfirmLoading] = useState(false);
+  const [pendingWithdrawEth, setPendingWithdrawEth] = useState('0');
+  const [withdrawBusy, setWithdrawBusy] = useState(false);
   const [bulkQtyInput, setBulkQtyInput] = useState('');
   const [eventNameMap, setEventNameMap] = useState({});
   const [eventDetailsMap, setEventDetailsMap] = useState({});
@@ -110,6 +113,16 @@ const SellTickets = ({
     mergeChrome(sellChrome);
   }, [isMarketplaceRoute, sellChrome, mergeChrome]);
 
+  const refreshMarketplacePending = useCallback(async () => {
+    if (!user?.wallet) return;
+    try {
+      const p = await blockchainService.getMarketplacePendingWithdrawalEth();
+      setPendingWithdrawEth(p);
+    } catch {
+      setPendingWithdrawEth('0');
+    }
+  }, [user?.wallet]);
+
   useEffect(() => {
     if (user?.wallet) {
       fetchTickets();
@@ -118,6 +131,10 @@ const SellTickets = ({
       navigate('/connect');
     }
   }, [user?.wallet]);
+
+  useEffect(() => {
+    if (user?.wallet && isMarketplaceRoute) refreshMarketplacePending();
+  }, [user?.wallet, isMarketplaceRoute, tickets.length, refreshMarketplacePending]);
 
   const checkBalance = async () => {
     if (isMarketplaceRoute) return;
@@ -184,12 +201,37 @@ const SellTickets = ({
         }
       });
       setPriceInputs(initialPrices);
-      
+
+      if (isMarketplaceRoute) {
+        try {
+          const p = await blockchainService.getMarketplacePendingWithdrawalEth();
+          setPendingWithdrawEth(p);
+        } catch { /* ignore */ }
+      }
     } catch (error) {
       console.error('Error fetching tickets:', error);
       setError('Failed to load your tickets. Please try again.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleWithdrawMarketplace = async () => {
+    try {
+      setWithdrawBusy(true);
+      setError('');
+      setSuccess('');
+      const r = await blockchainService.withdrawMarketplaceProceeds();
+      if (r.success) {
+        setSuccess(`Withdrawal sent. Tx: ${r.transactionHash}`);
+        await refreshMarketplacePending();
+      } else {
+        setError(r.error || 'Withdraw failed');
+      }
+    } catch (e) {
+      setError(e?.message || 'Withdraw failed');
+    } finally {
+      setWithdrawBusy(false);
     }
   };
 
@@ -784,6 +826,40 @@ const SellTickets = ({
           >
             <X size={14} strokeWidth={1.8} aria-hidden="true" />
           </button>
+        </div>
+      )}
+
+      {isMarketplaceRoute && user?.wallet && (
+        <div
+          className="card"
+          style={{
+            marginBottom: '1rem',
+            padding: '1rem 1.1rem',
+            border: '1px solid var(--border-subtle, rgba(148,163,184,0.35))',
+          }}
+        >
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.75rem', justifyContent: 'space-between' }}>
+            <div>
+              <strong style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <CircleDollarSign size={18} strokeWidth={1.8} aria-hidden />
+                Marketplace proceeds
+              </strong>
+              <p style={{ margin: '6px 0 0', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
+                Sales credit the marketplace contract first. Withdraw accumulated ETH to your wallet (pull payment).
+              </p>
+              <p style={{ margin: '8px 0 0', fontWeight: 700 }}>
+                Pending: {pendingWithdrawEth} ETH
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={withdrawBusy || Number(pendingWithdrawEth) <= 0}
+              onClick={handleWithdrawMarketplace}
+            >
+              {withdrawBusy ? 'Withdrawing…' : 'Withdraw'}
+            </button>
+          </div>
         </div>
       )}
 

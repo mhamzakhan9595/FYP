@@ -32,8 +32,10 @@ import {
   Search,
   Zap,
   Briefcase,
+  Ban,
 } from 'lucide-react';
 import { WorkspaceHeader } from './ui/AppPageHeader';
+import CancelEventConfirmModal from './CancelEventConfirmModal.jsx';
 import '../AvailableEvents.css';
 import '../Common.css';
 import '../EventManagement.css';
@@ -51,7 +53,7 @@ const matchesMintEventSearch = (ev, rawQuery) => {
 };
 
 const EventManagement = () => {
-  const { user }    = useAuth();
+  const { user, isAdmin } = useAuth();
   const navigate    = useNavigate();
   const location    = useLocation();
 
@@ -80,6 +82,12 @@ const EventManagement = () => {
   const [mintConfirmOpen, setMintConfirmOpen] = useState(false);
   const [mintConfirmData, setMintConfirmData] = useState(null);
   const [mintConfirmLoading, setMintConfirmLoading] = useState(false);
+  const [validatorInputs, setValidatorInputs] = useState({});
+  const [validatorBusyId, setValidatorBusyId] = useState(null);
+  const [cancelModalEvent, setCancelModalEvent] = useState(null);
+  const [cancelBusy, setCancelBusy] = useState(false);
+  const [cancelErr, setCancelErr] = useState('');
+  const [cancelOk, setCancelOk] = useState('');
 
   // Read tab + eventId + highlight from URL (?tab=mint&eventId=5 | ?tab=myevents&highlightEventId=5)
   useEffect(() => {
@@ -130,6 +138,52 @@ const EventManagement = () => {
       clearTimeout(clearTimer);
     };
   }, [location.search, activeTab, myEvents.length, navigate]);
+
+  const handleCancelEventOnChain = async () => {
+    if (!cancelModalEvent) return;
+    setCancelBusy(true);
+    setCancelErr('');
+    setCancelOk('');
+    try {
+      const r = await blockchainService.cancelEventOnChain(cancelModalEvent.eventId);
+      if (r.success) {
+        setCancelOk(`Cancelled on-chain. Tx: ${r.transactionHash}`);
+        await loadMyEvents();
+        setTimeout(() => {
+          setCancelModalEvent(null);
+          setCancelOk('');
+        }, 2200);
+      } else {
+        setCancelErr(r.error || 'Transaction failed');
+      }
+    } catch (e) {
+      setCancelErr(e?.message || 'Transaction failed');
+    } finally {
+      setCancelBusy(false);
+    }
+  };
+
+  const handleGrantEventValidator = async (eventId) => {
+    const addr = String(validatorInputs[eventId] || '').trim();
+    if (!addr) {
+      setMessage('Enter the wallet address that should scan QR codes (e.g. backend VALIDATOR wallet).');
+      return;
+    }
+    setValidatorBusyId(eventId);
+    setMessage('');
+    try {
+      const r = await blockchainService.grantEventValidator(Number(eventId), addr);
+      if (r.success) {
+        setMessage(`Check-in validator granted on-chain. Tx: ${r.transactionHash}`);
+      } else {
+        setMessage(r.error || 'Could not grant validator');
+      }
+    } catch (e) {
+      setMessage(e?.message || 'Could not grant validator');
+    } finally {
+      setValidatorBusyId(null);
+    }
+  };
 
   // Load organizer's events
   useEffect(() => {
@@ -210,6 +264,10 @@ const EventManagement = () => {
             .isEventActive(Number(event.eventId))
             .catch(() => false);
 
+          const control = await blockchainService
+            .getEventOnChainControl(Number(event.eventId))
+            .catch(() => ({ exists: false, active: false, organizer: null }));
+
           let onChainSource = 'none';
           if (mintReadyOnChain) {
             onChainSource = 'contract';
@@ -221,6 +279,8 @@ const EventManagement = () => {
             ...event,
             onChainRegistered: Boolean(mintReadyOnChain),
             onChainSource,
+            onChainEventExists: control.exists,
+            onChainEventActive: control.active,
           };
         })
       );
@@ -1030,6 +1090,37 @@ if (result.success) {
                         </span>
                       </div>
                     )}
+                    {event.status === 'approved' && event.onChainRegistered && (
+                      <div className="organizer-validator-box" style={{ marginTop: 10 }}>
+                        <div className="detail-label" style={{ marginBottom: 4 }}>
+                          Check-in validator (grantEventValidator)
+                        </div>
+                        <p className="mint-event-combobox-hint" style={{ margin: '0 0 8px' }}>
+                          Grant your scanner wallet permission to call markTicketUsed for this event only. Must match the
+                          wallet your backend uses for /qr/verify if you use server-side finalization.
+                        </p>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                          <input
+                            className="web3-form-input"
+                            style={{ flex: '1 1 220px', minWidth: 180 }}
+                            placeholder="0x… validator address"
+                            value={validatorInputs[event.eventId] || ''}
+                            onChange={(e) =>
+                              setValidatorInputs((p) => ({ ...p, [event.eventId]: e.target.value }))
+                            }
+                            disabled={validatorBusyId === event.eventId}
+                          />
+                          <button
+                            type="button"
+                            className="btn btn-outline"
+                            disabled={validatorBusyId === event.eventId}
+                            onClick={() => handleGrantEventValidator(event.eventId)}
+                          >
+                            {validatorBusyId === event.eventId ? 'Signing…' : 'Grant on-chain'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
                     {event.rejectedReason && (
                       <div className="organizer-reject-msg">
                         Rejected: {event.rejectedReason}
@@ -1069,6 +1160,25 @@ if (result.success) {
                             Mint Tickets
                           </button>
                         )}
+                        {event.status === 'approved' &&
+                          event.onChainEventExists &&
+                          event.onChainEventActive &&
+                          event.chainLifecycle !== 'cancelled' &&
+                          (isAdmin ||
+                            user?.wallet?.toLowerCase() === event.organizer?.toLowerCase()) && (
+                            <button
+                              type="button"
+                              className="organizer-btn organizer-btn--danger"
+                              onClick={() => {
+                                setCancelErr('');
+                                setCancelOk('');
+                                setCancelModalEvent(event);
+                              }}
+                            >
+                              <Ban size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />
+                              Cancel event
+                            </button>
+                          )}
                         {!event.onChainRegistered && (
                           <span className="organizer-hint-warn">
                             Register on-chain first, then mint
@@ -1095,6 +1205,26 @@ if (result.success) {
           )}
         </div>
       )}
+
+      <CancelEventConfirmModal
+        open={Boolean(cancelModalEvent)}
+        onClose={() => {
+          if (!cancelBusy) setCancelModalEvent(null);
+        }}
+        eventName={cancelModalEvent?.name}
+        eventId={cancelModalEvent?.eventId}
+        onConfirm={handleCancelEventOnChain}
+        busy={cancelBusy}
+        error={cancelErr}
+        success={cancelOk}
+        chainHint={
+          isAdmin &&
+          cancelModalEvent &&
+          user?.wallet?.toLowerCase() !== cancelModalEvent.organizer?.toLowerCase()
+            ? 'You are signed in as a platform admin. This transaction only succeeds if your wallet has DEFAULT_ADMIN_ROLE on the NFT contract (or use the organizer wallet).'
+            : ''
+        }
+      />
     </motion.div>
   );
 };

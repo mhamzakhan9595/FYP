@@ -5,7 +5,9 @@ import { motion } from 'framer-motion';
 import { eventsAPI, marketplaceAPI } from '../services/api.js';
 import blockchainService from '../services/blockchain.js';
 import { useAuth } from '../contexts/AuthContext';
-import { ShoppingBag, RefreshCw, ArrowRight } from 'lucide-react';
+import { ShoppingBag, RefreshCw, ArrowRight, ShieldCheck, Ban } from 'lucide-react';
+import EventLifecycleBanner from './EventLifecycleBanner.jsx';
+import CancelEventConfirmModal from './CancelEventConfirmModal.jsx';
 import '../AvailableEvents.css';
 import '../Common.css';
 import '../ResaleDiscovery.css';
@@ -14,7 +16,7 @@ const EventDetailPage = () => {
   const { eventId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const [event, setEvent] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -24,6 +26,14 @@ const EventDetailPage = () => {
     resale: 0,
     total: 0,
   });
+  const [broadcasts, setBroadcasts] = useState([]);
+  const [organizerOps, setOrganizerOps] = useState(null);
+  const [broadcastDraft, setBroadcastDraft] = useState('');
+  const [broadcastBusy, setBroadcastBusy] = useState(false);
+  const [cancelModalOpen, setCancelModalOpen] = useState(false);
+  const [cancelBusy, setCancelBusy] = useState(false);
+  const [cancelErr, setCancelErr] = useState('');
+  const [cancelOk, setCancelOk] = useState('');
 
   const marketplaceContext = location.pathname.startsWith('/marketplace');
   const eventsListPath = '/marketplace/events';
@@ -128,6 +138,47 @@ const EventDetailPage = () => {
     };
   }, [eventId]);
 
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await eventsAPI.getEventMessages(eventId);
+        if (!cancelled) setBroadcasts(res?.broadcasts || []);
+      } catch {
+        if (!cancelled) setBroadcasts([]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [eventId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (!event?.organizer || !user?.wallet) {
+        setOrganizerOps(null);
+        return;
+      }
+      if (
+        event.organizer.toLowerCase() !== user.wallet.toLowerCase() &&
+        user.role !== 'admin'
+      ) {
+        setOrganizerOps(null);
+        return;
+      }
+      try {
+        const opsRes = await eventsAPI.getEventOps(eventId);
+        if (!cancelled) setOrganizerOps(opsRes?.ops || null);
+      } catch {
+        if (!cancelled) setOrganizerOps(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [eventId, event?.organizer, user?.wallet, user?.role]);
+
   const eventHeaderActions = useMemo(
     () => (
       <button type="button" className="btn btn-outline" onClick={hardRefresh}>
@@ -154,6 +205,39 @@ const EventDetailPage = () => {
   const formatOrganizer = (address) =>
     address ? `${String(address).slice(0, 10)}…${String(address).slice(-8)}` : null;
 
+  const reloadEventFromApi = useCallback(async () => {
+    try {
+      const res = await eventsAPI.getEventById(eventId);
+      const ev = res?.event ?? res;
+      if (ev) setEvent(ev);
+    } catch {
+      /* keep existing */
+    }
+  }, [eventId]);
+
+  const handleConfirmCancelEvent = async () => {
+    setCancelBusy(true);
+    setCancelErr('');
+    setCancelOk('');
+    try {
+      const r = await blockchainService.cancelEventOnChain(eventId);
+      if (r.success) {
+        setCancelOk(`Cancelled on-chain. Tx: ${r.transactionHash}`);
+        await reloadEventFromApi();
+        setTimeout(() => {
+          setCancelModalOpen(false);
+          setCancelOk('');
+        }, 2200);
+      } else {
+        setCancelErr(r.error || 'Transaction failed');
+      }
+    } catch (e) {
+      setCancelErr(e?.message || 'Transaction failed');
+    } finally {
+      setCancelBusy(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="loading-container">
@@ -179,8 +263,126 @@ const EventDetailPage = () => {
   const eventDate = new Date(event.date);
   const isPast = eventDate <= new Date();
 
+  const isOrganizerViewer =
+    user?.wallet && event?.organizer && user.wallet.toLowerCase() === event.organizer.toLowerCase();
+
+  const canManageCancel = isAdmin || Boolean(isOrganizerViewer);
+  const showCancelOnDetail =
+    canManageCancel &&
+    event.status === 'approved' &&
+    event.chain &&
+    event.chain.organizer &&
+    event.chain.active === true &&
+    event.lifecycle?.key !== 'cancelled' &&
+    event.lifecycle?.key !== 'not_on_chain';
+
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
+      <EventLifecycleBanner lifecycle={event.lifecycle} status={event.status} />
+      {event.organizerVerified && (
+        <div className="bp-lifecycle-banner bp-lifecycle-banner--ok" role="status" style={{ marginBottom: '0.75rem' }}>
+          <ShieldCheck size={18} strokeWidth={1.8} aria-hidden />
+          <div>
+            <strong>Verified organizer</strong>
+            <p className="bp-lifecycle-banner__sub">This organizer is marked as verified on the platform.</p>
+          </div>
+        </div>
+      )}
+      {showCancelOnDetail && (
+        <div
+          className="card"
+          style={{
+            marginBottom: '1rem',
+            padding: '0.85rem 1rem',
+            borderColor: 'rgba(185, 28, 28, 0.4)',
+            background: 'rgba(239, 68, 68, 0.06)',
+          }}
+        >
+          <strong style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+            <Ban size={18} strokeWidth={1.8} aria-hidden />
+            Cancel event (on-chain)
+          </strong>
+          <p style={{ margin: '0 0 10px', fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+            Irreversible for attendees and tickets. Review the confirmation dialog before signing.
+          </p>
+          <button
+            type="button"
+            className="btn btn-outline"
+            style={{ borderColor: '#b91c1c', color: '#b91c1c' }}
+            onClick={() => {
+              setCancelErr('');
+              setCancelOk('');
+              setCancelModalOpen(true);
+            }}
+          >
+            Open cancel confirmation…
+          </button>
+        </div>
+      )}
+      {broadcasts.length > 0 && (
+        <div className="card" style={{ marginBottom: '1rem', padding: '0.85rem 1rem' }}>
+          <h4 style={{ margin: '0 0 0.5rem', fontSize: '1rem' }}>Updates from organizer</h4>
+          <ul style={{ margin: 0, paddingLeft: '1.1rem', color: 'var(--text-secondary)' }}>
+            {broadcasts.map((b) => (
+              <li key={b._id} style={{ marginBottom: 6 }}>
+                <span style={{ fontSize: '0.8rem', opacity: 0.85 }}>
+                  {b.createdAt ? new Date(b.createdAt).toLocaleString() : ''}
+                </span>
+                <div>{b.body}</div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {isOrganizerViewer && organizerOps && (
+        <div className="card" style={{ marginBottom: '1rem', padding: '0.85rem 1rem' }}>
+          <h4 style={{ margin: '0 0 0.5rem', fontSize: '1rem' }}>Operational snapshot</h4>
+          <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
+            Tickets indexed: {organizerOps.ticketsIndexed} · Check-ins: {organizerOps.checkIns} · Active listings:{' '}
+            {organizerOps.activeListings} · Unique holders: {organizerOps.uniqueHolders}
+          </p>
+        </div>
+      )}
+      {isOrganizerViewer && event?.status === 'approved' && (
+        <div className="card" style={{ marginBottom: '1rem', padding: '0.85rem 1rem' }}>
+          <h4 style={{ margin: '0 0 0.5rem', fontSize: '1rem' }}>Message ticket holders</h4>
+          <p style={{ margin: '0 0 8px', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+            Sends an in-app notification to wallets that hold indexed tickets for this event (capped on the server).
+          </p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <textarea
+              className="web3-form-input"
+              rows={3}
+              maxLength={2000}
+              placeholder="e.g. Door time changed, bring ID…"
+              value={broadcastDraft}
+              onChange={(e) => setBroadcastDraft(e.target.value)}
+              disabled={broadcastBusy}
+            />
+            <button
+              type="button"
+              className="btn btn-primary"
+              style={{ alignSelf: 'flex-start' }}
+              disabled={broadcastBusy || broadcastDraft.trim().length < 3}
+              onClick={async () => {
+                try {
+                  setBroadcastBusy(true);
+                  await eventsAPI.postEventMessage(eventId, broadcastDraft.trim());
+                  setBroadcastDraft('');
+                  const res = await eventsAPI.getEventMessages(eventId);
+                  setBroadcasts(res?.broadcasts || []);
+                } catch (err) {
+                  console.error(err);
+                } finally {
+                  setBroadcastBusy(false);
+                }
+              }}
+            >
+              {broadcastBusy ? 'Sending…' : 'Send update'}
+            </button>
+          </div>
+        </div>
+      )}
       {!marketplaceContext && (
         <div className="page-header">
           <div>
@@ -307,6 +509,24 @@ const EventDetailPage = () => {
       ) : (
         <p style={{ color: 'var(--text-muted)' }}>This event has ended — resale browsing may still show historical listings.</p>
       )}
+
+      <CancelEventConfirmModal
+        open={cancelModalOpen}
+        onClose={() => {
+          if (!cancelBusy) setCancelModalOpen(false);
+        }}
+        eventName={event.name}
+        eventId={event.eventId}
+        onConfirm={handleConfirmCancelEvent}
+        busy={cancelBusy}
+        error={cancelErr}
+        success={cancelOk}
+        chainHint={
+          isAdmin && user?.wallet?.toLowerCase() !== event.organizer?.toLowerCase()
+            ? 'You are signed in as a platform admin. This transaction only succeeds if your wallet has DEFAULT_ADMIN_ROLE on the NFT contract (or connect as the event organizer).'
+            : ''
+        }
+      />
     </motion.div>
   );
 };

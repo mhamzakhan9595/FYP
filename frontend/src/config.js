@@ -21,8 +21,11 @@ export const CONFIG = {
   backendUrl: import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001/api',
   rpcUrl: import.meta.env.VITE_RPC_URL || 'http://127.0.0.1:8545',
 
-  // FIX: was 1337, Hardhat is 31337
-  chainId: parseInt(import.meta.env.VITE_CHAIN_ID) || 1337,
+  // Hardhat default chain ID is 31337 (0x7a69)
+  chainId: parseInt(import.meta.env.VITE_CHAIN_ID, 10) || 31337,
+
+  /** Use `{hash}` placeholder, e.g. https://etherscan.io/tx/{hash} — empty hides explorer links. */
+  explorerTxUrlTemplate: import.meta.env.VITE_EXPLORER_TX_URL || '',
 
   // API endpoint paths (appended to backendUrl by apiClient)
   api: {

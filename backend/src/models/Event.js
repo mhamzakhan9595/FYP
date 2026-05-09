@@ -87,6 +87,26 @@ const eventSchema = new mongoose.Schema({
      required: false,
     default: 0,
   },
+
+  /** Last known on-chain event.active + indexer sync (EventCancelled listener). */
+  chainActive: {
+    type:    Boolean,
+    default: true,
+  },
+  /** cancelled | ended | active | unknown — ended/timeouts resolved in API via live chain read. */
+  chainLifecycle: {
+    type:    String,
+    enum:    ['unknown', 'active', 'cancelled', 'ended'],
+    default: 'unknown',
+  },
+  chainCancelledBy: {
+    type:      String,
+    lowercase: true,
+    default:   '',
+  },
+  chainLastSyncedAt: {
+    type: Date,
+  },
 }, {
   timestamps: true,
 });

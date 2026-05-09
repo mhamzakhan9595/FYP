@@ -21,6 +21,8 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { DashboardHero } from './ui/AppPageHeader';
+import { listTxHistory } from '../utils/txHistory.js';
+import { explorerTxUrl } from '../utils/explorerTxUrl.js';
 import "../AvailableEvents.css";
 import "../Common.css";
 import "../TicketDesignSystem.css";
@@ -199,6 +201,35 @@ const Dashboard = () => {
       transition={{ duration: 0.5 }}
     >
       <DashboardHero title="Welcome back" subtitle="Here's what's happening with your tickets today." />
+
+      {listTxHistory().length > 0 && (
+        <div className="card" style={{ marginBottom: '1.25rem', padding: '1rem 1.1rem' }}>
+          <h3 style={{ margin: '0 0 0.5rem', fontSize: '1.05rem' }}>Recent transactions</h3>
+          <p style={{ margin: '0 0 0.75rem', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+            Stored locally in this browser after you sign. Set <code>VITE_EXPLORER_TX_URL</code> for explorer links.
+          </p>
+          <ul style={{ margin: 0, paddingLeft: '1.1rem', fontSize: '0.88rem' }}>
+            {listTxHistory().slice(0, 8).map((row) => {
+              const url = explorerTxUrl(row.hash);
+              return (
+                <li key={`${row.hash}-${row.at}`} style={{ marginBottom: 8 }}>
+                  <span style={{ opacity: 0.8 }}>{row.kind}</span>
+                  {row.tokenId != null && <> · token #{row.tokenId}</>}
+                  {' · '}
+                  {url ? (
+                    <a href={url} target="_blank" rel="noreferrer">
+                      {String(row.hash).slice(0, 10)}…
+                    </a>
+                  ) : (
+                    <code style={{ fontSize: '0.8rem' }}>{String(row.hash).slice(0, 14)}…</code>
+                  )}
+                  <span style={{ opacity: 0.65, marginLeft: 6 }}>{new Date(row.at).toLocaleString()}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
 
       {error && (
         <div className="error-message">

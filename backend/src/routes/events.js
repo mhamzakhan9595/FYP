@@ -10,6 +10,9 @@ import {
   rejectEvent,
   getPendingEvents,
   updateOnChainTxHash,
+  getEventOps,
+  getEventBroadcasts,
+  postEventBroadcast,
 } from '../controllers/events.js';
 import { requireAuth, requireOrganizer, requireAdmin } from '../middleware/authMiddleware.js';
 
@@ -17,6 +20,9 @@ const router = express.Router();
 
 // Public — browse approved events
 router.get('/list',        getEvents);
+router.get('/:eventId/ops',       requireAuth, getEventOps);
+router.get('/:eventId/messages',  getEventBroadcasts);
+router.post('/:eventId/messages', requireAuth, postEventBroadcast);
 router.get('/:eventId',    getEventById);
 
 // Organizer+ — create events
