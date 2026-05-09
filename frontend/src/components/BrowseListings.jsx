@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import { eventsAPI, marketplaceAPI, ticketsAPI } from '../services/api.js';
 import blockchainService from '../services/blockchain.js';
 import { sanitizeText } from '../utils/formValidation.js';
+import { enrichListingsWithMarketStatus } from '../utils/listingMarketStatus.js';
 import { useMarketplaceChrome } from '../hooks/useMarketplaceChrome.js';
 import {
   Wallet,
@@ -251,7 +252,12 @@ const BrowseListings = ({
           }
         }
 
-        setListings(myOnChainListings);
+        const enrichedMine = await enrichListingsWithMarketStatus(
+          myOnChainListings,
+          blockchainService,
+          { concurrency: 6 }
+        );
+        setListings(enrichedMine);
         return;
       }
 
@@ -314,7 +320,10 @@ const BrowseListings = ({
         });
       }
 
-      setListings(verifiedListings);
+      const enriched = await enrichListingsWithMarketStatus(verifiedListings, blockchainService, {
+        concurrency: 6,
+      });
+      setListings(enriched);
     } catch (error) {
       console.error('Error fetching listings:', error);
       setError('Failed to load marketplace listings');
@@ -327,6 +336,14 @@ const BrowseListings = ({
     if (!user?.wallet) {
       setError('Please connect your wallet first.');
       navigate('/connect');
+      return;
+    }
+
+    if (listing.marketStatus && !listing.marketStatus.canBuy) {
+      setError(
+        listing.marketStatus.buyerHint ||
+          'This listing cannot be purchased. The seller may need to cancel a stale escrow listing.'
+      );
       return;
     }
 
@@ -623,10 +640,18 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
   );
 
   const renderListingCard = (listing) => {
-    const isOwnListing = user?.wallet.toLowerCase() === listing.seller.toLowerCase();
+    const isOwnListing =
+      Boolean(user?.wallet && listing.seller) &&
+      user.wallet.toLowerCase() === String(listing.seller).toLowerCase();
+    const ms = listing.marketStatus;
+    const canPurchase = Boolean(ms?.canBuy);
+    const statusVariant = ms?.variant || 'neutral';
 
     return (
-      <div key={listing.tokenId} className="card listing-card">
+      <div
+        key={listing.tokenId}
+        className={`card listing-card${ms && !canPurchase ? ' listing-card--unavailable' : ''}`}
+      >
         <div className="listing-header">
           <div className="listing-badge-row">
             <span className="listing-badge verified">
@@ -637,10 +662,16 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
               <span className="badge-icon"><ShieldCheck size={12} strokeWidth={1.8} aria-hidden="true" /></span>
               {listing.listingType === 'official' ? 'Official Seller' : 'Resale'}
             </span>
-            <span className="listing-badge status">
+            <span className={`listing-badge market-status market-status--${statusVariant}`}>
               <span className="badge-icon"><Zap size={12} strokeWidth={1.8} aria-hidden="true" /></span>
-              Active
+              {ms?.labelShort || '…'}
             </span>
+            {ms?.staleEscrow && (
+              <span className="listing-badge market-status market-status--muted" title="NFT may be held in marketplace escrow">
+                <span className="badge-icon"><Store size={12} strokeWidth={1.8} aria-hidden="true" /></span>
+                Stale escrow
+              </span>
+            )}
             {isOwnListing && (
               <span className="listing-badge own">
                 <span className="badge-icon"><User size={12} strokeWidth={1.8} aria-hidden="true" /></span>
@@ -724,6 +755,17 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
               </div>
             </div>
           </div>
+
+          {!isOwnListing && ms?.buyerHint && (
+            <p className="listing-buyer-hint" role="status">
+              {ms.buyerHint}
+            </p>
+          )}
+          {isOwnListing && ms?.sellerHint && (
+            <p className="listing-seller-hint" role="note">
+              {ms.sellerHint}
+            </p>
+          )}
         </div>
 
         <div className="listing-actions">
@@ -740,7 +782,12 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
             <button
               className="btn btn-primary"
               onClick={() => handleBuyTicket(listing)}
-              disabled={(loading && activeListingAction === listing.tokenId) || !user}
+              disabled={
+                (loading && activeListingAction === listing.tokenId) ||
+                !user ||
+                !canPurchase
+              }
+              title={!canPurchase && ms?.buyerHint ? ms.buyerHint : undefined}
             >
               {loading && activeListingAction === listing.tokenId ? (
                 <>
@@ -749,6 +796,11 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
                 </>
               ) : !user ? (
                 'Connect Wallet to Buy'
+              ) : !canPurchase ? (
+                <>
+                  <span className="btn-icon"><ShoppingBag size={14} strokeWidth={1.8} aria-hidden="true" /></span>
+                  {pastMemoriesMode ? 'Collect unavailable' : 'Purchase unavailable'}
+                </>
               ) : (
                 <>
                   <span className="btn-icon"><ShoppingBag size={14} strokeWidth={1.8} aria-hidden="true" /></span>

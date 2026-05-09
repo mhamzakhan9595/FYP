@@ -3,6 +3,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { motion } from 'framer-motion';
 import { marketplaceAPI, ticketsAPI } from '../services/api.js';
 import blockchainService from '../services/blockchain.js';
+import { enrichListingsWithMarketStatus } from '../utils/listingMarketStatus.js';
 import { Search, Wallet, Store, Trash2 } from 'lucide-react';
 import "../AvailableEvents.css";
 import "../Common.css";
@@ -58,7 +59,10 @@ const Marketplace = () => {
         }
       }
       
-      setListings(verifiedListings);
+      const enriched = await enrichListingsWithMarketStatus(verifiedListings, blockchainService, {
+        concurrency: 6,
+      });
+      setListings(enriched);
       
       // Get user's tickets
       if (user?.wallet) {
@@ -121,6 +125,13 @@ const Marketplace = () => {
 
   const handleBuyTicket = async (listing) => {
     try {
+      if (listing.marketStatus && !listing.marketStatus.canBuy) {
+        alert(
+          listing.marketStatus.buyerHint ||
+            'This listing cannot be purchased. The seller may need to cancel a stale escrow listing.'
+        );
+        return;
+      }
       // Prevent self-purchase
       if (user?.wallet.toLowerCase() === listing.seller.toLowerCase()) {
         alert("❌ You cannot buy your own listed ticket!");
@@ -249,8 +260,12 @@ const Marketplace = () => {
             </div>
           ) : (
             <div className="listings-grid">
-              {listings.map(listing => (
-                <div key={listing.tokenId} className="card listing-card">
+              {listings.map(listing => {
+                const ms = listing.marketStatus;
+                const canBuy = Boolean(ms?.canBuy);
+                const isSeller = user?.wallet?.toLowerCase() === listing.seller?.toLowerCase();
+                return (
+                <div key={listing.tokenId} className={`card listing-card ticket-ui${ms && !canBuy ? ' listing-card--unavailable' : ''}`}>
                   <div className="listing-header">
                     <div className="listing-title">
                       <h4>Ticket #{listing.tokenId}</h4>
@@ -268,16 +283,28 @@ const Marketplace = () => {
                       </div>
                       <div className="detail-item">
                         <div className="detail-label">Status</div>
-                        <div className="detail-value success">
-                          <span className="status-dot connected" />
-                          Active
+                        <div className={`detail-value ${canBuy ? 'success' : ''}`}>
+                          {canBuy ? (
+                            <>
+                              <span className="status-dot connected" />
+                              {ms?.label || 'Available'}
+                            </>
+                          ) : (
+                            <span title={ms?.buyerHint || ''}>{ms?.label || 'Unavailable'}</span>
+                          )}
                         </div>
                       </div>
                     </div>
+                    {!isSeller && ms?.buyerHint && (
+                      <p className="listing-buyer-hint" style={{ marginTop: 8 }}>{ms.buyerHint}</p>
+                    )}
+                    {isSeller && ms?.sellerHint && (
+                      <p className="listing-seller-hint" style={{ marginTop: 8 }}>{ms.sellerHint}</p>
+                    )}
                   </div>
 
                   <div className="listing-actions">
-                    {user?.wallet.toLowerCase() === listing.seller?.toLowerCase() ? (
+                    {isSeller ? (
                       <button
                         className="btn btn-warning"
                         onClick={() => handleCancelListing(listing.tokenId)}
@@ -289,13 +316,16 @@ const Marketplace = () => {
                       <button
                         className="btn btn-primary"
                         onClick={() => handleBuyTicket(listing)}
-                        disabled={loading}
+                        disabled={loading || !canBuy}
+                        title={!canBuy && ms?.buyerHint ? ms.buyerHint : undefined}
                       >
                         {loading ? (
                           <>
                             <span className="loading-spinner" />
                             Processing...
                           </>
+                        ) : !canBuy ? (
+                          'Purchase unavailable'
                         ) : (
                           `Buy for ${listing.price} ETH`
                         )}
@@ -303,7 +333,8 @@ const Marketplace = () => {
                     )}
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

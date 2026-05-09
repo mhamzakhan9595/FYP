@@ -338,6 +338,63 @@ html[data-theme="light"] .mp-ticket-row:hover {
   border-color: rgba(99, 102, 241, 0.4);
 }
 
+.mp-ticket-row--stale {
+  border-color: rgba(248, 113, 113, 0.42);
+}
+
+html[data-theme="light"] .mp-ticket-row--stale {
+  border-color: rgba(220, 38, 38, 0.35);
+  background: linear-gradient(145deg, rgba(254, 242, 242, 0.95), rgba(255, 255, 255, 0.92));
+}
+
+.mp-hub-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+  margin-top: 0.45rem;
+}
+
+.mp-hub-listing-status {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 0.2rem 0.45rem;
+  border-radius: 999px;
+  line-height: 1.2;
+}
+
+.mp-hub-listing-status--success {
+  background: rgba(16, 185, 129, 0.22);
+  color: #34d399;
+}
+
+.mp-hub-listing-status--danger {
+  background: rgba(239, 68, 68, 0.22);
+  color: #f87171;
+}
+
+.mp-hub-listing-status--warning {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fbbf24;
+}
+
+.mp-hub-listing-status--info {
+  background: rgba(59, 130, 246, 0.22);
+  color: #93c5fd;
+}
+
+.mp-hub-listing-status--muted,
+.mp-hub-listing-status--neutral {
+  background: rgba(148, 163, 184, 0.2);
+  color: var(--text-secondary);
+}
+
+.mp-hub-listing-hint {
+  font-size: 0.65rem;
+  color: var(--text-tertiary, #94a3b8);
+  font-weight: 600;
+}
+
 .mp-ticket-thumb {
   width: 72px;
   min-height: 72px;

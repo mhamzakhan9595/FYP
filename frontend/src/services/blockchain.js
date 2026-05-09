@@ -78,6 +78,7 @@ const BLOCKPASS_NFT_ABI = [
   'function getMaxResales(uint256 tokenId) external view returns (uint256)',
   'function getEffectiveMaxResalePrice(uint256 tokenId) external view returns (uint256)',
   'function isTicketUsable(uint256 tokenId) external view returns (bool)',
+  'function ticketUsed(uint256 tokenId) external view returns (bool)',
   'function getEventId(uint256 tokenId) external view returns (uint256)',
   'function isEventActive(uint256 eventId) external view returns (bool)',
   'function eventInfo(uint256 eventId) external view returns (address organizer, uint256 maxTickets, uint256 ticketsMinted, uint256 endTime, bool active)',
@@ -1090,6 +1091,16 @@ async connect() {
       return Boolean(await this.nftContract.isTicketUsable(tokenId));
     } catch (error) {
       console.error('isTicketUsable error:', error);
+      return false;
+    }
+  }
+
+  async ticketUsed(tokenId) {
+    try {
+      await this._ensureProvider();
+      return Boolean(await this.nftContract.ticketUsed(tokenId));
+    } catch (error) {
+      console.error('ticketUsed error:', error);
       return false;
     }
   }

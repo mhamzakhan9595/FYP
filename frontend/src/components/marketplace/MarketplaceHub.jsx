@@ -18,6 +18,7 @@ import '../../AvailableEvents.css';
 import '../../Common.css';
 import '../../TicketDesignSystem.css';
 import './MarketplaceHub.css';
+import { enrichListingsWithMarketStatus } from '../../utils/listingMarketStatus.js';
 
 async function buildTrendingListings(listingsRaw, eventMap, targetCount = 6) {
   const out = [];
@@ -48,7 +49,7 @@ async function buildTrendingListings(listingsRaw, eventMap, targetCount = 6) {
       }
     }
   }
-  return out;
+  return enrichListingsWithMarketStatus(out, blockchainService, { concurrency: 4 });
 }
 
 const MarketplaceHub = () => {
@@ -132,6 +133,26 @@ const MarketplaceHub = () => {
     if (p > 30) return 'High premium';
     if (p >= -5) return 'At/Fair price';
     return 'Discount';
+  };
+
+  const renderListingStatusChips = (listing) => {
+    const ms = listing.marketStatus;
+    if (!ms) return null;
+    return (
+      <div className="mp-hub-status-row">
+        <span className={`mp-hub-listing-status mp-hub-listing-status--${ms.variant || 'neutral'}`}>
+          {ms.labelShort}
+        </span>
+        {ms.staleEscrow && (
+          <span className="mp-hub-listing-status mp-hub-listing-status--muted">Stale escrow</span>
+        )}
+        {!ms.canBuy && (
+          <span className="mp-hub-listing-hint" title={ms.buyerHint || ''}>
+            Purchase blocked
+          </span>
+        )}
+      </div>
+    );
   };
 
   const goToListing = (listing, listingType) => {
@@ -321,7 +342,10 @@ const MarketplaceHub = () => {
                   <h3 style={{ fontSize: '0.95rem' }}><ShieldCheck size={16} strokeWidth={1.8} /> Official (primary)</h3>
                 </div>
                 {trendingOfficial.map((listing) => (
-                  <div key={listing.tokenId} className="mp-ticket-row">
+                  <div
+                    key={listing.tokenId}
+                    className={`mp-ticket-row${listing.marketStatus && !listing.marketStatus.canBuy ? ' mp-ticket-row--stale' : ''}`}
+                  >
                     <div className="mp-ticket-thumb" title="Event-first">
                       {listing.eventName ? listing.eventName.slice(0, 28) : 'Ticket listing'}
                     </div>
@@ -336,6 +360,7 @@ const MarketplaceHub = () => {
                         Seller {listing.seller ? formatOrganizer(listing.seller) : '—'}
                         <span style={{ color: 'var(--text-muted)', fontSize: '0.8em' }}> · Ref. {listing.tokenId}</span>
                       </p>
+                      {renderListingStatusChips(listing)}
                     </div>
                     <div className="mp-ticket-price">
                       <span className="eth">{formatEth(listing.price)} ETH</span>
@@ -354,7 +379,10 @@ const MarketplaceHub = () => {
                   <h3 style={{ fontSize: '0.95rem' }}><TrendingUp size={16} strokeWidth={1.8} /> Community resale</h3>
                 </div>
                 {trendingResale.map((listing) => (
-                  <div key={listing.tokenId} className="mp-ticket-row">
+                  <div
+                    key={listing.tokenId}
+                    className={`mp-ticket-row${listing.marketStatus && !listing.marketStatus.canBuy ? ' mp-ticket-row--stale' : ''}`}
+                  >
                     <div className="mp-ticket-thumb" title="Event-first">
                       {listing.eventName ? listing.eventName.slice(0, 28) : 'Ticket listing'}
                     </div>
@@ -369,6 +397,7 @@ const MarketplaceHub = () => {
                         Seller {listing.seller ? formatOrganizer(listing.seller) : '—'}
                         <span style={{ color: 'var(--text-muted)', fontSize: '0.8em' }}> · Ref. {listing.tokenId}</span>
                       </p>
+                      {renderListingStatusChips(listing)}
                       <p
                         className="mp-ticket-sub"
                         style={{
