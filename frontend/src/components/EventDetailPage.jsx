@@ -9,7 +9,6 @@ import { ShoppingBag, RefreshCw, ArrowRight, ShieldCheck, Ban } from 'lucide-rea
 import EventLifecycleBanner from './EventLifecycleBanner.jsx';
 import CancelEventConfirmModal from './CancelEventConfirmModal.jsx';
 import EventEscrowCleanupPanel from './EventEscrowCleanupPanel.jsx';
-import OrganizerRefundPanel from './OrganizerRefundPanel.jsx';
 import '../AvailableEvents.css';
 import '../Common.css';
 import '../ResaleDiscovery.css';
@@ -33,9 +32,6 @@ const EventDetailPage = () => {
     total: 0,
   });
   const [broadcasts, setBroadcasts] = useState([]);
-  const [organizerOps, setOrganizerOps] = useState(null);
-  const [broadcastDraft, setBroadcastDraft] = useState('');
-  const [broadcastBusy, setBroadcastBusy] = useState(false);
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [cancelBusy, setCancelBusy] = useState(false);
   const [cancelErr, setCancelErr] = useState('');
@@ -159,32 +155,6 @@ const EventDetailPage = () => {
       cancelled = true;
     };
   }, [eventId]);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      if (!event?.organizer || !user?.wallet) {
-        setOrganizerOps(null);
-        return;
-      }
-      if (
-        event.organizer.toLowerCase() !== user.wallet.toLowerCase() &&
-        user.role !== 'admin'
-      ) {
-        setOrganizerOps(null);
-        return;
-      }
-      try {
-        const opsRes = await eventsAPI.getEventOps(eventId);
-        if (!cancelled) setOrganizerOps(opsRes?.ops || null);
-      } catch {
-        if (!cancelled) setOrganizerOps(null);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [eventId, event?.organizer, user?.wallet, user?.role]);
 
   const eventHeaderActions = useMemo(
     () => (
@@ -318,12 +288,20 @@ const EventDetailPage = () => {
 
       {(event.lifecycle?.key === 'cancelled' || event?.chain?.active === false) &&
         (isOrganizerViewer || isAdmin) && (
-          <OrganizerRefundPanel
-            eventId={event.eventId}
-            onUpdate={() => {
-              reloadEventFromApi();
-            }}
-          />
+          <div className="card" style={{ marginBottom: '1rem', padding: '0.85rem 1rem' }}>
+            <h4 style={{ margin: '0 0 0.5rem', fontSize: '1rem' }}>Refund queue &amp; holder messaging</h4>
+            <p style={{ margin: '0 0 10px', fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+              Approve refund requests, log payouts, export CSV, and notify ticket holders from the Organizer Hub (same
+              tools as before, grouped with your other organizer workflows).
+            </p>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => navigate(`/organizer?tab=refunds&eventId=${event.eventId}`)}
+            >
+              Open refund tools in Organizer Hub
+            </button>
+          </div>
         )}
 
       {showCancelOnDetail && (
@@ -370,55 +348,6 @@ const EventDetailPage = () => {
               </li>
             ))}
           </ul>
-        </div>
-      )}
-      {isOrganizerViewer && organizerOps && (
-        <div className="card" style={{ marginBottom: '1rem', padding: '0.85rem 1rem' }}>
-          <h4 style={{ margin: '0 0 0.5rem', fontSize: '1rem' }}>Operational snapshot</h4>
-          <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
-            Tickets indexed: {organizerOps.ticketsIndexed} · Check-ins: {organizerOps.checkIns} · Active listings:{' '}
-            {organizerOps.activeListings} · Unique holders: {organizerOps.uniqueHolders}
-          </p>
-        </div>
-      )}
-      {isOrganizerViewer && event?.status === 'approved' && (
-        <div className="card" style={{ marginBottom: '1rem', padding: '0.85rem 1rem' }}>
-          <h4 style={{ margin: '0 0 0.5rem', fontSize: '1rem' }}>Message ticket holders</h4>
-          <p style={{ margin: '0 0 8px', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-            Sends an in-app notification to wallets that hold indexed tickets for this event (capped on the server).
-          </p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <textarea
-              className="web3-form-input"
-              rows={3}
-              maxLength={2000}
-              placeholder="e.g. Door time changed, bring ID…"
-              value={broadcastDraft}
-              onChange={(e) => setBroadcastDraft(e.target.value)}
-              disabled={broadcastBusy}
-            />
-            <button
-              type="button"
-              className="btn btn-primary"
-              style={{ alignSelf: 'flex-start' }}
-              disabled={broadcastBusy || broadcastDraft.trim().length < 3}
-              onClick={async () => {
-                try {
-                  setBroadcastBusy(true);
-                  await eventsAPI.postEventMessage(eventId, broadcastDraft.trim());
-                  setBroadcastDraft('');
-                  const res = await eventsAPI.getEventMessages(eventId);
-                  setBroadcasts(res?.broadcasts || []);
-                } catch (err) {
-                  console.error(err);
-                } finally {
-                  setBroadcastBusy(false);
-                }
-              }}
-            >
-              {broadcastBusy ? 'Sending…' : 'Send update'}
-            </button>
-          </div>
         </div>
       )}
       {!marketplaceContext && (

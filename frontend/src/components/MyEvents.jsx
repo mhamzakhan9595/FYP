@@ -200,7 +200,7 @@ const MyEvents = ({
 
   const handleCopySnapshot = async () => {
     try {
-      const text = `My All Events Intelligence
+      const text = `My Events Intelligence
 All Events: ${stats.total}
 Upcoming/Ongoing: ${stats.upcoming}
 Past: ${stats.past}
@@ -233,7 +233,7 @@ Potential Revenue: ${stats.revenue} ETH`;
       <WorkspaceHeader
         eyebrow="Organizer workspace"
         icon={CalendarDays}
-        title="My All Events"
+        title="My Events"
         subtitle="Manage timelines, capacity, and minting — without the noise."
         actions={
           <button type="button" className="btn btn-outline" onClick={() => navigate('/organizer')}>
@@ -422,7 +422,7 @@ Potential Revenue: ${stats.revenue} ETH`;
           )}
           <div className="section-header">
             <h3>
-              {mode === 'upcoming' ? 'My Upcoming / Ongoing Events' : mode === 'past' ? 'My Past Events' : 'My All Events'}
+              {mode === 'upcoming' ? 'My Upcoming / Ongoing Events' : mode === 'past' ? 'My Past Events' : 'My Events'}
               <span className="badge">{filteredEvents.length}</span>
             </h3>
             <button className="btn btn-outline" onClick={fetchEvents}>

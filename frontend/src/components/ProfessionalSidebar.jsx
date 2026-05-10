@@ -11,7 +11,6 @@ import {
   ShoppingBag,
   FileText,
   Briefcase,
-  ListChecks,
   Wallet,
   ShieldCheck,
   Banknote,
@@ -39,7 +38,6 @@ const ProfessionalSidebar = ({ isCollapsed = false, onToggleCollapse }) => {
     { id: 'marketplace', icon: ShoppingBag, label: 'Marketplace', path: '/marketplace', roles: ['user', 'organizer', 'admin'] },
     { id: 'apply-organizer', icon: FileText, label: 'Become Organizer', path: '/apply-organizer', roles: ['user'] },
     { id: 'organizer', icon: Briefcase, label: 'Organizer Hub', path: '/organizer', roles: ['organizer', 'admin'] },
-    { id: 'organizer-events', icon: ListChecks, label: 'My Events', path: '/organizer/events', roles: ['organizer', 'admin'] },
     { id: 'marketplace-sell', icon: Wallet, label: 'Sell Tickets', path: '/marketplace/sell', roles: ['user', 'organizer', 'admin'] },
     { id: 'admin', icon: ShieldCheck, label: 'Admin Panel', path: '/admin', roles: ['admin'] },
   ];
@@ -88,14 +86,7 @@ const ProfessionalSidebar = ({ isCollapsed = false, onToggleCollapse }) => {
     if (menuItems.some((i) => i.id === 'marketplace') && p.startsWith('/marketplace')) return 'marketplace';
     if (menuItems.some((i) => i.id === 'tickets') && p.startsWith('/tickets')) return 'tickets';
     if (menuItems.some((i) => i.id === 'refunds') && p.startsWith('/refunds')) return 'refunds';
-    if (menuItems.some((i) => i.id === 'organizer-events') && p.startsWith('/organizer/events')) return 'organizer-events';
-    if (
-      menuItems.some((i) => i.id === 'organizer') &&
-      p.startsWith('/organizer') &&
-      !p.startsWith('/organizer/events')
-    ) {
-      return 'organizer';
-    }
+    if (menuItems.some((i) => i.id === 'organizer') && p.startsWith('/organizer')) return 'organizer';
     if (menuItems.some((i) => i.id === 'analytics') && p.startsWith('/analytics')) return 'analytics';
     if (menuItems.some((i) => i.id === 'apply-organizer') && p.startsWith('/apply-organizer')) return 'apply-organizer';
     if (menuItems.some((i) => i.id === 'admin') && p.startsWith('/admin')) return 'admin';

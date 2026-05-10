@@ -23,6 +23,7 @@ import {
   Plus,
   Ticket,
   ListChecks,
+  CalendarDays,
   Send,
   Clock3,
   Link2,
@@ -34,9 +35,11 @@ import {
   Briefcase,
   Ban,
   Eye,
+  Banknote,
 } from 'lucide-react';
 import { WorkspaceHeader } from './ui/AppPageHeader';
 import CancelEventConfirmModal from './CancelEventConfirmModal.jsx';
+import OrganizerEventRefundTools, { isRefundToolingEligible } from './OrganizerEventRefundTools.jsx';
 import '../AvailableEvents.css';
 import '../Common.css';
 import '../EventManagement.css';
@@ -575,16 +578,29 @@ const handleRegisterOnChain = async (event) => {
           { id: 'create',   label: `Create Event` },
           { id: 'mint',     label: `Mint Tickets` },
           { id: 'myevents', label: `My Events (${myEvents.length})` },
+          { id: 'refunds', label: 'Refunds & holders' },
+          { id: 'all-events', label: 'My All Events', href: '/organizer/events' },
         ].map(tab => (
           <button
             key={tab.id}
             type="button"
-            className={`web3-tab-btn ${activeTab === tab.id ? 'web3-tab-btn--active' : ''}`}
-            onClick={() => setActiveTab(tab.id)}
+            className={`web3-tab-btn ${!tab.href && activeTab === tab.id ? 'web3-tab-btn--active' : ''}`}
+            onClick={() => {
+              if (tab.href) {
+                navigate(tab.href);
+                return;
+              }
+              setActiveTab(tab.id);
+              const p = new URLSearchParams(location.search);
+              p.set('tab', tab.id);
+              navigate(`/organizer?${p.toString()}`, { replace: true });
+            }}
           >
             {tab.id === 'create' && <Plus size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />}
             {tab.id === 'mint' && <Ticket size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />}
             {tab.id === 'myevents' && <ListChecks size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />}
+            {tab.id === 'refunds' && <Banknote size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />}
+            {tab.id === 'all-events' && <CalendarDays size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />}
             {tab.label}
           </button>
         ))}
@@ -1155,6 +1171,16 @@ const handleRegisterOnChain = async (event) => {
                             On-chain record inactive (cancelled or ended) — registration is not available.
                           </span>
                         )}
+                        {isRefundToolingEligible(event) && (
+                          <button
+                            type="button"
+                            className="organizer-btn organizer-btn--secondary"
+                            onClick={() => navigate(`/organizer?tab=refunds&eventId=${event.eventId}`)}
+                          >
+                            <Banknote size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />
+                            Refund tools
+                          </button>
+                        )}
                         {event.onChainRegistered && (
                           <button
                             type="button"
@@ -1212,6 +1238,10 @@ const handleRegisterOnChain = async (event) => {
             ))
           )}
         </div>
+      )}
+
+      {activeTab === 'refunds' && (
+        <OrganizerEventRefundTools myEvents={myEvents} onReloadMyEvents={loadMyEvents} />
       )}
 
       <CancelEventConfirmModal

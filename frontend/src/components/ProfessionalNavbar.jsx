@@ -50,14 +50,7 @@ const ProfessionalNavbar = () => {
     }
     if (visibleNavItems.some((i) => i.id === 'marketplace') && p.startsWith('/marketplace')) return 'marketplace';
     if (visibleNavItems.some((i) => i.id === 'tickets') && p.startsWith('/tickets')) return 'tickets';
-    if (visibleNavItems.some((i) => i.id === 'organizer-events') && p.startsWith('/organizer/events')) return 'organizer-events';
-    if (
-      visibleNavItems.some((i) => i.id === 'organizer') &&
-      p.startsWith('/organizer') &&
-      !p.startsWith('/organizer/events')
-    ) {
-      return 'organizer';
-    }
+    if (visibleNavItems.some((i) => i.id === 'organizer') && p.startsWith('/organizer')) return 'organizer';
     if (p.startsWith('/analytics')) return 'dashboard';
     if (p.startsWith('/apply-organizer')) return 'dashboard';
     if (p.startsWith('/admin')) return 'dashboard';
@@ -95,7 +88,7 @@ const ProfessionalNavbar = () => {
                 onClick={() => navigate('/dashboard')}
                 style={{ cursor: 'pointer' }}
               >
-                {/* <div className="logo-icon">
+                <div className="logo-icon">
                   <span className="icon-chip icon-chip--ticket icon-chip--on-dark">
                     <Ticket size={14} strokeWidth={1.8} aria-hidden="true" />
                   </span>
@@ -110,7 +103,7 @@ const ProfessionalNavbar = () => {
                   <p className="logo-subtitle">
                     {backendStatus ? 'NFT Ticketing Platform' : 'Backend Offline'}
                   </p>
-                </div> */}
+                </div>
               </motion.div>
               
               <div className="navbar-brand-actions">
