@@ -5,6 +5,11 @@
 //     with status badges so they can track approval state
 //   • No change to the purchase flow (still routes to marketplace)
 import React, { useState, useEffect, useMemo } from 'react';
+import {
+  buildExpandingEventCardItem,
+  eventPassesDiscoverFilter,
+  eventIsCancelled,
+} from '../utils/eventCardPresentation.js';
 import { useMarketplaceChrome } from '../hooks/useMarketplaceChrome.js';
 import { useAuth }     from '../contexts/AuthContext';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -37,12 +42,15 @@ const AvailableEvents = ({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('all');
+  const [segmentFilter, setSegmentFilter] = useState('all');
+  const [lifecycleSegment, setLifecycleSegment] = useState('all');
+  const [sortOrder, setSortOrder] = useState('default');
   const [search, setSearch] = useState('');
   const focusedEventId = String(searchParams.get('focus') || searchParams.get('eventId') || '').trim();
   const eventsChrome = useMemo(() => {
     if (!isMarketplacePage) return null;
     const path = location.pathname;
-    const isEventsChooser = path === '/marketplace/events';
+    const isDiscoverIndex = path === '/marketplace/events';
     const subtitle =
       pageSubtitle ||
       (mode === 'past'
@@ -53,8 +61,8 @@ const AvailableEvents = ({
     return {
       title: pageTitle,
       subtitle,
-      backFallback: isEventsChooser ? '/marketplace' : '/marketplace/events',
-      showBack: !isEventsChooser,
+      backFallback: isDiscoverIndex ? '/marketplace' : '/marketplace/events',
+      showBack: !isDiscoverIndex,
     };
   }, [isMarketplacePage, location.pathname, pageTitle, pageSubtitle, mode]);
 
@@ -64,6 +72,12 @@ const AvailableEvents = ({
   }, [eventsChrome, mergeChrome]);
 
   useEffect(() => { fetchEvents(); }, [user?.wallet]);
+
+  useEffect(() => {
+    setSegmentFilter('all');
+    setLifecycleSegment('all');
+    setSortOrder('default');
+  }, [mode, focusedEventId]);
 
   const fetchEvents = async () => {
     try {
@@ -107,20 +121,76 @@ const AvailableEvents = ({
         : 'Browse drops, venues, and tickets across the platform.');
 
   const activeFilter = mode === 'upcoming' || mode === 'past' ? mode : filter;
-  const filteredEvents = events.filter(event => {
+  const filteredEvents = events.filter((event) => {
     if (focusedEventId && String(event.eventId) !== focusedEventId) return false;
-    const eventDate  = new Date(event.date);
-    const matchSearch = search === '' ||
+    const eventDate = new Date(event.date);
+    const matchSearch =
+      search === '' ||
       event.name.toLowerCase().includes(search.toLowerCase()) ||
       event.description.toLowerCase().includes(search.toLowerCase()) ||
       event.venue.toLowerCase().includes(search.toLowerCase());
 
     if (!matchSearch) return false;
+
+    if (mode === 'upcoming') {
+      if (eventDate <= now) return false;
+      if (segmentFilter === 'cancelled') return eventIsCancelled(event);
+      if (segmentFilter === 'active') return !eventIsCancelled(event);
+      return true;
+    }
+    if (mode === 'past') {
+      if (eventDate > now) return false;
+      if (segmentFilter === 'cancelled') return eventIsCancelled(event);
+      if (segmentFilter === 'live') return !eventIsCancelled(event) && event.isActive !== false;
+      if (segmentFilter === 'ended') return !eventIsCancelled(event) && event.isActive === false;
+      return true;
+    }
+    if (mode === 'chooser' && focusedEventId) {
+      return eventPassesDiscoverFilter(event, segmentFilter, now);
+    }
+    if (mode === 'all') {
+      if (filter === 'upcoming' && eventDate <= now) return false;
+      if (filter === 'past' && eventDate > now) return false;
+      if (lifecycleSegment === 'active') {
+        if (eventIsCancelled(event)) return false;
+        if (event.isActive === false) return false;
+        if (event.chainLifecycle === 'ended') return false;
+        return true;
+      }
+      if (lifecycleSegment === 'cancelled') return eventIsCancelled(event);
+      if (lifecycleSegment === 'past_ended') {
+        if (eventIsCancelled(event)) return false;
+        if (event.isActive === false) return true;
+        if (event.chainLifecycle === 'ended') return true;
+        return false;
+      }
+      return true;
+    }
     if (activeFilter === 'upcoming') return eventDate > now;
-    if (activeFilter === 'past')     return eventDate <= now;
+    if (activeFilter === 'past') return eventDate <= now;
     return true;
   });
   const hasFocusedEvent = Boolean(focusedEventId);
+
+  const displayedEvents = useMemo(() => {
+    const list = [...filteredEvents];
+    if (sortOrder === 'new') {
+      list.sort((a, b) => {
+        const ca = new Date(a.createdAt || 0).getTime();
+        const cb = new Date(b.createdAt || 0).getTime();
+        if (cb !== ca) return cb - ca;
+        return Number(b.eventId) - Number(a.eventId);
+      });
+    } else if (sortOrder === 'old') {
+      list.sort((a, b) => {
+        const ca = new Date(a.createdAt || 0).getTime();
+        const cb = new Date(b.createdAt || 0).getTime();
+        if (ca !== cb) return ca - cb;
+        return Number(a.eventId) - Number(b.eventId);
+      });
+    }
+    return list;
+  }, [filteredEvents, sortOrder]);
 
   const upcomingCount = events.filter(e => new Date(e.date) > now).length;
   const pastCount     = events.filter(e => new Date(e.date) <= now).length;
@@ -307,14 +377,126 @@ High-premium share: ${highPremiumShare.toFixed(1)}%`;
       {mode !== 'chooser' && (
         <div style={{ display: 'flex', gap: '12px', marginBottom: '20px', flexWrap: 'wrap', alignItems: 'center' }}>
           {mode === 'all' && (
-            <div style={{ display: 'flex', gap: '8px' }}>
-              {['all', 'upcoming', 'past'].map(f => (
-                <button key={f} onClick={() => setFilter(f)}
-                  className={`btn ${filter === f ? 'btn-primary' : 'btn-outline'}`}
-                  style={{ fontSize: '13px', padding: '6px 14px' }}>
-                  {f === 'all' ? `All Events (${events.length})` : f === 'upcoming' ? `Upcoming (${upcomingCount})` : `Past Events (${pastCount})`}
-                </button>
-              ))}
+            <>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Timeline:</span>
+                {['all', 'upcoming', 'past'].map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    onClick={() => setFilter(f)}
+                    className={`btn ${filter === f ? 'btn-primary' : 'btn-outline'}`}
+                    style={{ fontSize: '13px', padding: '6px 14px' }}
+                    title={
+                      f === 'past'
+                        ? 'Events whose date is in the past (by schedule)'
+                        : undefined
+                    }
+                  >
+                    {f === 'all'
+                      ? `All (${events.length})`
+                      : f === 'upcoming'
+                        ? `Upcoming (${upcomingCount})`
+                        : `Archive · by date (${pastCount})`}
+                  </button>
+                ))}
+              </div>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Status:</span>
+                {[
+                  { id: 'all', label: 'All' },
+                  { id: 'active', label: 'Active' },
+                  { id: 'cancelled', label: 'Cancelled' },
+                  { id: 'past_ended', label: 'Past', title: 'Ended or completed events (not cancelled)' },
+                ].map((chip) => (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    title={chip.title}
+                    onClick={() => setLifecycleSegment(chip.id)}
+                    className={`btn ${lifecycleSegment === chip.id ? 'btn-primary' : 'btn-outline'}`}
+                    style={{ fontSize: '12px', padding: '5px 12px' }}
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+              </div>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Sort:</span>
+                {[
+                  { id: 'default', label: 'Default' },
+                  { id: 'new', label: 'New', title: 'Newest created first' },
+                  { id: 'old', label: 'Old', title: 'Oldest created first' },
+                ].map((chip) => (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    title={chip.title}
+                    onClick={() => setSortOrder(chip.id)}
+                    className={`btn ${sortOrder === chip.id ? 'btn-primary' : 'btn-outline'}`}
+                    style={{ fontSize: '12px', padding: '5px 12px' }}
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          {(mode === 'upcoming' || mode === 'past' || (mode === 'chooser' && hasFocusedEvent)) && (
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+              <span style={{ fontSize: '12px', color: 'var(--text-muted)', marginRight: 4 }}>View:</span>
+              {mode === 'upcoming' &&
+                [
+                  { id: 'all', label: 'All' },
+                  { id: 'active', label: 'Active' },
+                  { id: 'cancelled', label: 'Cancelled' },
+                ].map((chip) => (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    className={`btn ${segmentFilter === chip.id ? 'btn-primary' : 'btn-outline'}`}
+                    style={{ fontSize: '12px', padding: '5px 12px' }}
+                    onClick={() => setSegmentFilter(chip.id)}
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+              {mode === 'past' &&
+                [
+                  { id: 'all', label: 'All' },
+                  { id: 'live', label: 'Live' },
+                  { id: 'ended', label: 'Ended' },
+                  { id: 'cancelled', label: 'Cancelled' },
+                ].map((chip) => (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    className={`btn ${segmentFilter === chip.id ? 'btn-primary' : 'btn-outline'}`}
+                    style={{ fontSize: '12px', padding: '5px 12px' }}
+                    onClick={() => setSegmentFilter(chip.id)}
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+              {mode === 'chooser' &&
+                hasFocusedEvent &&
+                [
+                  { id: 'all', label: 'All' },
+                  { id: 'live', label: 'Live' },
+                  { id: 'upcoming', label: 'Upcoming' },
+                  { id: 'past', label: 'Past' },
+                  { id: 'cancelled', label: 'Cancelled' },
+                ].map((chip) => (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    className={`btn ${segmentFilter === chip.id ? 'btn-primary' : 'btn-outline'}`}
+                    style={{ fontSize: '12px', padding: '5px 12px' }}
+                    onClick={() => setSegmentFilter(chip.id)}
+                  >
+                    {chip.label}
+                  </button>
+                ))}
             </div>
           )}
           <div style={{ position: 'relative', flex: 1, maxWidth: '300px' }}>
@@ -346,7 +528,11 @@ High-premium share: ${highPremiumShare.toFixed(1)}%`;
             <div>
               <h3>Choose Event Timeline</h3>
               <p>
-                Open ongoing/upcoming events or browse archived past events on separate pages.
+                Open ongoing/upcoming events or browse archived past events on separate pages — or go straight to the{' '}
+                <button type="button" className="btn btn-outline btn-sm" onClick={() => navigate(eventsBasePath)}>
+                  unified event grid
+                </button>
+                .
               </p>
             </div>
           </div>
@@ -393,10 +579,21 @@ High-premium share: ${highPremiumShare.toFixed(1)}%`;
             </div>
           )}
           <div style={{ color: 'var(--text-muted)', fontSize: '13px', marginBottom: '16px' }}>
-            {activeFilter === 'upcoming' ? 'Upcoming / Ongoing Events' : activeFilter === 'past' ? 'Past Events' : 'All Events'} ({filteredEvents.length})
+            {mode === 'all'
+              ? `Showing ${displayedEvents.length} event${displayedEvents.length === 1 ? '' : 's'}`
+              : `${activeFilter === 'upcoming' ? 'Upcoming / Ongoing Events' : activeFilter === 'past' ? 'Past Events' : 'All Events'} (${displayedEvents.length})`}
           </div>
 
-          {filteredEvents.length === 0 ? (
+          {mode === 'all' && (
+            <p style={{ margin: '0 0 12px', fontSize: '12px', color: 'var(--text-tertiary)' }}>
+              Prefer the two-step timeline?{' '}
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => navigate(`${eventsBasePath}/timeline`)}>
+                Open classic timeline picker
+              </button>
+            </p>
+          )}
+
+          {displayedEvents.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '48px', color: 'var(--text-muted)' }}>
               <div style={{ fontSize: '3rem', marginBottom: '12px' }}><CalendarDays size={44} strokeWidth={1.8} aria-hidden="true" /></div>
               <p>{search ? 'No events match your search.' : 'No events found.'}</p>
@@ -410,14 +607,9 @@ High-premium share: ${highPremiumShare.toFixed(1)}%`;
               </p>
               <div style={{ marginBottom: '1rem' }}>
                 <ExpandingEventCards
-                  items={filteredEvents.map((event) => ({
-                    id: String(event.eventId),
-                    eventId: event.eventId,
-                    eventName: event.name,
-                    eventVenue: event.venue || 'Venue unavailable',
-                    eventDateLabel: event.date ? new Date(event.date).toLocaleString() : 'Date TBC',
-                    ticketsCount: Number(event.maxTickets || 0),
-                  }))}
+                  items={displayedEvents.map((event) =>
+                    buildExpandingEventCardItem(event, { metricsContext: 'browse', now })
+                  )}
                   defaultButtonLabel="Description"
                   onSelect={(item) => navigate(`${eventDetailBasePath.replace(/\/$/, '')}/${item.eventId}`)}
                 />

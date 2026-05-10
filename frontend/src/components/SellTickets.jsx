@@ -44,6 +44,7 @@ import "../Common.css";
 import "../TicketDesignSystem.css";
 import "../ResaleDiscovery.css";
 import ExpandingEventCards from './ui/ExpandingEventCards';
+import { buildExpandingEventCardItem } from '../utils/eventCardPresentation.js';
 import ResalePathCard from './ui/ResalePathCard';
 import MarketplaceInsightsPanel from './ui/MarketplaceInsightsPanel';
 import {
@@ -1227,14 +1228,22 @@ const SellTickets = ({
             {!isEventMode && (
               <div style={{ marginBottom: '1rem' }}>
                 <ExpandingEventCards
-                  items={groupedEntries.map(([key, group]) => ({
-                    id: key,
-                    eventId: group.eventId,
-                    eventName: group.eventName,
-                    eventVenue: group.eventVenue || 'Venue unavailable',
-                    eventDateLabel: group.eventDate ? new Date(group.eventDate).toLocaleString() : 'Date TBC',
-                    ticketsCount: group.items.length,
-                  }))}
+                  items={groupedEntries.map(([key, group]) => {
+                    const ev = eventDetailsMap[String(group.eventId)] || {};
+                    const sellableCount = group.items.filter((t) => !t.isListed).length;
+                    const merged = {
+                      ...ev,
+                      eventId: group.eventId,
+                      name: group.eventName || ev.name,
+                      venue: group.eventVenue ?? ev.venue,
+                      date: group.eventDate || ev.date,
+                    };
+                    return buildExpandingEventCardItem(merged, {
+                      metricsContext: 'sell',
+                      sellableCount: sellableCount || group.items.length,
+                      now: new Date(),
+                    });
+                  })}
                   defaultButtonLabel="Sell Tickets"
                   onSelect={(item) => navigate(`/marketplace/sell/event/${item.eventId}`)}
                 />

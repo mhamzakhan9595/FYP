@@ -135,6 +135,14 @@ function App() {
                     eventDetailBasePath="/marketplace/event"
                     pageTitle="Discover events"
                     pageSubtitle="Browse drops, venues, and resale in one connected flow."
+                    mode="all"
+                  />
+                } />
+                <Route path="events/timeline" element={
+                  <AvailableEvents
+                    eventDetailBasePath="/marketplace/event"
+                    pageTitle="Discover events · Timeline"
+                    pageSubtitle="Jump to upcoming or past listings (classic picker)."
                     mode="chooser"
                   />
                 } />

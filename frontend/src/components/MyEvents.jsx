@@ -52,6 +52,11 @@ import '../ResaleDiscovery.css';
 import ExpandingEventCards from './ui/ExpandingEventCards';
 import ResalePathCard from './ui/ResalePathCard';
 import { WorkspaceHeader } from './ui/AppPageHeader';
+import {
+  buildExpandingEventCardItem,
+  eventIsCancelled,
+  eventPassesDiscoverFilter,
+} from '../utils/eventCardPresentation.js';
 
 const MyEvents = ({
   mode = 'chooser', // chooser | upcoming | past | all
@@ -65,6 +70,7 @@ const MyEvents = ({
   const [loading,     setLoading]     = useState(true);
   const [error,       setError]       = useState('');
   const [filter,      setFilter]      = useState('all');
+  const [segmentFilter, setSegmentFilter] = useState('all');
   const [search,      setSearch]      = useState('');
   const [stats, setStats] = useState({
     total: 0, upcoming: 0, past: 0, active: 0, totalTickets: 0, revenue: '0',
@@ -91,6 +97,10 @@ const MyEvents = ({
       }
     })();
   }, [user?.wallet]);
+
+  useEffect(() => {
+    setSegmentFilter('all');
+  }, [mode, scopedEventId]);
 
   const fetchEvents = async () => {
     try {
@@ -122,9 +132,15 @@ const MyEvents = ({
       hour: '2-digit', minute: '2-digit',
     });
 
-  const filteredEvents = events.filter(event => {
+  const filteredEvents = events.filter((event) => {
     const eventDate = new Date(event.date);
-    const now       = new Date();
+    const now = new Date();
+
+    const matchesSearch =
+      search === '' ||
+      (event.name && event.name.toLowerCase().includes(search.toLowerCase())) ||
+      (event.description && event.description.toLowerCase().includes(search.toLowerCase())) ||
+      (event.venue && event.venue.toLowerCase().includes(search.toLowerCase()));
 
     if (scopedEventId) {
       if (String(event.eventId) !== String(scopedEventId)) return false;
@@ -133,16 +149,35 @@ const MyEvents = ({
       return true;
     }
 
-    const effectiveFilter = mode === 'upcoming' || mode === 'past' ? mode : filter;
+    if (mode === 'upcoming') {
+      if (eventDate <= now) return false;
+      if (!matchesSearch) return false;
+      if (segmentFilter === 'cancelled') return eventIsCancelled(event);
+      if (segmentFilter === 'active') return !eventIsCancelled(event);
+      return true;
+    }
+    if (mode === 'past') {
+      if (eventDate > now) return false;
+      if (!matchesSearch) return false;
+      if (segmentFilter === 'cancelled') return eventIsCancelled(event);
+      if (segmentFilter === 'live') return !eventIsCancelled(event) && event.isActive !== false;
+      if (segmentFilter === 'ended') return !eventIsCancelled(event) && event.isActive === false;
+      return true;
+    }
 
-    const matchesSearch = search === '' ||
-      (event.name && event.name.toLowerCase().includes(search.toLowerCase())) ||
-      (event.description && event.description.toLowerCase().includes(search.toLowerCase())) ||
-      (event.venue && event.venue.toLowerCase().includes(search.toLowerCase()));
-
+    const effectiveFilter = filter;
+    if (effectiveFilter === 'live') {
+      return matchesSearch && eventPassesDiscoverFilter(event, 'live', now);
+    }
+    if (effectiveFilter === 'cancelled') {
+      return matchesSearch && eventIsCancelled(event);
+    }
+    if (effectiveFilter === 'ended') {
+      return matchesSearch && eventPassesDiscoverFilter(event, 'past', now);
+    }
     if (effectiveFilter === 'upcoming') return eventDate > now && matchesSearch;
-    if (effectiveFilter === 'past')     return eventDate <= now && matchesSearch;
-    if (effectiveFilter === 'active')   return event.isActive && matchesSearch;
+    if (effectiveFilter === 'past') return eventDate <= now && matchesSearch;
+    if (effectiveFilter === 'active') return event.isActive && matchesSearch;
     return matchesSearch;
   });
 
@@ -321,19 +356,58 @@ Potential Revenue: ${stats.revenue} ETH`;
             {mode === 'all' && (
               <div className="filter-tabs">
                 {[
-                  { id: 'all',      label: 'All Events' },
+                  { id: 'all', label: 'All' },
                   { id: 'upcoming', label: 'Upcoming' },
-                  { id: 'past',     label: 'Past' },
-                  { id: 'active',   label: 'Active' },
-                ].map(tab => (
+                  { id: 'past', label: 'Past' },
+                  { id: 'live', label: 'Live' },
+                  { id: 'ended', label: 'Ended' },
+                  { id: 'cancelled', label: 'Cancelled' },
+                  { id: 'active', label: 'Active flag' },
+                ].map((tab) => (
                   <button
                     key={tab.id}
+                    type="button"
                     className={`tab-btn ${filter === tab.id ? 'active' : ''}`}
                     onClick={() => setFilter(tab.id)}
                   >
                     {tab.label}
                   </button>
                 ))}
+              </div>
+            )}
+            {(mode === 'upcoming' || mode === 'past') && !scopedEventId && (
+              <div className="filter-tabs" style={{ flexWrap: 'wrap' }}>
+                {mode === 'upcoming' &&
+                  [
+                    { id: 'all', label: 'All' },
+                    { id: 'active', label: 'Active' },
+                    { id: 'cancelled', label: 'Cancelled' },
+                  ].map((chip) => (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      className={`tab-btn ${segmentFilter === chip.id ? 'active' : ''}`}
+                      onClick={() => setSegmentFilter(chip.id)}
+                    >
+                      {chip.label}
+                    </button>
+                  ))}
+                {mode === 'past' &&
+                  [
+                    { id: 'all', label: 'All' },
+                    { id: 'live', label: 'Live' },
+                    { id: 'ended', label: 'Ended' },
+                    { id: 'cancelled', label: 'Cancelled' },
+                  ].map((chip) => (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      className={`tab-btn ${segmentFilter === chip.id ? 'active' : ''}`}
+                      onClick={() => setSegmentFilter(chip.id)}
+                    >
+                      {chip.label}
+                    </button>
+                  ))}
               </div>
             )}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -486,14 +560,17 @@ Potential Revenue: ${stats.revenue} ETH`;
               </p>
               <div style={{ marginBottom: '1rem' }}>
                 <ExpandingEventCards
-                  items={filteredEvents.map((event) => ({
-                    id: String(event.eventId),
-                    eventId: event.eventId,
-                    eventName: event.name,
-                    eventVenue: event.venue || 'Venue unavailable',
-                    eventDateLabel: event.date ? new Date(event.date).toLocaleString() : 'Date TBC',
-                    ticketsCount: Number(event.maxTickets || 0),
-                  }))}
+                  items={filteredEvents.map((event) => {
+                    const base = buildExpandingEventCardItem(event, {
+                      metricsContext: 'organizer',
+                      now: new Date(),
+                    });
+                    const extra =
+                      event.status && event.status !== 'approved'
+                        ? [{ key: `st-${event.eventId}`, label: String(event.status) }]
+                        : undefined;
+                    return { ...base, extraBadges: extra };
+                  })}
                   onSelect={() => {}}
                   hideDefaultSelect
                   renderActions={(item) => {

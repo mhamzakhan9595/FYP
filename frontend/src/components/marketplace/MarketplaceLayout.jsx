@@ -22,7 +22,8 @@ const nav = [
     end: false,
     label: 'Events',
     icon: CalendarDays,
-    isActivePath: (p) => p === '/marketplace/events' || /^\/marketplace\/event\//.test(p),
+    isActivePath: (p) =>
+      p.startsWith('/marketplace/events') || /^\/marketplace\/event\//.test(p),
   },
   { to: '/marketplace/sell', end: false, label: 'Sell Tickets', icon: Tag },
   { to: '/marketplace/my-listings', end: false, label: 'My listings', icon: ListOrdered },

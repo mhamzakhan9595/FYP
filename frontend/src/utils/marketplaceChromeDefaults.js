@@ -124,6 +124,16 @@ export function defaultChromeForPath(pathname) {
     };
   }
 
+  if (pathname === '/marketplace/events/timeline') {
+    return {
+      ...base,
+      title: 'Discover events · Timeline',
+      subtitle: 'Choose upcoming or past listings',
+      backFallback: '/marketplace/events',
+      showBack: true,
+    };
+  }
+
   if (pathname === '/marketplace/events/upcoming') {
     return {
       ...base,

@@ -24,6 +24,7 @@ import "../MyTickets.css";
 import "../TicketDesignSystem.css";
 import "../ResaleDiscovery.css";
 import ExpandingEventCards from './ui/ExpandingEventCards';
+import { buildExpandingEventCardItem } from '../utils/eventCardPresentation.js';
 import ResalePathCard from './ui/ResalePathCard';
 import { MarketplacePageHero } from './ui/AppPageHeader';
 
@@ -379,14 +380,21 @@ const MyTickets = ({
                 </p>
                 <div style={{ marginBottom: '1rem' }}>
                   <ExpandingEventCards
-                    items={groupedEntries.map(([key, group]) => ({
-                      id: key,
-                      eventId: group.eventId,
-                      eventName: group.eventName,
-                      eventVenue: group.eventVenue || 'Venue unavailable',
-                      eventDateLabel: group.eventDate ? new Date(group.eventDate).toLocaleString() : 'Date TBC',
-                      ticketsCount: group.items.length,
-                    }))}
+                    items={groupedEntries.map(([key, group]) => {
+                      const ev = eventMap[String(group.eventId)] || {};
+                      const merged = {
+                        ...ev,
+                        eventId: group.eventId,
+                        name: group.eventName || ev.name,
+                        venue: group.eventVenue ?? ev.venue,
+                        date: group.eventDate || ev.date,
+                      };
+                      return buildExpandingEventCardItem(merged, {
+                        metricsContext: 'myTickets',
+                        ticketsOwned: group.items.length,
+                        now: new Date(),
+                      });
+                    })}
                     onSelect={() => {}}
                     hideDefaultSelect
                     renderActions={(item) => {

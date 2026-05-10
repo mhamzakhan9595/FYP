@@ -41,6 +41,7 @@ import "../ResaleDiscovery.css";
 import ResaleBenchmarkCard from './ui/ResaleBenchmarkCard';
 import ResalePathCard from './ui/ResalePathCard';
 import ExpandingEventCards from './ui/ExpandingEventCards';
+import { buildExpandingEventCardItem } from '../utils/eventCardPresentation.js';
 import MarketplaceInsightsPanel from './ui/MarketplaceInsightsPanel';
 import ListingBatchPriceModal from './ListingBatchPriceModal.jsx';
 import MarketplaceBatchGasConfirmModal from './ui/MarketplaceBatchGasConfirmModal.jsx';
@@ -1483,14 +1484,13 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
           ) : (
             <div style={{ marginBottom: '1rem' }}>
               <ExpandingEventCards
-                items={pastEventsCatalog.map((event) => ({
-                  id: `past-${event.eventId}`,
-                  eventId: event.eventId,
-                  eventName: event.name,
-                  eventVenue: event.venue || 'Venue unavailable',
-                  eventDateLabel: event.date ? new Date(event.date).toLocaleString() : 'Date TBC',
-                  ticketsCount: Number(event.maxTickets || 0),
-                }))}
+                items={pastEventsCatalog.map((event) =>
+                  buildExpandingEventCardItem(event, {
+                    metricsContext: 'memories',
+                    memoriesMode: true,
+                    now: new Date(),
+                  })
+                )}
                 defaultButtonLabel="Open Memories"
                 onSelect={(item) => navigate(`/marketplace/browse/memories/event/${item.eventId}`)}
                 renderActions={(item) => (
@@ -1551,14 +1551,28 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
           <div>
             <div style={{ marginBottom: '1rem' }}>
               <ExpandingEventCards
-                items={groupedEntries.map(([key, group]) => ({
-                  id: key,
-                  eventId: group.eventId,
-                  eventName: group.eventName,
-                  eventVenue: group.eventVenue || 'Venue unavailable',
-                  eventDateLabel: group.eventDate ? new Date(group.eventDate).toLocaleString() : 'Date TBC',
-                  ticketsCount: group.items.length,
-                }))}
+                items={groupedEntries.map(([key, group]) => {
+                  const sample = group.items[0] || {};
+                  const ms = sample.marketStatus;
+                  const synthetic = {
+                    eventId: group.eventId,
+                    name: group.eventName,
+                    venue: group.eventVenue || sample.eventVenue,
+                    date: group.eventDate || sample.eventDate,
+                    maxTickets: sample.maxTickets,
+                    isActive:
+                      ms?.code === 'event_cancelled' || ms?.code === 'event_ended'
+                        ? false
+                        : true,
+                    lifecycle:
+                      ms?.code === 'event_cancelled' ? { key: 'cancelled' } : undefined,
+                  };
+                  return buildExpandingEventCardItem(synthetic, {
+                    metricsContext: 'marketplaceListings',
+                    listedCount: group.items.length,
+                    now: new Date(),
+                  });
+                })}
                 defaultButtonLabel={myListingsOnly ? "Cancel Listing" : "Buy Tickets"}
                 onSelect={handleEventCardSelect}
                 renderActions={(item) => (

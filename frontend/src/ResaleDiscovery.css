@@ -772,3 +772,96 @@ html[data-theme="dark"] .resale-insights-footer-chip {
     filter: grayscale(65%);
   }
 }
+
+/* Lifecycle-aware event cards (badges + variants; not color-only) */
+.event-card-lifecycle-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.event-card-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  border: 1px solid color-mix(in srgb, var(--border-medium) 80%, transparent);
+  background: color-mix(in srgb, var(--surface-secondary) 88%, transparent);
+  color: var(--text-secondary);
+}
+
+.event-card-badge--upcoming {
+  border-color: color-mix(in srgb, var(--primary) 45%, transparent);
+  color: var(--primary-dark);
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+}
+
+.event-card-badge--live {
+  border-color: color-mix(in srgb, var(--success-dark) 50%, transparent);
+  color: var(--success-dark);
+  background: color-mix(in srgb, var(--success-dark) 12%, transparent);
+}
+
+.event-card-badge--past {
+  border-color: color-mix(in srgb, var(--text-tertiary) 35%, transparent);
+  color: var(--text-tertiary);
+  background: color-mix(in srgb, var(--surface-tertiary) 90%, transparent);
+}
+
+.event-card-badge--cancelled {
+  border-color: color-mix(in srgb, var(--danger-dark) 45%, transparent);
+  color: var(--danger-dark);
+  background: color-mix(in srgb, var(--danger-dark) 12%, transparent);
+}
+
+.event-card-badge--collectible {
+  border-color: color-mix(in srgb, var(--warning-dark) 45%, transparent);
+  color: var(--warning-dark);
+  background: color-mix(in srgb, var(--warning-dark) 14%, transparent);
+}
+
+.event-card-badge--refunded {
+  border-color: color-mix(in srgb, var(--text-muted) 50%, transparent);
+  color: var(--text-muted);
+  background: color-mix(in srgb, var(--surface-tertiary) 85%, transparent);
+}
+
+.event-card-badge--neutral {
+  text-transform: none;
+  font-weight: 600;
+}
+
+.expanding-event-card.lifecycle-live {
+  border-color: color-mix(in srgb, var(--success-dark) 35%, var(--border-medium));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--success-dark) 18%, transparent);
+}
+
+.expanding-event-card.lifecycle-past .expanding-event-overlay {
+  opacity: 0.92;
+}
+
+.expanding-event-card.lifecycle-past:not(.is-active) .expanding-event-bg {
+  filter: grayscale(72%) brightness(0.88);
+}
+
+.expanding-event-card.lifecycle-cancelled {
+  border-color: color-mix(in srgb, var(--danger-dark) 40%, var(--border-medium));
+}
+
+.expanding-event-card.lifecycle-cancelled .expanding-event-overlay {
+  background: linear-gradient(to top, rgba(127, 29, 29, 0.35), rgba(2, 6, 23, 0.5) 50%, rgba(2, 6, 23, 0.25));
+}
+
+.expanding-event-card.lifecycle-collectible {
+  border-color: color-mix(in srgb, var(--warning-dark) 35%, var(--border-medium));
+}
+
+.expanding-event-card.lifecycle-refunded .expanding-event-bg {
+  filter: grayscale(85%) brightness(0.9);
+}
