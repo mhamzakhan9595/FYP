@@ -26,10 +26,26 @@
 import React, { useState, useEffect } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { qrAPI } from '../services/api.js'; // FIX: was `import axios from 'axios'`
+import { useToast } from '../contexts/ToastContext.jsx';
+import { readableError } from '../utils/feedback.js';
 import { MapPin, CalendarDays, XCircle, Ticket, RefreshCw } from 'lucide-react';
 import '../TicketDesignSystem.css';
 
+function resaleSlotsLabel(ticket) {
+  const max = Number(ticket?.maxResales);
+  const used = Number(ticket?.resaleCount ?? 0);
+  if (!Number.isFinite(max)) return '—';
+  return `${used}/${max}`;
+}
+
+function atResaleLimit(ticket) {
+  const max = Number(ticket?.maxResales);
+  if (!Number.isFinite(max)) return false;
+  return Number(ticket?.resaleCount ?? 0) >= max;
+}
+
 const TicketCard = ({ ticket, eventInfo, onRefresh }) => {
+  const { showToast } = useToast();
   const [qrData,     setQrData]     = useState(null);
   const [expiresIn,  setExpiresIn]  = useState(null); // FIX: separate state for top-level field
   const [loading,    setLoading]    = useState(false);
@@ -77,7 +93,10 @@ const TicketCard = ({ ticket, eventInfo, onRefresh }) => {
       setLoading(true);
 
       if (!qrData || !qrData.tokenId || !qrData.t || !qrData.hmac) {
-        alert('QR code data is not ready. Please wait or refresh.');
+        showToast('QR code is not ready yet.', {
+          variant: 'info',
+          detail: 'Wait a moment or refresh the page, then try again.',
+        });
         return;
       }
 
@@ -89,13 +108,12 @@ const TicketCard = ({ ticket, eventInfo, onRefresh }) => {
       });
 
       if (response.success) {
-        alert('✅ Ticket verified successfully!');
+        showToast('Ticket verified.', { variant: 'success' });
         onRefresh();
       }
     } catch (err) {
       console.error('Verification error:', err);
-      const msg = err?.error || err?.message || 'Verification failed. Please try again.';
-      alert(`Verification failed: ${msg}`);
+      showToast(readableError(err, 'Verification failed.'), { variant: 'error', duration: 5500 });
     } finally {
       setLoading(false);
     }
@@ -112,11 +130,20 @@ const TicketCard = ({ ticket, eventInfo, onRefresh }) => {
       ? refundState.replace(/_/g, ' ').toUpperCase()
       : null;
 
+  const headerStatus = (() => {
+    if (ticket.isUsed) return 'USED';
+    if (!entryUtilityOff) return 'ACTIVE';
+    if (ticketState === 'cancelled') return 'CANCELLED';
+    if (['collectible_only', 'refunded', 'partially_refunded'].includes(refundState)) return 'COLLECTIBLE';
+    if (refundState !== 'none') return 'REFUND';
+    return 'INACTIVE';
+  })();
+
   return (
     <div className={`card ticket-shell ticket-ui ${ticket.isUsed ? 'ticket-used' : 'ticket-active'}`}>
       {/* Status Badge */}
       <div className={`ticket-status-badge ${ticket.isUsed ? 'used' : 'active'}`}>
-        {ticket.isUsed ? 'USED' : entryUtilityOff && ticketState === 'cancelled' ? 'CANCELLED' : 'ACTIVE'}
+        {headerStatus}
       </div>
       {refundBadge && refundState !== 'none' && (
         <div className="status-badge listed" style={{ marginTop: 8, display: 'inline-block' }}>
@@ -157,13 +184,13 @@ const TicketCard = ({ ticket, eventInfo, onRefresh }) => {
           )}
           <div>
             <div className="ticket-subtle">
-              Resale Count
+              Resales used / cap
             </div>
             <div className="detail-value">
-              <span className={ticket.resaleCount >= ticket.maxResales ? 'resale-count error' : 'resale-count success'}>
-                {ticket.resaleCount}/{ticket.maxResales}
+              <span className={atResaleLimit(ticket) ? 'resale-count error' : 'resale-count success'}>
+                {resaleSlotsLabel(ticket)}
               </span>
-              {ticket.resaleCount >= ticket.maxResales && (
+              {atResaleLimit(ticket) && (
                 <span className="resale-warning">
                   (Max reached)
                 </span>

@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
+import { useToast } from '../contexts/ToastContext.jsx';
+import { formatTxSnippet, readableError } from '../utils/feedback.js';
 import { motion } from 'framer-motion';
 import { marketplaceAPI, ticketsAPI } from '../services/api.js';
 import blockchainService from '../services/blockchain.js';
@@ -11,6 +13,7 @@ import "../Marketplace.css";
 import "../TicketDesignSystem.css";
 const Marketplace = () => {
   const { user } = useAuth();
+  const { showToast } = useToast();
   const [listings, setListings] = useState([]);
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -86,7 +89,11 @@ const Marketplace = () => {
       // 🆕 ADDED: Check if already listed
       const isAlreadyListed = await blockchainService.isListed(tokenId);
       if (isAlreadyListed) {
-        alert('❌ Ticket already listed! Cancel the existing listing first.');
+        showToast('This ticket is already listed.', {
+          variant: 'error',
+          detail: 'Cancel the current listing before creating a new one.',
+          duration: 5000,
+        });
         setLoading(false);
         return;
       }
@@ -96,7 +103,7 @@ const Marketplace = () => {
       const maxResales = await blockchainService.getMaxResales(tokenId);
       
       if (currentResaleCount >= maxResales) {
-        alert(`❌ Cannot list ticket! Maximum resales reached (${maxResales})`);
+        showToast(`This ticket has reached its resale limit (${maxResales}).`, { variant: 'error', duration: 5000 });
         setLoading(false);
         return;
       }
@@ -105,19 +112,22 @@ const Marketplace = () => {
       const result = await blockchainService.listTicket(tokenId, price);
 
       if (result.success) {
-        alert(`🎉 Ticket listed on blockchain!\nTransaction: ${result.transactionHash}`);
-        
+        showToast('Ticket listed on the marketplace.', {
+          variant: 'success',
+          detail: result.transactionHash ? `Tx ${formatTxSnippet(result.transactionHash)}` : undefined,
+          duration: 5000,
+        });
         // Refresh data
         setTimeout(() => {
           fetchMarketplaceData();
           checkBalance();
         }, 3000);
       } else {
-        alert(`❌ Listing failed: ${result.error}`);
+        showToast(readableError(result.error, 'Listing could not be completed.'), { variant: 'error', duration: 5500 });
       }
     } catch (error) {
       console.error('Error listing ticket:', error);
-      alert('Failed to list ticket. Please try again.');
+      showToast(readableError(error, 'Listing could not be completed.'), { variant: 'error', duration: 5500 });
     } finally {
       setLoading(false);
     }
@@ -126,15 +136,16 @@ const Marketplace = () => {
   const handleBuyTicket = async (listing) => {
     try {
       if (listing.marketStatus && !listing.marketStatus.canBuy) {
-        alert(
+        showToast(
           listing.marketStatus.buyerHint ||
-            'This listing cannot be purchased. The seller may need to cancel a stale escrow listing.'
+            'This listing cannot be purchased right now. The seller may need to refresh or cancel a stale listing.',
+          { variant: 'error', duration: 5500 }
         );
         return;
       }
       // Prevent self-purchase
       if (user?.wallet.toLowerCase() === listing.seller.toLowerCase()) {
-        alert("❌ You cannot buy your own listed ticket!");
+        showToast('You cannot buy your own listing.', { variant: 'error' });
         return;
       }
 
@@ -145,7 +156,7 @@ const Marketplace = () => {
       const maxResales = await blockchainService.getMaxResales(listing.tokenId);
       
       if (currentResaleCount >= maxResales) {
-        alert(`❌ Ticket has reached maximum resales (${maxResales})`);
+        showToast(`This ticket has reached its resale limit (${maxResales}).`, { variant: 'error', duration: 5000 });
         setLoading(false);
         return;
       }
@@ -154,18 +165,21 @@ const Marketplace = () => {
       const result = await blockchainService.buyTicket(listing.tokenId, listing.price);
 
       if (result.success) {
-        alert(`🎉 Ticket purchased!\nTransaction: ${result.transactionHash}`);
-        
+        showToast('Purchase complete.', {
+          variant: 'success',
+          detail: result.transactionHash ? `Tx ${formatTxSnippet(result.transactionHash)}` : undefined,
+          duration: 5000,
+        });
         setTimeout(() => {
           fetchMarketplaceData();
           checkBalance();
         }, 3000);
       } else {
-        alert(`❌ Purchase failed: ${result.error}`);
+        showToast(readableError(result.error, 'Purchase could not be completed.'), { variant: 'error', duration: 5500 });
       }
     } catch (error) {
       console.error('Error buying ticket:', error);
-      alert('Failed to purchase ticket. Please try again.');
+      showToast(readableError(error, 'Purchase could not be completed.'), { variant: 'error', duration: 5500 });
     } finally {
       setLoading(false);
     }
@@ -179,14 +193,18 @@ const Marketplace = () => {
       const result = await blockchainService.cancelListing(tokenId);
       
       if (result.success) {
-        alert(`✅ Listing cancelled!\nTransaction: ${result.transactionHash}`);
+        showToast('Listing cancelled.', {
+          variant: 'success',
+          detail: result.transactionHash ? `Tx ${formatTxSnippet(result.transactionHash)}` : undefined,
+          duration: 5000,
+        });
         setTimeout(() => fetchMarketplaceData(), 3000);
       } else {
-        alert(`❌ Failed to cancel: ${result.error}`);
+        showToast(readableError(result.error, 'Could not cancel the listing.'), { variant: 'error', duration: 5500 });
       }
     } catch (error) {
       console.error('Cancel error:', error);
-      alert('Failed to cancel listing');
+      showToast(readableError(error, 'Could not cancel the listing.'), { variant: 'error', duration: 5500 });
     } finally {
       setLoading(false);
     }
@@ -410,7 +428,7 @@ const Marketplace = () => {
                       if (price && !isNaN(price) && Number(price) > 0) {
                         handleListTicket(ticket.tokenId, price);
                       } else {
-                        alert('Please enter a valid price.');
+                        showToast('Enter a valid price greater than zero.', { variant: 'error' });
                       }
                     }}
                     disabled={loading || ticket.resaleCount >= ticket.maxResales}

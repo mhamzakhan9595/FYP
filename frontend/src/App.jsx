@@ -5,6 +5,7 @@ import React, { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { motion }            from 'framer-motion';
 import { AuthProvider }      from './contexts/AuthContext';
+import { ToastProvider }     from './contexts/ToastContext.jsx';
 import ProtectedRoute        from './components/ProtectedRoute';
 import RoleRoute             from './components/RoleRoute';          // NEW
 import ProfessionalSidebar   from './components/ProfessionalSidebar';
@@ -50,6 +51,7 @@ function App() {
   return (
     <Router>
       <AuthProvider>
+        <ToastProvider>
         <div className="app bp-app-shell">
           <Routes>
 
@@ -241,6 +243,7 @@ function App() {
 
           </Routes>
         </div>
+        </ToastProvider>
       </AuthProvider>
     </Router>
   );

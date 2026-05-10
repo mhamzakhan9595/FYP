@@ -33,6 +33,7 @@ import {
   Zap,
   Briefcase,
   Ban,
+  Eye,
 } from 'lucide-react';
 import { WorkspaceHeader } from './ui/AppPageHeader';
 import CancelEventConfirmModal from './CancelEventConfirmModal.jsx';
@@ -350,14 +351,6 @@ const EventManagement = () => {
 
 // Register on blockchain - SHOULD ONLY BE CALLED IF EVENT ISN'T ALREADY ON-CHAIN
 const handleRegisterOnChain = async (event) => {
-  console.log('🔍 Registering event:', {
-    eventId: event.eventId,
-    name: event.name,
-    status: event.status,
-    organizer: event.organizer,
-    currentUser: user?.wallet
-  });
-  
   if (event.status !== 'approved') {
     setMessage('❌ Event must be approved by admin before registering on-chain.');
     return;
@@ -372,9 +365,7 @@ const handleRegisterOnChain = async (event) => {
   try {
     setLoading(true);
     setMessage(`⛓️ Registering event ${event.eventId} on blockchain...`);
-    
-    console.log(`📤 Sending createEvent for ID ${event.eventId}...`);
-    
+
     const endTime = Math.floor(new Date(event.date).getTime() / 1000) + (24 * 60 * 60);
     
     const result = await blockchainService.createEvent(
@@ -383,30 +374,24 @@ const handleRegisterOnChain = async (event) => {
       Number(event.maxResales) || 3,
       endTime
     );
-    
-    console.log('📥 createEvent result:', result);
-    
-if (result.success) {
-    setMessage(`✅ Event ${event.eventId} registered on blockchain!`);
-    
-    // Update backend with the transaction hash
-    try {
+
+    if (result.success) {
+      setMessage(`✅ Event ${event.eventId} registered on blockchain!`);
+
+      try {
         await eventsAPI.updateOnChainTxHash(event.eventId, result.transactionHash);
-        console.log('✅ Backend updated with tx hash');
-    } catch (err) {
-        console.warn('⚠️ Could not update backend:', err.message);
-    }
-    
-    // Refresh events from backend
-    await loadMyEvents();
-    
-    // After refresh, switch to mint tab
-    setTimeout(() => {
+      } catch (err) {
+        console.warn('Could not update backend tx hash:', err.message);
+      }
+
+      await loadMyEvents();
+
+      setTimeout(() => {
         setMessage('✅ Ready to mint!');
         setActiveTab('mint');
-        setMintForm(p => ({ ...p, eventId: String(event.eventId) }));
-    }, 1000);
-}else if (result.error?.includes('EventAlreadyExists')) {
+        setMintForm((p) => ({ ...p, eventId: String(event.eventId) }));
+      }, 1000);
+    } else if (result.error?.includes('EventAlreadyExists')) {
       setMessage(`⚠️ Event ${event.eventId} already on-chain. You can mint tickets now.`);
       setTimeout(async () => {
         await loadMyEvents();
@@ -1079,14 +1064,20 @@ if (result.success) {
                         On-chain source:{' '}
                         <span
                           className={`organizer-chain-meta__state ${
-                            event.onChainRegistered ? 'organizer-chain-meta__state--ok' : 'organizer-chain-meta__state--warn'
+                            event.onChainEventExists && event.onChainEventActive
+                              ? 'organizer-chain-meta__state--ok'
+                              : 'organizer-chain-meta__state--warn'
                           }`}
                         >
-                          {event.onChainSource === 'contract'
-                            ? 'verified on current NFT contract'
-                            : event.onChainSource === 'stale-backend-tx'
-                              ? 'DB tx only — not on this NFT contract (re-register)'
-                              : 'not registered'}
+                          {event.onChainEventExists && event.onChainEventActive
+                            ? event.onChainSource === 'contract'
+                              ? 'verified on current NFT contract'
+                              : 'active on-chain'
+                            : event.onChainEventExists && !event.onChainEventActive
+                              ? 'record exists on-chain but inactive (cancelled or ended)'
+                              : event.onChainSource === 'stale-backend-tx'
+                                ? 'DB tx only — not on this NFT contract (re-register)'
+                                : 'not registered'}
                         </span>
                       </div>
                     )}
@@ -1130,7 +1121,19 @@ if (result.success) {
                   <div className="organizer-card-actions">
                     {event.status === 'approved' && (
                       <>
-                        {!event.onChainRegistered && (
+                        <button
+                          type="button"
+                          className="organizer-btn organizer-btn--details"
+                          onClick={() => {
+                            const isUpcoming = event.date && new Date(event.date) > new Date();
+                            const segment = isUpcoming ? 'upcoming' : 'past';
+                            navigate(`/organizer/events/${segment}?eventId=${event.eventId}`);
+                          }}
+                        >
+                          <Eye size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />
+                          Details
+                        </button>
+                        {!event.onChainEventExists && (
                           <button
                             type="button"
                             className="organizer-btn organizer-btn--register organizer-btn--register--pulse"
@@ -1141,10 +1144,15 @@ if (result.success) {
                             Register On-Chain
                           </button>
                         )}
-                        {event.onChainRegistered && (
+                        {event.onChainEventExists && event.onChainEventActive && (
                           <span className="organizer-pill-ok">
                             <CheckCircle2 size={14} strokeWidth={1.8} aria-hidden="true" />
                             On-Chain
+                          </span>
+                        )}
+                        {event.onChainEventExists && !event.onChainEventActive && (
+                          <span className="organizer-hint-warn">
+                            On-chain record inactive (cancelled or ended) — registration is not available.
                           </span>
                         )}
                         {event.onChainRegistered && (
@@ -1179,7 +1187,7 @@ if (result.success) {
                               Cancel event
                             </button>
                           )}
-                        {!event.onChainRegistered && (
+                        {!event.onChainEventExists && (
                           <span className="organizer-hint-warn">
                             Register on-chain first, then mint
                           </span>

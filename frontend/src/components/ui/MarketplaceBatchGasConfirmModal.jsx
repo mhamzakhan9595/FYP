@@ -25,7 +25,7 @@ export default function MarketplaceBatchGasConfirmModal({
   const defaultFeeAlert =
     variant === 'priceUpdate' ? (
       <>
-        <span style={{ fontWeight: 700, display: 'block', marginBottom: 6, color: '#fef3c7' }}>
+        <span style={{ fontWeight: 700, display: 'block', marginBottom: 6, color: 'var(--warning-dark)' }}>
           Network fee (gas) will be deducted from your wallet
         </span>
         In-place price updates keep tickets in marketplace escrow. Gas is separate from ticket prices. Your wallet shows
@@ -33,7 +33,7 @@ export default function MarketplaceBatchGasConfirmModal({
       </>
     ) : (
       <>
-        <span style={{ fontWeight: 700, display: 'block', marginBottom: 6, color: '#fef3c7' }}>
+        <span style={{ fontWeight: 700, display: 'block', marginBottom: 6, color: 'var(--warning-dark)' }}>
           Network fee (gas) will be deducted from your wallet
         </span>
         Listing moves each NFT into the marketplace escrow on-chain. Gas is separate from your listing price. Your wallet
@@ -119,13 +119,13 @@ export default function MarketplaceBatchGasConfirmModal({
         </dl>
 
         {preview.needsApprovalFirst && (
-          <p style={{ fontSize: 13, color: '#fcd34d', margin: '0 0 12px', lineHeight: 1.45 }}>
+          <p style={{ fontSize: 13, color: 'var(--warning-dark)', margin: '0 0 12px', lineHeight: 1.45 }}>
             You may need to approve the marketplace for your NFTs first — that can be an extra transaction before
             transactions below run.
           </p>
         )}
 
-        <p style={{ fontSize: 12, color: '#94a3b8', lineHeight: 1.45, margin: '0 0 14px' }}>
+        <p style={{ fontSize: 12, color: 'var(--text-tertiary)', lineHeight: 1.45, margin: '0 0 14px' }}>
           {preview.feeDetailNote}
         </p>
 
@@ -148,9 +148,9 @@ export default function MarketplaceBatchGasConfirmModal({
             onClick={onClose}
             style={{
               padding: '10px 18px',
-              background: 'rgba(51, 65, 85, 0.95)',
-              border: '1px solid rgba(148,163,184,0.35)',
-              color: '#e2e8f0',
+              background: 'var(--surface-secondary)',
+              border: '1px solid var(--border-medium)',
+              color: 'var(--text-primary)',
               borderRadius: '10px',
               fontWeight: 600,
               cursor: 'pointer',
@@ -165,12 +165,13 @@ export default function MarketplaceBatchGasConfirmModal({
             disabled={blockLimitDisabled}
             style={{
               padding: '10px 18px',
-              background: blockLimitDisabled ? '#4b4f7c' : '#6366f1',
-              color: '#fff',
+              background: blockLimitDisabled ? 'var(--text-tertiary)' : 'var(--primary)',
+              color: 'var(--text-on-primary)',
               border: 'none',
               borderRadius: '10px',
               fontWeight: 600,
               cursor: blockLimitDisabled ? 'not-allowed' : 'pointer',
+              opacity: blockLimitDisabled ? 0.65 : 1,
             }}
           >
             Proceed in wallet

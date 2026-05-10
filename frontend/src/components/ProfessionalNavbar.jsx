@@ -5,7 +5,6 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import {
   BarChart3,
   Ticket,
-  CalendarDays,
   CalendarRange,
   Briefcase,
   ShoppingBag,
@@ -36,7 +35,6 @@ const ProfessionalNavbar = () => {
     { id: 'dashboard', label: 'Dashboard', icon: BarChart3, path: '/dashboard', roles: ['user', 'organizer', 'admin'] },
     { id: 'browse-events', label: 'Browse events', icon: CalendarRange, path: '/marketplace/events', roles: ['user', 'organizer', 'admin'] },
     { id: 'organizer', label: 'Organizer Hub', icon: Briefcase, path: '/organizer', roles: ['organizer', 'admin'] },
-    { id: 'organizer-events', label: 'My Events', icon: CalendarDays, path: '/organizer/events', roles: ['organizer', 'admin'] },
     { id: 'tickets', label: 'My Tickets', icon: Ticket, path: '/tickets', roles: ['user', 'organizer', 'admin'] },
     { id: 'marketplace', label: 'Marketplace', icon: ShoppingBag, path: '/marketplace', roles: ['user', 'organizer', 'admin'] },
   ];
@@ -83,6 +81,7 @@ const ProfessionalNavbar = () => {
 
   return (
     <>
+    
       <nav className={`navbar ${scrolled ? 'navbar-scrolled' : ''}`}>
         <div className="container">
           <div className="navbar-inner">
@@ -96,7 +95,7 @@ const ProfessionalNavbar = () => {
                 onClick={() => navigate('/dashboard')}
                 style={{ cursor: 'pointer' }}
               >
-                <div className="logo-icon">
+                {/* <div className="logo-icon">
                   <span className="icon-chip icon-chip--ticket icon-chip--on-dark">
                     <Ticket size={14} strokeWidth={1.8} aria-hidden="true" />
                   </span>
@@ -111,7 +110,7 @@ const ProfessionalNavbar = () => {
                   <p className="logo-subtitle">
                     {backendStatus ? 'NFT Ticketing Platform' : 'Backend Offline'}
                   </p>
-                </div>
+                </div> */}
               </motion.div>
               
               <div className="navbar-brand-actions">
@@ -143,7 +142,7 @@ const ProfessionalNavbar = () => {
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.95 }}
                   >
-                    <span className={`nav-item-icon icon-chip icon-chip--sm ${item.id.includes('marketplace') ? 'icon-chip--market' : item.id === 'browse-events' || item.id === 'organizer-events' ? 'icon-chip--event' : item.id === 'tickets' ? 'icon-chip--ticket' : item.id === 'organizer' ? 'icon-chip--admin' : ''}`}>
+                    <span className={`nav-item-icon icon-chip icon-chip--sm ${item.id.includes('marketplace') ? 'icon-chip--market' : item.id === 'browse-events' ? 'icon-chip--event' : item.id === 'tickets' ? 'icon-chip--ticket' : item.id === 'organizer' ? 'icon-chip--admin' : ''}`}>
                       <item.icon size={12} strokeWidth={1.8} aria-hidden="true" />
                     </span>
                     <span className="nav-item-label">{item.label}</span>
@@ -170,7 +169,7 @@ const ProfessionalNavbar = () => {
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ delay: 0.1 }}
                 >
-                  <div className="wallet-info">
+                  {/* <div className="wallet-info">
                     <div className="connection-status">
                       <div className={`status-dot ${backendStatus ? 'connected' : 'error'}`}></div>
                       <span className="status-text">
@@ -185,7 +184,7 @@ const ProfessionalNavbar = () => {
                         {formatAddress(user.wallet)}
                       </span>
                     </div>
-                  </div>
+                  </div> */}
                   <motion.button
                     className="disconnect-btn"
                     onClick={handleLogout}
@@ -201,6 +200,7 @@ const ProfessionalNavbar = () => {
             </div>
           </div>
         </div>
+        
       </nav>
 
       {/* Mobile Menu */}
@@ -229,7 +229,7 @@ const ProfessionalNavbar = () => {
                     className={`mobile-nav-item ${getActiveTab() === item.id ? 'active' : ''}`}
                     onClick={() => handleTabChange(item.path)}
                   >
-                    <span className={`mobile-nav-icon icon-chip icon-chip--sm ${item.id.includes('marketplace') ? 'icon-chip--market' : item.id === 'browse-events' || item.id === 'organizer-events' ? 'icon-chip--event' : item.id === 'tickets' ? 'icon-chip--ticket' : item.id === 'organizer' ? 'icon-chip--admin' : ''}`}>
+                    <span className={`mobile-nav-icon icon-chip icon-chip--sm ${item.id.includes('marketplace') ? 'icon-chip--market' : item.id === 'browse-events' ? 'icon-chip--event' : item.id === 'tickets' ? 'icon-chip--ticket' : item.id === 'organizer' ? 'icon-chip--admin' : ''}`}>
                       <item.icon size={12} strokeWidth={1.8} aria-hidden="true" />
                     </span>
                     <span className="mobile-nav-label">{item.label}</span>

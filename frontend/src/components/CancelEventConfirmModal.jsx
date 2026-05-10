@@ -22,7 +22,7 @@ export default function CancelEventConfirmModal({
       <div className="bp-modal" role="dialog" aria-modal="true" aria-labelledby="cancel-event-title" style={{ maxWidth: 480 }}>
         <div className="bp-modal__head">
           <h3 id="cancel-event-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <AlertTriangle size={20} style={{ color: '#f59e0b' }} aria-hidden />
+            <AlertTriangle size={20} style={{ color: 'var(--warning-dark)' }} aria-hidden />
             Cancel event on-chain?
           </h3>
           <button type="button" className="bp-modal__close" onClick={onClose} disabled={busy} aria-label="Close">
@@ -54,7 +54,7 @@ export default function CancelEventConfirmModal({
             </p>
           )}
           {success && (
-            <p style={{ marginBottom: 12, color: '#22c55e', fontSize: '0.92rem' }}>
+            <p style={{ marginBottom: 12, color: 'var(--success-dark)', fontSize: '0.92rem' }}>
               {success}
             </p>
           )}
@@ -62,7 +62,7 @@ export default function CancelEventConfirmModal({
             <button type="button" className="btn btn-outline" onClick={onClose} disabled={busy}>
               Back
             </button>
-            <button type="button" className="btn btn-primary" style={{ background: '#b91c1c', borderColor: '#991b1b' }} onClick={onConfirm} disabled={busy}>
+            <button type="button" className="btn btn-danger" onClick={onConfirm} disabled={busy}>
               {busy ? 'Waiting for wallet…' : 'Cancel event on-chain'}
             </button>
           </div>

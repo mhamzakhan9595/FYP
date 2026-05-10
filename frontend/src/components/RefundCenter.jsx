@@ -109,7 +109,7 @@ export default function RefundCenter() {
               <li
                 key={t.tokenId}
                 style={{
-                  borderBottom: '1px solid rgba(255,255,255,0.08)',
+                  borderBottom: '1px solid var(--border-light)',
                   padding: '0.75rem 0',
                   display: 'flex',
                   flexWrap: 'wrap',
@@ -124,7 +124,7 @@ export default function RefundCenter() {
                   </span>
                 </div>
                 <input
-                  className="input"
+                  className="web3-form-input"
                   style={{ flex: '1 1 160px', minWidth: 120 }}
                   placeholder="Optional note to organizer"
                   value={noteByToken[t.tokenId] || ''}
@@ -147,7 +147,7 @@ export default function RefundCenter() {
             <li
               key={r._id}
               style={{
-                borderBottom: '1px solid rgba(255,255,255,0.08)',
+                borderBottom: '1px solid var(--border-light)',
                 padding: '0.65rem 0',
                 fontSize: '0.9rem',
               }}

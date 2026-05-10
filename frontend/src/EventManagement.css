@@ -1476,6 +1476,12 @@ html[data-theme="light"] .web3-form-input[type="datetime-local"]::-webkit-calend
   color: var(--success-dark);
 }
 
+.organizer-btn--details {
+  background: rgba(99, 102, 241, 0.14);
+  border-color: color-mix(in srgb, var(--primary) 46%, transparent);
+  color: var(--primary-dark);
+}
+
 .organizer-btn--danger {
   background: rgba(239, 68, 68, 0.12);
   border-color: rgba(185, 28, 28, 0.55);

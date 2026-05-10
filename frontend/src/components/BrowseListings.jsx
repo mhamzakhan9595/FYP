@@ -10,6 +10,11 @@ import blockchainService, {
 } from '../services/blockchain.js';
 import { sanitizeText } from '../utils/formValidation.js';
 import { enrichListingsWithMarketStatus } from '../utils/listingMarketStatus.js';
+import {
+  formatEffectiveListingPriceCap,
+  formatMaxResalesAllowed,
+} from '../utils/marketplaceDisplay.js';
+import { txBannerMessage, readableError } from '../utils/feedback.js';
 import { useMarketplaceChrome } from '../hooks/useMarketplaceChrome.js';
 import {
   Wallet,
@@ -256,6 +261,8 @@ const BrowseListings = ({
               eventVenue: eventDetails.venue || null,
               eventDate: eventDetails.date || null,
               eventOrganizer: eventDetails.organizer || null,
+              eventFaceValueEth: eventDetails.ticketPrice ?? null,
+              organizerMaxListingEth: eventDetails.maxResalePrice ?? null,
               verified: true,
               onChainData: onChainListing,
               createdAt: onChainListing.createdAt || ticket.createdAt,
@@ -312,6 +319,8 @@ const BrowseListings = ({
                 eventVenue: listing.eventVenue || eventDetails.venue || null,
                 eventDate: listing.eventDate || eventDetails.date || null,
                 eventOrganizer: eventDetails.organizer || listing.organizer || null,
+                eventFaceValueEth: eventDetails.ticketPrice ?? listing.eventFaceValueEth ?? null,
+                organizerMaxListingEth: eventDetails.maxResalePrice ?? listing.organizerMaxListingEth ?? null,
                 verified: true,
                 onChainData: onChainListing || { active: listing.active },
               };
@@ -339,7 +348,7 @@ const BrowseListings = ({
       setListings(enriched);
     } catch (error) {
       console.error('Error fetching listings:', error);
-      setError('Failed to load marketplace listings');
+      setError('Could not load marketplace listings. Try refreshing the page.');
     } finally {
       setLoading(false);
     }
@@ -406,18 +415,18 @@ const BrowseListings = ({
       const result = await blockchainService.buyTicket(listing.tokenId, listing.price);
 
       if (result.success) {
-        setSuccess(`Ticket purchased successfully. Transaction: ${result.transactionHash}`);
+        setSuccess(txBannerMessage('Purchase complete.', result.transactionHash));
         
         setTimeout(() => {
           fetchListings();
           checkBalance();
         }, 3000);
       } else {
-        setError(`Purchase failed: ${result.error}`);
+        setError(readableError(result.error, 'Purchase could not be completed.'));
       }
     } catch (error) {
       console.error('Error buying ticket:', error);
-      setError('Failed to purchase ticket. Please try again.');
+      setError(readableError(error, 'Purchase could not be completed.'));
     } finally {
       setLoading(false);
       setActiveListingAction(null);
@@ -448,7 +457,7 @@ const BrowseListings = ({
       const prices = pairs.map((p) => p.price);
       const res = await blockchainService.previewBulkUpdateListingPricesGas(ids, prices);
       if (!res.ok) {
-        setError(res.error || 'Could not prepare batch update.');
+        setError(readableError(res.error, 'Could not prepare the batch price update.'));
         return;
       }
       const { ok: _ok, ...preview } = res;
@@ -456,7 +465,7 @@ const BrowseListings = ({
       setPriceModalOpen(false);
       setPriceBatchGasOpen(true);
     } catch (e) {
-      setError(e?.message || 'Could not prepare batch update.');
+      setError(readableError(e, 'Could not prepare the batch price update.'));
     } finally {
       setPriceModalBusy(false);
     }
@@ -476,7 +485,7 @@ const BrowseListings = ({
         setSuccess(`Price update batch ${cur}/${tot}…`);
       });
       if (!r.success) {
-        setError(r.error || 'Batch price update failed');
+        setError(readableError(r.error, 'Batch price update could not be completed.'));
         await fetchListings();
         return;
       }
@@ -525,14 +534,14 @@ const BrowseListings = ({
         setSuccess(`Delist batch ${cur} / ${tot}…`);
       });
       if (!r.success) {
-        setError(r.error || 'Batch delist failed');
+        setError(readableError(r.error, 'Batch delist could not be completed.'));
         return;
       }
       setSuccess(`Delisted in ${r.batchCount} transaction(s).`);
       setListingManageSelection(new Set());
       await fetchListings();
     } catch (e) {
-      setError(e?.message || 'Batch delist failed');
+      setError(readableError(e, 'Batch delist could not be completed.'));
     } finally {
       setLoading(false);
     }
@@ -548,14 +557,14 @@ const BrowseListings = ({
       const result = await blockchainService.cancelListing(tokenId);
       
       if (result.success) {
-        setSuccess(`Listing cancelled successfully. Transaction: ${result.transactionHash}`);
+        setSuccess(txBannerMessage('Listing cancelled.', result.transactionHash));
         setTimeout(() => fetchListings(), 3000);
       } else {
-        setError(`Failed to cancel listing: ${result.error}`);
+        setError(readableError(result.error, 'Could not cancel the listing.'));
       }
     } catch (error) {
       console.error('Cancel error:', error);
-      setError('Failed to cancel listing.');
+      setError(readableError(error, 'Could not cancel the listing.'));
     } finally {
       setLoading(false);
       setActiveListingAction(null);
@@ -573,7 +582,7 @@ const BrowseListings = ({
 
   const enrichListing = (listing) => {
     const basePrice = parseFloat(
-      listing.eventBasePrice ?? listing.ticketPrice ?? listing.basePrice ?? 0
+      listing.eventFaceValueEth ?? listing.eventBasePrice ?? listing.ticketPrice ?? listing.basePrice ?? 0
     );
     const listingPrice = parseFloat(listing.price || 0);
     const resaleCount = Number(listing.resaleCount || 0);
@@ -854,19 +863,26 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
             <h4 title={listing.eventName || `Event #${listing.eventId || 'N/A'}`}>
               {listing.eventName || `Event #${listing.eventId || 'N/A'}`}
             </h4>
-            <div className="listing-price">
+            <div className="listing-price" title="Seller’s current listing price (marketplace ask)">
               <span className="price-value">{formatPrice(listing.price)}</span>
               <span className="price-unit">ETH</span>
             </div>
           </div>
 
-          <p className="listing-event-venue" style={{ margin: '0 0 6px', fontSize: '0.8rem', color: '#94a3b8' }}>
+          <p className="listing-event-venue" style={{ margin: '0 0 6px', fontSize: '0.8rem', color: 'var(--text-tertiary)' }}>
             Ticket #{listing.tokenId}
             {listing.ticketType ? ` · ${listing.ticketType}` : ''}
           </p>
-          <p className="listing-event-venue" style={{ margin: '0 0 6px', fontSize: '0.78rem', color: listing.isHighPremium ? '#dc2626' : '#334155' }}>
-            Base: {listing.basePrice > 0 ? `${formatPrice(listing.basePrice)} ETH` : 'N/A'} ·
-            {' '}Price delta:{' '}
+          <p
+            className="listing-event-venue"
+            style={{
+              margin: '0 0 6px',
+              fontSize: '0.78rem',
+              color: listing.isHighPremium ? 'var(--danger-dark)' : 'var(--text-secondary)',
+            }}
+          >
+            Event price (face value): {listing.basePrice > 0 ? `${formatPrice(listing.basePrice)} ETH` : 'N/A'} ·
+            {' '}vs this ask:{' '}
             {listing.premiumPercent == null
               ? 'N/A'
               : `${listing.premiumPercent >= 0 ? '+' : ''}${listing.premiumPercent.toFixed(1)}%`} ({listing.premiumLabel})
@@ -912,15 +928,21 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
 
             <div className="detail-row">
               <div className="detail-item">
-                <div className="detail-label">Max Resales</div>
-                <div className="detail-value">
-                  {listing.maxResales || '3'} times
-                </div>
+                <div className="detail-label">Resale cap (mint rule)</div>
+                <div className="detail-value">{formatMaxResalesAllowed(listing.maxResales)}</div>
               </div>
               <div className="detail-item">
-                <div className="detail-label">Current Resales</div>
+                <div className="detail-label">Resales used</div>
                 <div className="detail-value">
-                  {listing.resaleCount || '0'}
+                  {listing.resaleCount != null ? String(listing.resaleCount) : '—'}
+                </div>
+              </div>
+            </div>
+            <div className="detail-row">
+              <div className="detail-item">
+                <div className="detail-label">Organizer listing price cap</div>
+                <div className="detail-value">
+                  {formatEffectiveListingPriceCap(listing.organizerMaxListingEth)}
                 </div>
               </div>
             </div>
@@ -1022,7 +1044,7 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
         {official.length > 0 && (
           <div style={{ marginBottom: '1.1rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-              <h4 style={{ margin: 0, color: '#0f172a' }}>Primary Listings (Official)</h4>
+              <h4 style={{ margin: 0, color: 'var(--text-primary)' }}>Primary Listings (Official)</h4>
               <span className="badge primary">{official.length}</span>
             </div>
             <div className="listings-grid">
@@ -1033,7 +1055,7 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
         {resale.length > 0 && (
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-              <h4 style={{ margin: 0, color: '#0f172a' }}>Resale Listings (Community)</h4>
+              <h4 style={{ margin: 0, color: 'var(--text-primary)' }}>Resale Listings (Community)</h4>
               <span className="badge primary">{resale.length}</span>
             </div>
             <div className="listings-grid">
@@ -1119,7 +1141,7 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
           className="card mp-locked-event-bar"
           style={{ marginBottom: 12, padding: '10px 14px', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}
         >
-          <span style={{ fontSize: 13, color: '#475569', fontWeight: 600 }}>Event filter active</span>
+          <span style={{ fontSize: 13, color: 'var(--text-secondary)', fontWeight: 600 }}>Event filter active</span>
           <button
             type="button"
             className="btn btn-outline btn-sm"
@@ -1140,8 +1162,8 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
       {error && <div className="error-message">{error}</div>}
       {success && <div className="success-message">{success}</div>}
       {pastMemoriesMode && (
-        <div className="card" style={{ marginBottom: 12, borderLeft: '4px solid #f59e0b' }}>
-          <p style={{ margin: 0, color: '#7c2d12', fontWeight: 700 }}>
+        <div className="card mp-collector-notice" style={{ marginBottom: 12 }}>
+          <p className="mp-collector-notice__text">
             Collector notice: Past-event tickets are memory/treasure collectibles only and cannot be used for venue entry.
           </p>
         </div>
@@ -1563,10 +1585,10 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
             {!myListingsOnly && selectedGroup && (
               <div className="resale-discovery-panel card" style={{ marginBottom: '1.2rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-                  <h4 style={{ margin: 0, color: '#1f2937' }}>{selectedGroup.eventName}</h4>
+                  <h4 style={{ margin: 0, color: 'var(--text-primary)' }}>{selectedGroup.eventName}</h4>
                   <span className="badge primary">{selectedGroup.items.length} listed</span>
                 </div>
-                <p style={{ margin: '0 0 12px', color: '#6b7280', fontSize: '0.85rem' }}>
+                <p style={{ margin: '0 0 12px', color: 'var(--text-tertiary)', fontSize: '0.85rem' }}>
                   {selectedGroup.eventDate ? new Date(selectedGroup.eventDate).toLocaleString() : 'Date TBC'}
                   {selectedGroup.eventVenue ? ` · ${selectedGroup.eventVenue}` : ''}
                   {selectedGroup.eventId ? ` · Event #${selectedGroup.eventId}` : ''}
@@ -1575,7 +1597,7 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
               </div>
             )}
             {!myListingsOnly && !selectedGroup && groupedEntries.length > 0 && (
-              <div className="resale-discovery-panel card" style={{ padding: '1rem', color: '#475569' }}>
+              <div className="resale-discovery-panel card" style={{ padding: '1rem', color: 'var(--text-secondary)' }}>
                 Pick an event card above to view that event's listings.
               </div>
             )}

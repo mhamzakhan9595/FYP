@@ -46,6 +46,12 @@ import "../ResaleDiscovery.css";
 import ExpandingEventCards from './ui/ExpandingEventCards';
 import ResalePathCard from './ui/ResalePathCard';
 import MarketplaceInsightsPanel from './ui/MarketplaceInsightsPanel';
+import {
+  formatEffectiveListingPriceCap,
+  formatMaxResalesAllowed,
+  ticketLifecycleBlocksSecondaryMarketActions,
+} from '../utils/marketplaceDisplay.js';
+import { txBannerMessage, readableError, formatTxSnippet } from '../utils/feedback.js';
 
 const SellTickets = ({
   mode = 'chooser', // chooser | upcoming | past | event
@@ -53,6 +59,10 @@ const SellTickets = ({
   const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const sellBackFromNav =
+    typeof location.state?.sellBack === 'string' && location.state.sellBack.startsWith('/marketplace/')
+      ? location.state.sellBack
+      : null;
   const { eventId: routeEventId } = useParams();
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -99,7 +109,7 @@ const SellTickets = ({
     } else if (isEventMode) {
       title = `Sell tickets · ${eventNameMap[String(routeEventId)] || `Event #${routeEventId}`}`;
       subtitle = 'List and manage resale for this event';
-      backFallback = '/marketplace/sell/upcoming';
+      backFallback = sellBackFromNav || '/marketplace/sell/upcoming';
     } else if (mode === 'upcoming') {
       title = 'Sell tickets · Upcoming';
       subtitle = 'Active and upcoming events';
@@ -111,7 +121,7 @@ const SellTickets = ({
     }
 
     return { title, subtitle, backFallback, showBack: Boolean(isEventMode) };
-  }, [isChooserMode, isEventMode, mode, routeEventId, eventNameMap]);
+  }, [isChooserMode, isEventMode, mode, routeEventId, eventNameMap, sellBackFromNav]);
 
   useEffect(() => {
     if (!isMarketplaceRoute) return;
@@ -228,13 +238,13 @@ const SellTickets = ({
       setSuccess('');
       const r = await blockchainService.withdrawMarketplaceProceeds();
       if (r.success) {
-        setSuccess(`Withdrawal sent. Tx: ${r.transactionHash}`);
+        setSuccess(txBannerMessage('Withdrawal submitted.', r.transactionHash));
         await refreshMarketplacePending();
       } else {
-        setError(r.error || 'Withdraw failed');
+        setError(readableError(r.error, 'Withdrawal could not be completed.'));
       }
     } catch (e) {
-      setError(e?.message || 'Withdraw failed');
+      setError(readableError(e, 'Withdrawal could not be completed.'));
     } finally {
       setWithdrawBusy(false);
     }
@@ -247,11 +257,10 @@ const SellTickets = ({
     if (ticket.isUsed) {
       return { ok: false, error: 'Ticket already used.' };
     }
-    const rs = ticket.refundState || 'none';
-    if (['refund_pending', 'refunded', 'partially_refunded', 'collectible_only'].includes(rs)) {
+    if (ticketLifecycleBlocksSecondaryMarketActions(ticket)) {
       return {
         ok: false,
-        error: 'This ticket cannot be listed (refund or collectible-only state).',
+        error: 'This ticket cannot be listed while it is in a refund or collectible-only lifecycle state.',
       };
     }
     const currentResaleCount = await blockchainService.getResaleCount(ticket.tokenId);
@@ -289,17 +298,17 @@ const SellTickets = ({
       const result = await blockchainService.listTicket(ticket.tokenId, price);
 
       if (result.success) {
-        setSuccess(`🎉 Ticket listed on blockchain!\nTransaction: ${result.transactionHash}`);
+        setSuccess(txBannerMessage('Ticket listed on the marketplace.', result.transactionHash));
         setTimeout(() => {
           fetchTickets();
           checkBalance();
         }, 3000);
       } else {
-        setError(`❌ Listing failed: ${result.error}`);
+        setError(readableError(result.error, 'Listing could not be completed.'));
       }
     } catch (error) {
       console.error('Error listing ticket:', error);
-      setError('Failed to list ticket. Please try again.');
+      setError(readableError(error, 'Listing could not be completed.'));
     } finally {
       setSelling(false);
       setActiveTokenAction(null);
@@ -325,14 +334,14 @@ const SellTickets = ({
       const result = await blockchainService.cancelListing(ticket.tokenId);
       
       if (result.success) {
-        setSuccess(`✅ Listing cancelled!\nTransaction: ${result.transactionHash}`);
+        setSuccess(txBannerMessage('Listing cancelled.', result.transactionHash));
         setTimeout(() => fetchTickets(), 3000);
       } else {
-        setError(`❌ Failed to cancel: ${result.error}`);
+        setError(readableError(result.error, 'Could not cancel the listing.'));
       }
     } catch (error) {
       console.error('Cancel error:', error);
-      setError('Failed to cancel listing');
+      setError(readableError(error, 'Could not cancel the listing.'));
     } finally {
       setSelling(false);
       setActiveTokenAction(null);
@@ -340,6 +349,10 @@ const SellTickets = ({
   };
 
   const handleUpdatePrice = async (ticket, newPrice) => {
+    if (ticketLifecycleBlocksSecondaryMarketActions(ticket)) {
+      setError('Price updates are not available for tickets in refund or collectible-only states. Cancel the listing if you need to clear escrow.');
+      return;
+    }
     try {
       setSelling(true);
       setActiveTokenAction(ticket.tokenId);
@@ -348,14 +361,14 @@ const SellTickets = ({
       const result = await blockchainService.smartUpdateListingPrice(ticket.tokenId, newPrice);
 
       if (result.success) {
-        setSuccess(`✅ Price updated!\nTransaction: ${result.transactionHash}`);
+        setSuccess(txBannerMessage('Listing price updated.', result.transactionHash));
         setTimeout(() => fetchTickets(), 2500);
       } else {
-        setError(`❌ Update failed: ${result.error}`);
+        setError(readableError(result.error, 'Price could not be updated.'));
       }
     } catch (error) {
       console.error('Update price error:', error);
-      setError('Failed to update price');
+      setError(readableError(error, 'Price could not be updated.'));
     } finally {
       setSelling(false);
       setActiveTokenAction(null);
@@ -382,14 +395,14 @@ const SellTickets = ({
         setSuccess(`Delist batch ${cur}/${tot}…`);
       });
       if (!r.success) {
-        setError(r.error || 'Batch delist failed');
+        setError(readableError(r.error, 'Batch delist could not be completed.'));
         return;
       }
-      setSuccess(`Delisted (${r.batchCount} tx).`);
+      setSuccess(`Delisted in ${r.batchCount} on-chain step(s).`);
       setListedBulkSelectedIds([]);
       await fetchTickets();
     } catch (e) {
-      setError(e?.message || 'Batch delist failed');
+      setError(readableError(e, 'Batch delist could not be completed.'));
     } finally {
       setSelling(false);
     }
@@ -409,7 +422,7 @@ const SellTickets = ({
       const prices = pairs.map((p) => p.price);
       const res = await blockchainService.previewBulkUpdateListingPricesGas(ids, prices);
       if (!res.ok) {
-        setError(res.error || 'Could not prepare batch update.');
+        setError(readableError(res.error, 'Could not prepare the batch price update.'));
         return;
       }
       const { ok: _ok, ...preview } = res;
@@ -417,7 +430,7 @@ const SellTickets = ({
       setListedPriceModalOpen(false);
       setListedPriceBatchGasOpen(true);
     } catch (e) {
-      setError(e?.message || 'Could not prepare batch update.');
+      setError(readableError(e, 'Could not prepare the batch price update.'));
     } finally {
       setListedPriceModalBusy(false);
     }
@@ -437,11 +450,11 @@ const SellTickets = ({
         setSuccess(`Price batch ${cur}/${tot}…`);
       });
       if (!r.success) {
-        setError(r.error || 'Update failed');
+        setError(readableError(r.error, 'Price update could not be completed.'));
         await fetchTickets();
         return;
       }
-      setSuccess(`Updated prices (${r.batchCount} tx).`);
+      setSuccess(`Updated prices in ${r.batchCount} transaction(s).`);
       setListedBulkSelectedIds([]);
       await fetchTickets();
     } finally {
@@ -502,7 +515,8 @@ const SellTickets = ({
   const getSuggestedPrice = (ticket) => {
     // Simple price suggestion based on resale count
     const basePrice = 0.1; // Base price in ETH
-    const resaleMultiplier = Math.max(1 - (ticket.resaleCount / ticket.maxResales), 0.5);
+    const cap = Number(ticket.maxResales) || 1;
+    const resaleMultiplier = Math.max(1 - (Number(ticket.resaleCount || 0) / cap), 0.5);
     return (basePrice * resaleMultiplier).toFixed(4);
   };
 
@@ -596,6 +610,16 @@ const SellTickets = ({
     [ticketsToShow]
   );
 
+  const listedBulkEligibleIds = useMemo(
+    () =>
+      new Set(
+        listedInView
+          .filter((t) => !ticketLifecycleBlocksSecondaryMarketActions(t))
+          .map((t) => t.tokenId)
+      ),
+    [listedInView]
+  );
+
   const listedBulkSet = useMemo(() => new Set(listedBulkSelectedIds), [listedBulkSelectedIds]);
 
   useEffect(() => {
@@ -603,9 +627,8 @@ const SellTickets = ({
   }, [filter]);
 
   useEffect(() => {
-    const allowed = new Set(listedInView.map((t) => t.tokenId));
-    setListedBulkSelectedIds((prev) => prev.filter((id) => allowed.has(id)));
-  }, [listedInView]);
+    setListedBulkSelectedIds((prev) => prev.filter((id) => listedBulkEligibleIds.has(id)));
+  }, [listedBulkEligibleIds]);
 
   const toggleListedBulkToken = (tokenId) => {
     setListedBulkSelectedIds((prev) =>
@@ -613,7 +636,9 @@ const SellTickets = ({
     );
   };
 
-  const listableInView = ticketsToShow.filter((t) => !t.isUsed && !t.isListed);
+  const listableInView = ticketsToShow.filter(
+    (t) => !t.isUsed && !t.isListed && !ticketLifecycleBlocksSecondaryMarketActions(t)
+  );
 
   const listableIdsKey = listableInView
     .map((t) => t.tokenId)
@@ -739,7 +764,7 @@ const SellTickets = ({
       const preview = await blockchainService.previewBulkListTicketsGas(tokenIds, prices);
 
       if (!preview.ok) {
-        setError(preview.error || 'Could not estimate listing fees.');
+        setError(readableError(preview.error, 'Could not estimate fees for this listing batch.'));
         return;
       }
 
@@ -753,7 +778,7 @@ const SellTickets = ({
       setBulkListConfirmOpen(true);
     } catch (err) {
       console.error('Bulk list prepare error:', err);
-      setError(err?.message || 'Could not prepare bulk listing.');
+      setError(readableError(err, 'Could not prepare bulk listing.'));
     } finally {
       setBulkListConfirmLoading(false);
     }
@@ -803,7 +828,7 @@ const SellTickets = ({
       if (result.success) {
         const txNote =
           result.batchCount === 1 && result.transactionHashes?.[0]
-            ? ` Tx: ${result.transactionHashes[0].slice(0, 18)}…`
+            ? ` Reference: ${formatTxSnippet(result.transactionHashes[0])}.`
             : preview.mode === 'legacy'
               ? ` ${result.batchCount} wallet confirmation(s).`
               : ` ${result.batchCount} batch confirmation(s).`;
@@ -816,9 +841,9 @@ const SellTickets = ({
         if (listed > 0) {
           setSuccess(`Partially listed: ${listed} ticket(s) confirmed before the error.`);
         }
-        let errMsg = result.error || 'Listing failed';
+        let errMsg = readableError(result.error, 'Listing could not be completed.');
         if (failures.length > 0) {
-          errMsg += `. ${formatBulkFailureSummary(failures, 'Skipped (validation):')}`;
+          errMsg += ` ${formatBulkFailureSummary(failures, 'Skipped (validation):')}`;
         }
         setError(errMsg);
       }
@@ -827,7 +852,7 @@ const SellTickets = ({
       checkBalance();
     } catch (err) {
       console.error('Bulk list error:', err);
-      setError('Bulk listing interrupted. Try again or list individually.');
+      setError(readableError(err, 'Bulk listing was interrupted. Try again or list tickets one at a time.'));
     } finally {
       setSelling(false);
       setActiveTokenAction(null);
@@ -1219,7 +1244,7 @@ const SellTickets = ({
             {isEventMode || selectedGroup ? (
               <>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '0 0 12px' }}>
-                  <h4 style={{ margin: 0, color: '#1f2937' }}>
+                  <h4 style={{ margin: 0, color: 'var(--text-primary)' }}>
                     {isEventMode
                       ? (eventNameMap[String(routeEventId)] || `Event #${routeEventId}`)
                       : selectedGroup.eventName}
@@ -1227,103 +1252,187 @@ const SellTickets = ({
                   <span className="badge">{isEventMode ? timelineTickets.length : selectedGroup.items.length} tickets</span>
                 </div>
                 {listedInView.length > 0 && (filter === 'listed' || filter === 'all') && (
-                  <div
-                    className="card"
-                    style={{
-                      marginBottom: 14,
-                      padding: '10px 14px',
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      gap: 10,
-                      alignItems: 'center',
-                    }}
-                  >
-                    <strong style={{ fontSize: '0.85rem' }}>
-                      Listed tickets · {listedBulkSelectedIds.length} selected
-                    </strong>
-                    <span className="badge primary" style={{ fontSize: '0.72rem' }}>
-                      {listedInView.length} listed in view
-                    </span>
-                    <button
-                      type="button"
-                      className="btn btn-warning btn-sm"
-                      disabled={selling || listedBulkSelectedIds.length === 0}
-                      onClick={handleListedBulkDelist}
-                    >
-                      Delist selected
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm"
-                      disabled={selling || listedBulkSelectedIds.length === 0}
-                      onClick={openListedBulkPriceModal}
-                    >
-                      Update selected prices
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-outline btn-sm"
-                      disabled={selling}
-                      onClick={() => setListedBulkSelectedIds(listedInView.map((t) => t.tokenId))}
-                    >
-                      Select all listed (view)
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-outline btn-sm"
-                      disabled={selling}
-                      onClick={() => setListedBulkSelectedIds([])}
-                    >
-                      Clear selection
-                    </button>
-                    <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                  <div className="bulk-inventory-toolbar bulk-inventory-toolbar--listed">
+                    <div className="bulk-inventory-toolbar__head">
+                      <div className="bulk-inventory-toolbar__title">
+                        <span className="bulk-inventory-toolbar__title-icon" aria-hidden>
+                          <Wallet size={22} strokeWidth={1.75} />
+                        </span>
+                        <div>
+                          <strong>Manage listed tickets</strong>
+                          <p className="bulk-inventory-toolbar__subtitle">
+                            Use checkboxes on cards to select tickets in this view, then delist or run a batch price update.
+                          </p>
+                        </div>
+                      </div>
+                      <div className="bulk-inventory-summary">
+                        <span className="bulk-inventory-summary__chip bulk-inventory-summary__chip--primary">
+                          {listedBulkSelectedIds.length} selected
+                        </span>
+                        <span className="bulk-inventory-summary__chip">
+                          {listedInView.length} listed in view
+                        </span>
+                      </div>
+                    </div>
+                    <div className="bulk-inventory-toolbar__actions bulk-inventory-toolbar__actions--start">
+                      <button
+                        type="button"
+                        className="btn btn-warning btn-sm"
+                        disabled={selling || listedBulkSelectedIds.length === 0}
+                        onClick={handleListedBulkDelist}
+                      >
+                        Delist selected
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        disabled={selling || listedBulkSelectedIds.length === 0}
+                        onClick={openListedBulkPriceModal}
+                      >
+                        Update selected prices
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        disabled={selling}
+                        onClick={() => setListedBulkSelectedIds(listedInView.map((t) => t.tokenId))}
+                      >
+                        Select all listed (view)
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        disabled={selling}
+                        onClick={() => setListedBulkSelectedIds([])}
+                      >
+                        Clear selection
+                      </button>
+                    </div>
+                    <p className="bulk-inventory-toolbar__footnote">
                       Delist: ≤{MARKETPLACE_MAX_CANCEL_BATCH} per tx. Batch price updates: ≥{MARKETPLACE_MIN_LISTINGS_FOR_PRICE_BATCH}{' '}
                       listings (gas preview), ≤{MARKETPLACE_MAX_PRICE_UPDATE_BATCH} per tx.
-                    </span>
+                    </p>
                   </div>
                 )}
                 {listableInView.length > 0 && (
-                  <div
-                    className="card"
-                    style={{
-                      marginBottom: 14,
-                      padding: '10px 14px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 10,
-                    }}
-                  >
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-                      <strong style={{ fontSize: '0.85rem' }}>
-                        Bulk listing · {bulkSelectedTokenIds.length} selected
-                      </strong>
-                      <span className="badge primary" style={{ fontSize: '0.72rem' }}>
-                        {listableOrderedIds.length} listable in view
-                      </span>
-                      {prefixSelectionLen === null && bulkSelectedTokenIds.length > 0 && (
-                        <span className="badge" style={{ fontSize: '0.72rem' }}>
-                          Custom selection
+                  <div className="bulk-inventory-toolbar">
+                    <div className="bulk-inventory-toolbar__head">
+                      <div className="bulk-inventory-toolbar__title">
+                        <span className="bulk-inventory-toolbar__title-icon" aria-hidden>
+                          <List size={22} strokeWidth={1.75} />
                         </span>
-                      )}
-                      {bulkEstimatedListingEth != null && (
-                        <span className="badge" style={{ fontSize: '0.72rem' }} title="Listing price × selected count">
-                          ~{bulkEstimatedListingEth.toLocaleString(undefined, { maximumFractionDigits: 6 })} ETH
+                        <div>
+                          <strong>Bulk listing</strong>
+                          <p className="bulk-inventory-toolbar__subtitle">
+                            One price applies to every ticket you select. Use quick presets or checkboxes on each card—custom
+                            selections are supported.
+                          </p>
+                        </div>
+                      </div>
+                      <div className="bulk-inventory-summary">
+                        <span className="bulk-inventory-summary__chip bulk-inventory-summary__chip--primary">
+                          {bulkSelectedTokenIds.length} selected
                         </span>
-                      )}
-                      {bulkSelectedTokenIds.length > 0 && (
-                        <span
-                          className="badge"
-                          style={{ fontSize: '0.72rem' }}
-                          title={`Up to ${MARKETPLACE_MAX_LIST_BATCH} tickets per on-chain batch`}
-                        >
-                          ≤{bulkBatchTxPreview} batch{bulkBatchTxPreview === 1 ? '' : 'es'} @ {MARKETPLACE_MAX_LIST_BATCH}
-                          /tx
+                        <span className="bulk-inventory-summary__chip">
+                          {listableOrderedIds.length} listable in view
                         </span>
-                      )}
-                      <label style={{ margin: 0, flex: '1 1 180px', minWidth: 160 }}>
-                        <span style={{ fontSize: '0.72rem', display: 'block', marginBottom: 4 }}>Price (ETH) for selected</span>
+                        {prefixSelectionLen === null && bulkSelectedTokenIds.length > 0 && (
+                          <span className="bulk-inventory-summary__chip bulk-inventory-summary__chip--muted">Custom selection</span>
+                        )}
+                        {bulkEstimatedListingEth != null && (
+                          <span
+                            className="bulk-inventory-summary__chip"
+                            title="Listing price × selected count"
+                          >
+                            ~{bulkEstimatedListingEth.toLocaleString(undefined, { maximumFractionDigits: 6 })} ETH total
+                          </span>
+                        )}
+                        {bulkSelectedTokenIds.length > 0 && (
+                          <span
+                            className="bulk-inventory-summary__chip"
+                            title={`Up to ${MARKETPLACE_MAX_LIST_BATCH} tickets per on-chain batch`}
+                          >
+                            ≤{bulkBatchTxPreview} batch{bulkBatchTxPreview === 1 ? '' : 'es'} @ {MARKETPLACE_MAX_LIST_BATCH}/tx
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="bulk-inventory-toolbar__grid">
+                      <div className="bulk-inventory-stack">
+                        <div className="bulk-inventory-field">
+                          <span className="bulk-inventory-field__label">Quick select</span>
+                          <div className="bulk-inventory-quick-row bulk-inventory-quick-row--flush">
+                            {[5, 10, 25, 50].map((n) => (
+                              <button
+                                key={n}
+                                type="button"
+                                className="bulk-inventory-pill bulk-inventory-pill--compact"
+                                onClick={() => applyFirstNCount(Math.min(n, listableOrderedIds.length))}
+                                disabled={selling || listableOrderedIds.length === 0}
+                              >
+                                First {n}
+                              </button>
+                            ))}
+                            <button
+                              type="button"
+                              className="bulk-inventory-pill bulk-inventory-pill--accent bulk-inventory-pill--compact"
+                              onClick={selectAllListable}
+                              disabled={selling || listableOrderedIds.length === 0}
+                            >
+                              Max ({listableOrderedIds.length})
+                            </button>
+                          </div>
+                        </div>
+                        <div className="bulk-inventory-field">
+                          <span className="bulk-inventory-field__label">Expand selection</span>
+                          <div className="bulk-inventory-qty__row">
+                            {[5, 10, 25].map((n) => (
+                              <button
+                                key={`add-${n}`}
+                                type="button"
+                                className="bulk-inventory-pill bulk-inventory-pill--outline bulk-inventory-pill--compact"
+                                onClick={() => expandBy(n)}
+                                disabled={selling || bulkSelectedTokenIds.length >= listableOrderedIds.length}
+                              >
+                                +{n}
+                              </button>
+                            ))}
+                            <input
+                              type="text"
+                              className="bulk-inventory-qty__input"
+                              inputMode="numeric"
+                              value={bulkQtyInput}
+                              onChange={(e) => setBulkQtyInput(e.target.value.replace(/[^\d]/g, ''))}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  applyQtyFromInput();
+                                }
+                              }}
+                              placeholder="N"
+                              disabled={selling}
+                              aria-label="Select first N tickets by number"
+                            />
+                            <button
+                              type="button"
+                              className="bulk-inventory-pill bulk-inventory-pill--outline bulk-inventory-pill--compact bulk-inventory-apply-btn"
+                              onClick={applyQtyFromInput}
+                              disabled={selling || listableOrderedIds.length === 0}
+                            >
+                              Set first N
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="bulk-inventory-field bulk-inventory-field--price">
+                        <label className="bulk-inventory-field__label" htmlFor="bulk-listing-price-eth">
+                          Listing price (ETH)
+                        </label>
                         <div className="input-with-symbol">
                           <input
+                            id="bulk-listing-price-eth"
                             type="text"
                             inputMode="decimal"
                             value={bulkPriceInput}
@@ -1335,12 +1444,11 @@ const SellTickets = ({
                           />
                           <span className="input-symbol">ETH</span>
                         </div>
-                        {bulkPriceError && (
-                          <span className="bulk-inventory-field__error" style={{ display: 'block', marginTop: 4 }}>
-                            {bulkPriceError}
-                          </span>
-                        )}
-                      </label>
+                        {bulkPriceError && <span className="bulk-inventory-field__error">{bulkPriceError}</span>}
+                      </div>
+                    </div>
+
+                    <div className="bulk-inventory-toolbar__actions">
                       <button
                         type="button"
                         className="btn btn-outline btn-sm"
@@ -1359,7 +1467,7 @@ const SellTickets = ({
                       </button>
                       <button
                         type="button"
-                        className="btn btn-primary btn-sm"
+                        className="btn btn-primary btn-sm bulk-inventory-list-cta"
                         onClick={handleBulkListPrepare}
                         disabled={
                           selling ||
@@ -1389,72 +1497,10 @@ const SellTickets = ({
                         )}
                       </button>
                     </div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-                      <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Quick:</span>
-                      {[5, 10, 25, 50].map((n) => (
-                        <button
-                          key={n}
-                          type="button"
-                          className="btn btn-outline btn-sm"
-                          style={{ padding: '2px 8px', fontSize: '0.75rem' }}
-                          onClick={() => applyFirstNCount(Math.min(n, listableOrderedIds.length))}
-                          disabled={selling || listableOrderedIds.length === 0}
-                        >
-                          First {n}
-                        </button>
-                      ))}
-                      <button
-                        type="button"
-                        className="btn btn-outline btn-sm"
-                        style={{ padding: '2px 8px', fontSize: '0.75rem' }}
-                        onClick={selectAllListable}
-                        disabled={selling || listableOrderedIds.length === 0}
-                      >
-                        Max ({listableOrderedIds.length})
-                      </button>
-                      <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Add</span>
-                      {[5, 10, 25].map((n) => (
-                        <button
-                          key={`add-${n}`}
-                          type="button"
-                          className="btn btn-outline btn-sm"
-                          style={{ padding: '2px 8px', fontSize: '0.75rem' }}
-                          onClick={() => expandBy(n)}
-                          disabled={selling || bulkSelectedTokenIds.length >= listableOrderedIds.length}
-                        >
-                          +{n}
-                        </button>
-                      ))}
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        value={bulkQtyInput}
-                        onChange={(e) => setBulkQtyInput(e.target.value.replace(/[^\d]/g, ''))}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            applyQtyFromInput();
-                          }
-                        }}
-                        placeholder="N"
-                        disabled={selling}
-                        aria-label="Select first N tickets by number"
-                        style={{ width: 44, padding: '4px 6px', fontSize: '0.8rem', borderRadius: 6 }}
-                      />
-                      <button
-                        type="button"
-                        className="btn btn-outline btn-sm"
-                        onClick={applyQtyFromInput}
-                        disabled={selling || listableOrderedIds.length === 0}
-                      >
-                        Set first N
-                      </button>
-                    </div>
-                    <p style={{ fontSize: '0.75rem', color: '#64748b', margin: 0, lineHeight: 1.45 }}>
-                      Matches listed-ticket tools: compact bar + checkboxes on cards. <strong>Review & list</strong> runs
-                      gas simulation (same as mint), then wallet confirmations. Up to {MARKETPLACE_MAX_LIST_BATCH} per batch;
-                      legacy listing caps at {LEGACY_BULK_LIST_MAX_TICKETS} one-by-one. Approval may be required once for the
-                      collection.
+                    <p className="bulk-inventory-toolbar__footnote">
+                      Same pattern as listed-ticket tools: toolbar + card checkboxes. <strong>Review & list</strong> runs gas
+                      simulation (same as mint), then wallet confirmations. Up to {MARKETPLACE_MAX_LIST_BATCH} per batch; legacy
+                      listing caps at {LEGACY_BULK_LIST_MAX_TICKETS} one-by-one. Approval may be required once for the collection.
                     </p>
                   </div>
                 )}
@@ -1463,7 +1509,7 @@ const SellTickets = ({
               <div key={ticket.tokenId} className="card sell-ticket-card">
                 <div className="ticket-header">
                   <div className="ticket-title-row" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                    {!ticket.isUsed && !ticket.isListed && (
+                    {!ticket.isUsed && !ticket.isListed && !ticketLifecycleBlocksSecondaryMarketActions(ticket) && (
                       <label
                         style={{
                           display: 'flex',
@@ -1483,7 +1529,10 @@ const SellTickets = ({
                         />
                       </label>
                     )}
-                    {!ticket.isUsed && ticket.isListed && (filter === 'listed' || filter === 'all') && (
+                    {!ticket.isUsed &&
+                      ticket.isListed &&
+                      (filter === 'listed' || filter === 'all') &&
+                      !ticketLifecycleBlocksSecondaryMarketActions(ticket) && (
                       <label
                         style={{
                           display: 'flex',
@@ -1577,81 +1626,117 @@ const SellTickets = ({
                 
                 {!ticket.isUsed && (
                   <div className="selling-interface">
-                    {ticket.isListed ? (
+                    {ticketLifecycleBlocksSecondaryMarketActions(ticket) && !ticket.isListed ? (
+                      <div className="used-notice">
+                        <div className="notice-content">
+                          <span className="notice-icon"><XCircle size={16} strokeWidth={1.8} aria-hidden="true" /></span>
+                          <div className="notice-text">
+                            <strong>Not eligible to list</strong>
+                            <p>
+                              This ticket is in a refund or collectible-only lifecycle state. New marketplace listings are not
+                              available; your NFT ownership is unchanged.
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    ) : ticket.isListed ? (
                       <div className="listed-controls">
                         <div className="current-listing">
                           <div className="listing-info">
-                            <span className="info-label">Current Price:</span>
+                            <span className="info-label">Listing ask:</span>
                             <span className="info-value">{ticket.currentListing.price} ETH</span>
                           </div>
                           <div className="listing-info">
-                            <span className="info-label">Max Allowed:</span>
+                            <span className="info-label">On-chain listing ceiling:</span>
                             <span className="info-value">
                               {ticket.currentListing.maxPrice === '0' ? 'No limit' : `${ticket.currentListing.maxPrice} ETH`}
                             </span>
                           </div>
                         </div>
-                        
-                        <div className="listing-actions">
-                          <div className="price-update">
-                            <label>Update Price (ETH)</label>
-                            <div className="input-with-symbol">
-                              <input
-                                type="number"
-                                placeholder="e.g. 0.0850"
-                                value={priceInputs[ticket.tokenId] || ''}
-                                onChange={(e) => handlePriceChange(ticket.tokenId, e.target.value)}
-                                aria-invalid={Boolean(priceErrors[ticket.tokenId])}
-                                aria-label={`Update listing price for ticket ${ticket.tokenId}`}
-                                min="0"
-                                step="0.0001"
+
+                        {ticketLifecycleBlocksSecondaryMarketActions(ticket) ? (
+                          <div className="listing-actions">
+                            <p style={{ fontSize: '0.85rem', color: 'var(--text-tertiary)', marginBottom: 12, lineHeight: 1.5 }}>
+                              Refund or collectible-only state: price updates are disabled. You can still cancel the listing if
+                              you need to clear marketplace escrow.
+                            </p>
+                            <div className="action-buttons">
+                              <button
+                                className="btn btn-warning"
+                                onClick={() => handleCancelListing(ticket)}
                                 disabled={selling && activeTokenAction === ticket.tokenId}
-                              />
-                              <span className="input-symbol">ETH</span>
+                              >
+                                <span className="btn-icon"><Trash2 size={14} strokeWidth={1.8} aria-hidden="true" /></span>
+                                Cancel Listing
+                              </button>
                             </div>
-                            {priceErrors[ticket.tokenId] && (
-                              <div style={{ color: '#ef4444', fontSize: '12px', marginTop: '6px' }}>
-                                {priceErrors[ticket.tokenId]}
+                          </div>
+                        ) : (
+                          <div className="listing-actions">
+                            <div className="price-update">
+                              <label>Update Price (ETH)</label>
+                              <div className="input-with-symbol">
+                                <input
+                                  type="number"
+                                  placeholder="e.g. 0.0850"
+                                  value={priceInputs[ticket.tokenId] || ''}
+                                  onChange={(e) => handlePriceChange(ticket.tokenId, e.target.value)}
+                                  aria-invalid={Boolean(priceErrors[ticket.tokenId])}
+                                  aria-label={`Update listing price for ticket ${ticket.tokenId}`}
+                                  min="0"
+                                  step="0.0001"
+                                  disabled={selling && activeTokenAction === ticket.tokenId}
+                                />
+                                <span className="input-symbol">ETH</span>
                               </div>
-                            )}
-                          </div>
-                          
-                          <div className="action-buttons">
-                            <button
-                              className="btn btn-primary"
-                              onClick={() => {
-                                const newPrice = priceInputs[ticket.tokenId];
-                                if (newPrice && isValidEthLikePrice(newPrice)) {
-                                  handleUpdatePrice(ticket, newPrice);
-                                } else {
-                                  setError('Please enter a valid price before updating.');
-                                }
-                              }}
-                              disabled={selling || !priceInputs[ticket.tokenId] || Boolean(priceErrors[ticket.tokenId])}
-                            >
-                              {selling && activeTokenAction === ticket.tokenId ? (
-                                <>
-                                  <span className="loading-spinner" />
-                                  Updating...
-                                </>
-                              ) : (
-                                <>
-                                  <span className="btn-icon"><TrendingUp size={14} strokeWidth={1.8} aria-hidden="true" /></span>
-                                  Update Price
-                                </>
+                              {priceErrors[ticket.tokenId] && (
+                                <div style={{ color: 'var(--danger-dark)', fontSize: '12px', marginTop: '6px' }}>
+                                  {priceErrors[ticket.tokenId]}
+                                </div>
                               )}
-                            </button>
-                            
-                            <button
-                              className="btn btn-warning"
-                              onClick={() => handleCancelListing(ticket)}
-                              disabled={selling && activeTokenAction === ticket.tokenId}
-                            >
-                              <span className="btn-icon"><Trash2 size={14} strokeWidth={1.8} aria-hidden="true" /></span>
-                              Cancel Listing
-                            </button>
+                              <p style={{ fontSize: '0.78rem', color: 'var(--text-tertiary)', marginTop: 8, lineHeight: 1.45 }}>
+                                Each new price must respect the organizer&apos;s ceiling ({formatEffectiveListingPriceCap(ticket.maxResalePrice)}).
+                                Updating the ask does <strong>not</strong> consume a resale slot — only completed purchases do.
+                              </p>
+                            </div>
+
+                            <div className="action-buttons">
+                              <button
+                                className="btn btn-primary"
+                                onClick={() => {
+                                  const newPrice = priceInputs[ticket.tokenId];
+                                  if (newPrice && isValidEthLikePrice(newPrice)) {
+                                    handleUpdatePrice(ticket, newPrice);
+                                  } else {
+                                    setError('Please enter a valid price before updating.');
+                                  }
+                                }}
+                                disabled={selling || !priceInputs[ticket.tokenId] || Boolean(priceErrors[ticket.tokenId])}
+                              >
+                                {selling && activeTokenAction === ticket.tokenId ? (
+                                  <>
+                                    <span className="loading-spinner" />
+                                    Updating...
+                                  </>
+                                ) : (
+                                  <>
+                                    <span className="btn-icon"><TrendingUp size={14} strokeWidth={1.8} aria-hidden="true" /></span>
+                                    Update Price
+                                  </>
+                                )}
+                              </button>
+
+                              <button
+                                className="btn btn-warning"
+                                onClick={() => handleCancelListing(ticket)}
+                                disabled={selling && activeTokenAction === ticket.tokenId}
+                              >
+                                <span className="btn-icon"><Trash2 size={14} strokeWidth={1.8} aria-hidden="true" /></span>
+                                Cancel Listing
+                              </button>
+                            </div>
                           </div>
-                        </div>
+                        )}
                       </div>
                     ) : (
                       <div className="list-controls">
@@ -1668,7 +1753,11 @@ const SellTickets = ({
                           </button>
                         </div>
                         <p className="price-cap-note">
-                          Max resale price: <strong>{getMaxResalePriceDisplay(ticket)}</strong>
+                          Organizer listing ceiling: <strong>{getMaxResalePriceDisplay(ticket)}</strong>
+                        </p>
+                        <p className="price-cap-note" style={{ marginTop: 6 }}>
+                          Resale cap (mint rule): <strong>{formatMaxResalesAllowed(ticket.maxResales)}</strong> · Completed:{' '}
+                          <strong>{ticket.resaleCount ?? 0}</strong>
                         </p>
                         
                         <div className="price-input">
@@ -1689,7 +1778,7 @@ const SellTickets = ({
                             <span className="input-symbol">ETH</span>
                           </div>
                           {priceErrors[ticket.tokenId] && (
-                            <div style={{ color: '#ef4444', fontSize: '12px', marginTop: '6px' }}>
+                            <div style={{ color: 'var(--danger-dark)', fontSize: '12px', marginTop: '6px' }}>
                               {priceErrors[ticket.tokenId]}
                             </div>
                           )}
@@ -1771,7 +1860,7 @@ const SellTickets = ({
                 )}
               </>
             ) : (
-              <div className="card" style={{ padding: '1.1rem', borderRadius: 12, color: '#475569' }}>
+              <div className="card" style={{ padding: '1.1rem', borderRadius: 12, color: 'var(--text-secondary)' }}>
                 Select an event card above to view tickets for that event.
               </div>
             )}

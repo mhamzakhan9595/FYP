@@ -197,7 +197,14 @@ export async function enrichListingsWithMarketStatus(rows, blockchainService, { 
           maxResales,
         });
 
-        out[i] = { ...row, marketStatus, chainListing, owner };
+        out[i] = {
+          ...row,
+          marketStatus,
+          chainListing,
+          owner,
+          resaleCount,
+          maxResales,
+        };
       } catch {
         out[i] = {
           ...row,

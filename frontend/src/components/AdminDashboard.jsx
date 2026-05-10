@@ -3,9 +3,12 @@
 // Only rendered when userRole === 'admin' (enforced by RoleRoute in App.jsx).
 import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth }    from '../contexts/AuthContext';
+import { useToast }   from '../contexts/ToastContext.jsx';
+import { readableError } from '../utils/feedback.js';
 import { adminAPI }   from '../services/api.js';
 import { motion }     from 'framer-motion';
 import { Settings, BarChart3, CalendarDays, FileText, Users, CheckCircle2, Clock3, XCircle, Ticket, ShoppingBag, ShieldCheck, RefreshCw, Lock } from 'lucide-react';
+import './admin-dashboard.css';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const fmt = (addr) => addr ? `${addr.slice(0, 8)}...${addr.slice(-6)}` : '';
@@ -14,14 +17,16 @@ const Badge = ({ text, color }) => (
   <span style={{
     display: 'inline-block', padding: '3px 10px', borderRadius: '999px',
     fontSize: '12px', fontWeight: 600,
-    background: `${color}22`, color, border: `1px solid ${color}44`,
+    background: `color-mix(in srgb, ${color} 18%, transparent)`,
+    color,
+    border: `1px solid color-mix(in srgb, ${color} 42%, transparent)`,
   }}>
     {text}
   </span>
 );
 
-const roleColor = { user: '#6366f1', organizer: '#10b981', admin: '#f59e0b' };
-const statusColor = { pending: '#f59e0b', approved: '#10b981', rejected: '#ef4444' };
+const roleColor = { user: 'var(--primary-dark)', organizer: 'var(--success-dark)', admin: 'var(--warning-dark)' };
+const statusColor = { pending: 'var(--warning-dark)', approved: 'var(--success-dark)', rejected: 'var(--danger-dark)' };
 
 // ── Main Component ────────────────────────────────────────────────────────────
 const AdminDashboard = () => {
@@ -35,16 +40,11 @@ const AdminDashboard = () => {
   };
 
   return (
-    <div style={{ color: 'var(--text-primary, #e2e8f0)' }}>
-      {/* Toast */}
+    <div className="admin-dashboard">
       {toast && (
-        <div style={{
-          position: 'fixed', top: 20, right: 20, zIndex: 9999,
-          background: '#10b981', color: '#fff',
-          padding: '12px 20px', borderRadius: '10px',
-          boxShadow: '0 4px 20px rgba(0,0,0,0.3)', fontSize: '14px',
-        }}>
-          <CheckCircle2 size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />{toast}
+        <div className="admin-dashboard__toast">
+          <CheckCircle2 size={14} strokeWidth={1.8} aria-hidden="true" />
+          {toast}
         </div>
       )}
 
@@ -53,13 +53,13 @@ const AdminDashboard = () => {
         <h1 style={{ margin: 0, fontSize: '1.8rem', fontWeight: 700 }}>
           <Settings size={22} strokeWidth={1.8} style={{ marginRight: 8, verticalAlign: 'text-bottom' }} aria-hidden="true" />Admin Dashboard
         </h1>
-        <p style={{ margin: '6px 0 0', color: 'var(--text-secondary, #94a3b8)', fontSize: '14px' }}>
+        <p style={{ margin: '6px 0 0', color: 'var(--text-secondary)', fontSize: '14px' }}>
           Signed in as <strong>{fmt(user?.wallet)}</strong> — Admin
         </p>
       </div>
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '24px', flexWrap: 'wrap' }}>
+      <div className="admin-dashboard__tabs">
         {[
           { id: 'analytics', label: 'Analytics' },
           { id: 'events', label: 'Event Approvals' },
@@ -68,14 +68,9 @@ const AdminDashboard = () => {
         ].map(tab => (
           <button
             key={tab.id}
+            type="button"
             onClick={() => setActiveTab(tab.id)}
-            style={{
-              padding: '10px 20px', border: 'none', borderRadius: '10px',
-              cursor: 'pointer', fontWeight: 600, fontSize: '14px',
-              background: activeTab === tab.id ? '#6366f1' : 'rgba(255,255,255,0.08)',
-              color: activeTab === tab.id ? '#fff' : 'var(--text-secondary, #94a3b8)',
-              transition: 'all 0.2s',
-            }}
+            className={`admin-dashboard__tab${activeTab === tab.id ? ' admin-dashboard__tab--active' : ''}`}
           >
             {tab.id === 'analytics' && <BarChart3 size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />}
             {tab.id === 'events' && <CalendarDays size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />}
@@ -113,23 +108,23 @@ const AnalyticsTab = () => {
   if (!data)   return <ErrorMsg msg="Failed to load analytics." />;
 
   const cards = [
-    { label: 'Total Users', value: data.users.total, icon: Users, color: '#6366f1' },
-    { label: 'Organizers', value: data.users.organizers, icon: Users, color: '#10b981' },
-    { label: 'Blocked Users', value: data.users.blocked, icon: Lock, color: '#ef4444' },
-    { label: 'New This Week', value: data.users.recentWeek, icon: RefreshCw, color: '#f59e0b' },
-    { label: 'Approved Events', value: data.events.approved, icon: CheckCircle2, color: '#10b981' },
-    { label: 'Pending Approval', value: data.events.pending, icon: Clock3, color: '#f59e0b' },
-    { label: 'Rejected Events', value: data.events.rejected, icon: XCircle, color: '#ef4444' },
-    { label: 'Total Tickets', value: data.tickets.total, icon: Ticket, color: '#6366f1' },
-    { label: 'Active Tickets', value: data.tickets.active, icon: CheckCircle2, color: '#10b981' },
-    { label: 'Used Tickets', value: data.tickets.used, icon: ShieldCheck, color: '#94a3b8' },
-    { label: 'Active Listings', value: data.marketplace.activeListings, icon: ShoppingBag, color: '#6366f1' },
-    { label: 'Total Listings', value: data.marketplace.totalListings, icon: FileText, color: '#94a3b8' },
+    { label: 'Total Users', value: data.users.total, icon: Users, color: 'var(--primary-dark)' },
+    { label: 'Organizers', value: data.users.organizers, icon: Users, color: 'var(--success-dark)' },
+    { label: 'Blocked Users', value: data.users.blocked, icon: Lock, color: 'var(--danger-dark)' },
+    { label: 'New This Week', value: data.users.recentWeek, icon: RefreshCw, color: 'var(--warning-dark)' },
+    { label: 'Approved Events', value: data.events.approved, icon: CheckCircle2, color: 'var(--success-dark)' },
+    { label: 'Pending Approval', value: data.events.pending, icon: Clock3, color: 'var(--warning-dark)' },
+    { label: 'Rejected Events', value: data.events.rejected, icon: XCircle, color: 'var(--danger-dark)' },
+    { label: 'Total Tickets', value: data.tickets.total, icon: Ticket, color: 'var(--primary-dark)' },
+    { label: 'Active Tickets', value: data.tickets.active, icon: CheckCircle2, color: 'var(--success-dark)' },
+    { label: 'Used Tickets', value: data.tickets.used, icon: ShieldCheck, color: 'var(--text-tertiary)' },
+    { label: 'Active Listings', value: data.marketplace.activeListings, icon: ShoppingBag, color: 'var(--primary-dark)' },
+    { label: 'Total Listings', value: data.marketplace.totalListings, icon: FileText, color: 'var(--text-tertiary)' },
   ];
 
   return (
     <div>
-      <h2 style={{ margin: '0 0 16px', fontSize: '1.1rem', color: 'var(--text-secondary,#94a3b8)' }}>
+      <h2 style={{ margin: '0 0 16px', fontSize: '1.1rem', color: 'var(--text-secondary)' }}>
         Platform Overview
       </h2>
       <div style={{
@@ -142,19 +137,16 @@ const AnalyticsTab = () => {
             key={card.label}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
+            className="admin-dashboard__analytics-card"
             style={{
-              background: 'rgba(255,255,255,0.05)',
-              border: `1px solid ${card.color}33`,
-              borderRadius: '12px',
-              padding: '20px',
-              textAlign: 'center',
+              borderColor: `color-mix(in srgb, ${card.color} 32%, var(--border-medium))`,
             }}
           >
             <div style={{ fontSize: '28px', marginBottom: '8px' }}><card.icon size={22} strokeWidth={1.8} aria-hidden="true" /></div>
             <div style={{ fontSize: '2rem', fontWeight: 700, color: card.color }}>
               {card.value}
             </div>
-            <div style={{ fontSize: '12px', color: 'var(--text-secondary,#94a3b8)', marginTop: '4px' }}>
+            <div style={{ fontSize: '12px', color: 'var(--text-tertiary)', marginTop: '4px' }}>
               {card.label}
             </div>
           </motion.div>
@@ -168,6 +160,7 @@ const AnalyticsTab = () => {
 // EVENTS APPROVAL TAB
 // ══════════════════════════════════════════════════════════════════════════════
 const EventsTab = ({ showToast }) => {
+  const { showToast: notify } = useToast();
   const [events,       setEvents]       = useState([]);
   const [loading,      setLoading]      = useState(true);
   const [actionLoading,setActionLoading]= useState(null);
@@ -197,7 +190,7 @@ const EventsTab = ({ showToast }) => {
       showToast(`"${name}" approved — now visible to users`);
       loadEvents();
     } catch (e) {
-      alert(`Approve failed: ${e.error || e.message}`);
+      notify(readableError(e, 'Could not approve the event.'), { variant: 'error', duration: 5500 });
     } finally {
       setActionLoading(null);
     }
@@ -213,7 +206,7 @@ const EventsTab = ({ showToast }) => {
       setRejectReason('');
       loadEvents();
     } catch (e) {
-      alert(`Reject failed: ${e.error || e.message}`);
+      notify(readableError(e, 'Could not reject the event.'), { variant: 'error', duration: 5500 });
     } finally {
       setActionLoading(null);
     }
@@ -223,41 +216,32 @@ const EventsTab = ({ showToast }) => {
     <div>
       {/* Reject Modal */}
       {rejectModal && (
-        <div style={{
-          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)',
-          zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center',
-        }}>
-          <div style={{
-            background: '#1e1b4b', border: '1px solid rgba(255,255,255,0.1)',
-            borderRadius: '16px', padding: '28px', width: '420px', maxWidth: '90vw',
-          }}>
-            <h3 style={{ margin: '0 0 12px', color: '#ef4444' }}>❌ Reject Event</h3>
-            <p style={{ color: '#94a3b8', margin: '0 0 16px', fontSize: '14px' }}>
-              Rejecting: <strong style={{ color: '#e2e8f0' }}>{rejectModal.name}</strong>
+        <div className="admin-dashboard__modal-overlay">
+          <div className="admin-dashboard__modal-card">
+            <h3 className="admin-dashboard__modal-title--danger">❌ Reject Event</h3>
+            <p className="admin-dashboard__modal-muted">
+              Rejecting: <strong style={{ color: 'var(--text-primary)' }}>{rejectModal.name}</strong>
             </p>
             <textarea
               value={rejectReason}
               onChange={e => setRejectReason(e.target.value)}
               placeholder="Reason for rejection (shown to organizer)..."
               rows={3}
-              style={{
-                width: '100%', background: 'rgba(255,255,255,0.06)',
-                border: '1px solid rgba(255,255,255,0.15)', borderRadius: '8px',
-                padding: '10px', color: '#e2e8f0', fontSize: '14px',
-                resize: 'vertical', boxSizing: 'border-box',
-              }}
+              className="admin-dashboard__modal-input"
             />
-            <div style={{ display: 'flex', gap: '10px', marginTop: '16px', justifyContent: 'flex-end' }}>
+            <div className="admin-dashboard__modal-actions">
               <button
+                type="button"
+                className="admin-dashboard__btn admin-dashboard__btn--secondary"
                 onClick={() => { setRejectModal(null); setRejectReason(''); }}
-                style={btnStyle('#94a3b8')}
               >
                 Cancel
               </button>
               <button
+                type="button"
+                className="admin-dashboard__btn admin-dashboard__btn--danger"
                 onClick={handleReject}
                 disabled={!!actionLoading}
-                style={btnStyle('#ef4444')}
               >
                 {actionLoading ? 'Rejecting...' : 'Confirm Reject'}
               </button>
@@ -267,18 +251,19 @@ const EventsTab = ({ showToast }) => {
       )}
 
       {/* Filter */}
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '20px', flexWrap: 'wrap' }}>
+      <div className="admin-dashboard__filter-row">
         {['pending', 'approved', 'rejected', 'all'].map(s => (
           <button
             key={s}
+            type="button"
             onClick={() => setFilterStatus(s)}
+            className="admin-dashboard__filter-btn"
             style={{
-              padding: '6px 16px', border: 'none', borderRadius: '8px',
-              cursor: 'pointer', fontSize: '13px', fontWeight: 600,
               background: filterStatus === s
-                ? (statusColor[s] || '#6366f1')
-                : 'rgba(255,255,255,0.08)',
-              color: filterStatus === s ? '#fff' : '#94a3b8',
+                ? (statusColor[s] || 'var(--primary)')
+                : undefined,
+              color: filterStatus === s ? 'var(--text-on-primary)' : undefined,
+              borderColor: filterStatus === s ? 'transparent' : undefined,
             }}
           >
             {s.charAt(0).toUpperCase() + s.slice(1)}
@@ -296,20 +281,15 @@ const EventsTab = ({ showToast }) => {
           key={event.eventId}
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          style={{
-            background: 'rgba(255,255,255,0.04)',
-            border: '1px solid rgba(255,255,255,0.08)',
-            borderRadius: '12px', padding: '20px',
-            marginBottom: '12px',
-          }}
+          className="admin-dashboard__list-card"
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
             <div style={{ flex: 1 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
                 <span style={{ fontWeight: 700, fontSize: '1rem' }}>{event.name}</span>
-                <Badge text={event.status} color={statusColor[event.status] || '#94a3b8'} />
+                <Badge text={event.status} color={statusColor[event.status] || 'var(--text-tertiary)'} />
               </div>
-              <div style={{ fontSize: '13px', color: '#94a3b8', lineHeight: 1.6 }}>
+              <div style={{ fontSize: '13px', color: 'var(--text-tertiary)', lineHeight: 1.6 }}>
                 <span>📍 {event.venue}</span>
                 <span style={{ margin: '0 8px' }}>|</span>
                 <span>🗓️ {new Date(event.date).toLocaleDateString()}</span>
@@ -320,12 +300,12 @@ const EventsTab = ({ showToast }) => {
                 <br />
                 <span>👤 Organizer: {fmt(event.organizer)}</span>
                 {event.rejectedReason && (
-                  <span style={{ color: '#ef4444', display: 'block', marginTop: '4px' }}>
+                  <span style={{ color: 'var(--danger-dark)', display: 'block', marginTop: '4px' }}>
                     Reason: {event.rejectedReason}
                   </span>
                 )}
               </div>
-              <p style={{ fontSize: '13px', color: '#64748b', margin: '8px 0 0', lineHeight: 1.5 }}>
+              <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: '8px 0 0', lineHeight: 1.5 }}>
                 {event.description?.slice(0, 140)}{event.description?.length > 140 ? '...' : ''}
               </p>
             </div>
@@ -335,16 +315,18 @@ const EventsTab = ({ showToast }) => {
               {event.status === 'pending' && (
                 <>
                   <button
+                    type="button"
+                    className="admin-dashboard__btn admin-dashboard__btn--success"
                     onClick={() => handleApprove(event.eventId, event.name)}
                     disabled={actionLoading === event.eventId}
-                    style={btnStyle('#10b981')}
                   >
                     {actionLoading === event.eventId ? '...' : '✅ Approve'}
                   </button>
                   <button
+                    type="button"
+                    className="admin-dashboard__btn admin-dashboard__btn--danger"
                     onClick={() => setRejectModal({ eventId: event.eventId, name: event.name })}
                     disabled={actionLoading === event.eventId}
-                    style={btnStyle('#ef4444')}
                   >
                     ❌ Reject
                   </button>
@@ -352,16 +334,18 @@ const EventsTab = ({ showToast }) => {
               )}
               {event.status === 'approved' && (
                 <button
+                  type="button"
+                  className="admin-dashboard__btn admin-dashboard__btn--danger admin-dashboard__btn--sm"
                   onClick={() => setRejectModal({ eventId: event.eventId, name: event.name })}
-                  style={btnStyle('#ef4444', true)}
                 >
                   Revoke
                 </button>
               )}
               {event.status === 'rejected' && (
                 <button
+                  type="button"
+                  className="admin-dashboard__btn admin-dashboard__btn--success admin-dashboard__btn--sm"
                   onClick={() => handleApprove(event.eventId, event.name)}
-                  style={btnStyle('#10b981', true)}
                 >
                   Re-approve
                 </button>
@@ -378,25 +362,13 @@ const EventsTab = ({ showToast }) => {
 // USERS TAB
 // ══════════════════════════════════════════════════════════════════════════════
 const UsersTab = ({ showToast, currentAdmin }) => {
+  const { showToast: notify } = useToast();
   const [users,        setUsers]        = useState([]);
   const [loading,      setLoading]      = useState(true);
   const [actionLoading,setActionLoading]= useState(null);
   const [search,       setSearch]       = useState('');
   const [filterRole,   setFilterRole]   = useState('all');
-  const { isSuperAdmin: currentUserIsSuperAdmin } = useAuth();  // ← USE THIS
-    console.log('🔍 UsersTab - currentUserIsSuperAdmin:', currentUserIsSuperAdmin);
-  console.log('🔍 UsersTab - full user object:', useAuth().user);
-  
-  // ADD THIS to check if current user is super admin
- useEffect(() => {
-    const checkSuperAdmin = async () => {
-        try {
-            // Import apiClient if not already available
-            const me = await adminAPI.getAnalytics(); // This won't work - use proper endpoint
-        } catch {}
-    };
-    checkSuperAdmin();
-}, []);
+  const { isSuperAdmin: currentUserIsSuperAdmin } = useAuth();
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
@@ -417,7 +389,7 @@ const UsersTab = ({ showToast, currentAdmin }) => {
 
   const handleRoleChange = async (wallet, newRole) => {
     if (wallet.toLowerCase() === currentAdmin?.toLowerCase()) {
-      alert('You cannot change your own role.');
+      notify('You cannot change your own role.', { variant: 'error' });
       return;
     }
     setActionLoading(wallet + '-role');
@@ -426,7 +398,7 @@ const UsersTab = ({ showToast, currentAdmin }) => {
       showToast(`Role updated to ${newRole}`);
       loadUsers();
     } catch (e) {
-      alert(`Role update failed: ${e.error || e.message}`);
+      notify(readableError(e, "Could not update that user's role."), { variant: 'error', duration: 5500 });
     } finally {
       setActionLoading(null);
     }
@@ -434,7 +406,7 @@ const UsersTab = ({ showToast, currentAdmin }) => {
 
   const handleBlock = async (wallet, currentlyBlocked) => {
     if (wallet.toLowerCase() === currentAdmin?.toLowerCase()) {
-      alert('You cannot block yourself.');
+      notify('You cannot block your own account.', { variant: 'error' });
       return;
     }
     setActionLoading(wallet + '-block');
@@ -443,7 +415,7 @@ const UsersTab = ({ showToast, currentAdmin }) => {
       showToast(currentlyBlocked ? 'User unblocked' : 'User blocked');
       loadUsers();
     } catch (e) {
-      alert(`Block action failed: ${e.error || e.message}`);
+      notify(readableError(e, 'Could not update block status.'), { variant: 'error', duration: 5500 });
     } finally {
       setActionLoading(null);
     }
@@ -457,27 +429,26 @@ const UsersTab = ({ showToast, currentAdmin }) => {
           value={search}
           onChange={e => setSearch(e.target.value)}
           placeholder="Search by wallet..."
-          style={{
-            padding: '8px 14px', background: 'rgba(255,255,255,0.06)',
-            border: '1px solid rgba(255,255,255,0.15)', borderRadius: '8px',
-            color: 'black', fontSize: '13px', width: '240px',
-          }}
+          className="admin-dashboard__search-input"
         />
         {['all', 'user', 'organizer', 'admin'].map(r => (
           <button
             key={r}
+            type="button"
             onClick={() => setFilterRole(r)}
+            className="admin-dashboard__filter-btn"
             style={{
-              padding: '6px 14px', border: 'none', borderRadius: '8px',
-              cursor: 'pointer', fontSize: '13px', fontWeight: 600,
-              background: filterRole === r ? (roleColor[r] || '#6366f1') : 'rgba(255,255,255,0.08)',
-              color: filterRole === r ? '#270707' : '#94a3b8',
+              background: filterRole === r ? (roleColor[r] || 'var(--primary)') : undefined,
+              color: filterRole === r ? 'var(--text-on-primary)' : undefined,
+              borderColor: filterRole === r ? 'transparent' : undefined,
             }}
           >
             {r.charAt(0).toUpperCase() + r.slice(1)}
           </button>
         ))}
-        <button onClick={loadUsers} style={btnStyle('#6366f1', true)}>🔄 Refresh</button>
+        <button type="button" className="admin-dashboard__btn admin-dashboard__btn--primary admin-dashboard__btn--sm" onClick={loadUsers}>
+          🔄 Refresh
+        </button>
       </div>
 
       {loading && <LoadingSpinner label="Loading users..." />}
@@ -488,141 +459,94 @@ const UsersTab = ({ showToast, currentAdmin }) => {
           key={u.wallet}
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
-          style={{
-            background: u.isBlocked ? 'rgba(239,68,68,0.06)' : 'rgba(255,255,255,0.04)',
-            border: `1px solid ${u.isBlocked ? '#ef444444' : 'rgba(255,255,255,0.08)'}`,
-            borderRadius: '12px', padding: '16px 20px',
-            marginBottom: '10px',
-            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            flexWrap: 'wrap', gap: '12px',
-          }}
+          className={`admin-dashboard__user-row${u.isBlocked ? ' admin-dashboard__user-row--blocked' : ''}`}
         >
           {/* User Info */}
           <div style={{ flex: 1, minWidth: '200px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '4px' }}>
-              <span style={{ fontFamily: 'monospace', fontSize: '13px', color: 'black' }}>
+              <span style={{ fontFamily: 'monospace', fontSize: '13px', color: 'var(--text-primary)' }}>
                 {fmt(u.wallet)}
                 {u.wallet.toLowerCase() === currentAdmin?.toLowerCase() && (
-                  <span style={{ marginLeft: '8px', color: '#f59e0b', fontSize: '11px' }}>(you)</span>
+                  <span style={{ marginLeft: '8px', color: 'var(--warning-dark)', fontSize: '11px' }}>(you)</span>
                 )}
               </span>
-              <Badge text={u.role} color={roleColor[u.role] || '#94a3b8'} />
-              {u.isBlocked && <Badge text="BLOCKED" color="#ef4444" />}
+              <Badge text={u.role} color={roleColor[u.role] || 'var(--text-tertiary)'} />
+              {u.isBlocked && <Badge text="BLOCKED" color="var(--danger-dark)" />}
             </div>
-            <div style={{ fontSize: '12px', color: '#64748b' }}>
+            <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
               Joined {new Date(u.createdAt).toLocaleDateString()}
               {u.roleChangedAt && ` · Role changed ${new Date(u.roleChangedAt).toLocaleDateString()}`}
             </div>
           </div>
 
-  {/* Actions */}
-<div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-  
-  {/* CASE 1: Current user is viewing themselves */}
-  {u.wallet.toLowerCase() === currentAdmin?.toLowerCase() ? (
-    <span style={{
-      padding: '6px 12px',
-      background: currentUserIsSuperAdmin ? 'rgba(245,158,11,0.15)' : 'rgba(99,102,241,0.12)',
-      border: currentUserIsSuperAdmin ? '1px solid rgba(245,158,11,0.4)' : '1px solid rgba(99,102,241,0.35)',
-      borderRadius: '8px',
-      color: currentUserIsSuperAdmin ? '#f59e0b' : '#6366f1',
-      fontSize: '12px',
-      fontWeight: 600,
-    }}>
-      {currentUserIsSuperAdmin ? '👑 Super Admin (You)' : '🔒 Admin (You)'}
-    </span>
-  ) : (
-    <>
-      {/* CASE 2: Target user is Super Admin — no one can change */}
-      {u.isSuperAdmin ? (
-        <span style={{
-          padding: '6px 12px',
-          background: 'rgba(245,158,11,0.15)',
-          border: '1px solid rgba(245,158,11,0.4)',
-          borderRadius: '8px',
-          color: '#f59e0b',
-          fontSize: '12px',
-          fontWeight: 600,
-        }}>
-          👑 Super Admin
-        </span>
-      ) : (
-        <>
-          {/* CASE 3: Current user IS Super Admin — can change anyone */}
-          {currentUserIsSuperAdmin ? (
-            <>
-              <select
-                value={u.role}
-                onChange={e => handleRoleChange(u.wallet, e.target.value)}
-                disabled={actionLoading === u.wallet + '-role'}
-                style={{
-                  padding: '6px 10px',
-                  background: 'rgba(68, 13, 13, 0.08)',
-                  border: '1px solid rgba(255,255,255,0.15)',
-                  borderRadius: '8px',
-                  color: '#0f0f10',
-                  fontSize: '13px',
-                  cursor: 'pointer',
-                }}>
-                <option value="user">User</option>
-                <option value="organizer">Organizer</option>
-                <option value="admin">Admin</option>
-              </select>
-              <button
-                onClick={() => handleBlock(u.wallet, u.isBlocked)}
-                disabled={actionLoading === u.wallet + '-block'}
-                style={btnStyle(u.isBlocked ? '#10b981' : '#ef4444', true)}>
-                {actionLoading === u.wallet + '-block' ? '...' : u.isBlocked ? '🔓 Unblock' : '🚫 Block'}
-              </button>
-            </>
-          ) : (
-            <>
-              {/* CASE 4: Current user is regular Admin — can change users & organizers, NOT other admins */}
-              {u.role === 'admin' ? (
-                <span style={{
-                  padding: '6px 12px',
-                  background: 'rgba(99,102,241,0.12)',
-                  border: '1px solid rgba(99,102,241,0.35)',
-                  borderRadius: '8px',
-                  color: '#6366f1',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                }}>
-                  🔒 Admin (Only Super Admin can change)
-                </span>
-              ) : (
-                <>
-                  <select
-                    value={u.role}
-                    onChange={e => handleRoleChange(u.wallet, e.target.value)}
-                    disabled={actionLoading === u.wallet + '-role'}
-                    style={{
-                      padding: '6px 10px',
-                      background: 'rgba(19, 231, 37, 0.08)',
-                      border: '1px solid rgba(12, 1, 1, 0.15)',
-                      borderRadius: '8px',
-                      color: '#151516',
-                      fontSize: '13px',
-                      cursor: 'pointer',
-                    }}>
-                    <option value="user">User</option>
-                    <option value="organizer">Organizer</option>
-                  </select>
-                  <button
-                    onClick={() => handleBlock(u.wallet, u.isBlocked)}
-                    disabled={actionLoading === u.wallet + '-block'}
-                    style={btnStyle(u.isBlocked ? '#10b981' : '#ef4444', true)}>
-                    {actionLoading === u.wallet + '-block' ? '...' : u.isBlocked ? '🔓 Unblock' : '🚫 Block'}
-                  </button>
-                </>
-              )}
-            </>
-          )}
-        </>
-      )}
-    </>
-  )}
-</div>
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+            {u.wallet.toLowerCase() === currentAdmin?.toLowerCase() ? (
+              <span className={`admin-dashboard__pill ${currentUserIsSuperAdmin ? 'admin-dashboard__pill--warning' : 'admin-dashboard__pill--primary'}`}>
+                {currentUserIsSuperAdmin ? '👑 Super Admin (You)' : '🔒 Admin (You)'}
+              </span>
+            ) : (
+              <>
+                {u.isSuperAdmin ? (
+                  <span className="admin-dashboard__pill admin-dashboard__pill--warning">
+                    👑 Super Admin
+                  </span>
+                ) : (
+                  <>
+                    {currentUserIsSuperAdmin ? (
+                      <>
+                        <select
+                          className="admin-dashboard__inline-select"
+                          value={u.role}
+                          onChange={e => handleRoleChange(u.wallet, e.target.value)}
+                          disabled={actionLoading === u.wallet + '-role'}
+                        >
+                          <option value="user">User</option>
+                          <option value="organizer">Organizer</option>
+                          <option value="admin">Admin</option>
+                        </select>
+                        <button
+                          type="button"
+                          className={`admin-dashboard__btn admin-dashboard__btn--sm ${u.isBlocked ? 'admin-dashboard__btn--success' : 'admin-dashboard__btn--danger'}`}
+                          onClick={() => handleBlock(u.wallet, u.isBlocked)}
+                          disabled={actionLoading === u.wallet + '-block'}
+                        >
+                          {actionLoading === u.wallet + '-block' ? '...' : u.isBlocked ? '🔓 Unblock' : '🚫 Block'}
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        {u.role === 'admin' ? (
+                          <span className="admin-dashboard__pill admin-dashboard__pill--primary">
+                            🔒 Admin (Only Super Admin can change)
+                          </span>
+                        ) : (
+                          <>
+                            <select
+                              className="admin-dashboard__inline-select"
+                              value={u.role}
+                              onChange={e => handleRoleChange(u.wallet, e.target.value)}
+                              disabled={actionLoading === u.wallet + '-role'}
+                            >
+                              <option value="user">User</option>
+                              <option value="organizer">Organizer</option>
+                            </select>
+                            <button
+                              type="button"
+                              className={`admin-dashboard__btn admin-dashboard__btn--sm ${u.isBlocked ? 'admin-dashboard__btn--success' : 'admin-dashboard__btn--danger'}`}
+                              onClick={() => handleBlock(u.wallet, u.isBlocked)}
+                              disabled={actionLoading === u.wallet + '-block'}
+                            >
+                              {actionLoading === u.wallet + '-block' ? '...' : u.isBlocked ? '🔓 Unblock' : '🚫 Block'}
+                            </button>
+                          </>
+                        )}
+                      </>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+          </div>
         </motion.div>
       ))}
     </div>
@@ -633,6 +557,7 @@ const UsersTab = ({ showToast, currentAdmin }) => {
 // ORGANIZER APPLICATIONS TAB
 // ══════════════════════════════════════════════════════════════════════════════
 const ApplicationsTab = ({ showToast }) => {
+  const { showToast: notify } = useToast();
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(null);
@@ -659,10 +584,10 @@ const ApplicationsTab = ({ showToast }) => {
     setActionLoading(app.id);
     try {
       await adminAPI.approveApplication(app.id, 'Approved');
-      showToast(`✅ ${app.fullName} approved as organizer`);
+      showToast(`${app.fullName} approved as organizer`);
       loadApplications();
     } catch (e) {
-      alert(`Approve failed: ${e.error || e.message}`);
+      notify(readableError(e, 'Could not approve the application.'), { variant: 'error', duration: 5500 });
     } finally {
       setActionLoading(null);
     }
@@ -673,53 +598,50 @@ const ApplicationsTab = ({ showToast }) => {
     setActionLoading(rejectModal.id);
     try {
       await adminAPI.rejectApplication(rejectModal.id, rejectNotes || 'No reason provided');
-      showToast(`❌ ${rejectModal.fullName} rejected`);
+      showToast(`${rejectModal.fullName}'s application was rejected`);
       setRejectModal(null);
       setRejectNotes('');
       loadApplications();
     } catch (e) {
-      alert(`Reject failed: ${e.error || e.message}`);
+      notify(readableError(e, 'Could not reject the application.'), { variant: 'error', duration: 5500 });
     } finally {
       setActionLoading(null);
     }
   };
 
   const formatAddr = (addr) => addr ? `${addr.slice(0, 8)}...${addr.slice(-6)}` : '';
-  const statusColors = { pending: '#f59e0b', approved: '#10b981', rejected: '#ef4444' };
 
   return (
     <div>
       {/* Reject Modal */}
       {rejectModal && (
-        <div style={{
-          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)',
-          zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center',
-        }}>
-          <div style={{
-            background: '#1e1b4b', border: '1px solid rgba(255,255,255,0.1)',
-            borderRadius: '16px', padding: '28px', width: '420px', maxWidth: '90vw',
-          }}>
-            <h3 style={{ margin: '0 0 12px', color: '#ef4444' }}>❌ Reject Application</h3>
-            <p style={{ color: '#94a3b8', margin: '0 0 16px', fontSize: '14px' }}>
-              Rejecting: <strong style={{ color: '#e2e8f0' }}>{rejectModal.fullName}</strong>
+        <div className="admin-dashboard__modal-overlay">
+          <div className="admin-dashboard__modal-card">
+            <h3 className="admin-dashboard__modal-title--danger">❌ Reject Application</h3>
+            <p className="admin-dashboard__modal-muted">
+              Rejecting: <strong style={{ color: 'var(--text-primary)' }}>{rejectModal.fullName}</strong>
             </p>
             <textarea
               value={rejectNotes}
               onChange={e => setRejectNotes(e.target.value)}
               placeholder="Reason for rejection..."
               rows={3}
-              style={{
-                width: '100%', background: 'rgba(255,255,255,0.06)',
-                border: '1px solid rgba(255,255,255,0.15)', borderRadius: '8px',
-                padding: '10px', color: '#e2e8f0', fontSize: '14px',
-                resize: 'vertical', boxSizing: 'border-box',
-              }}
+              className="admin-dashboard__modal-input"
             />
-            <div style={{ display: 'flex', gap: '10px', marginTop: '16px', justifyContent: 'flex-end' }}>
-              <button onClick={() => { setRejectModal(null); setRejectNotes(''); }}
-                style={btnStyle('#94a3b8')}>Cancel</button>
-              <button onClick={handleReject} disabled={!!actionLoading}
-                style={btnStyle('#ef4444')}>
+            <div className="admin-dashboard__modal-actions">
+              <button
+                type="button"
+                className="admin-dashboard__btn admin-dashboard__btn--secondary"
+                onClick={() => { setRejectModal(null); setRejectNotes(''); }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="admin-dashboard__btn admin-dashboard__btn--danger"
+                onClick={handleReject}
+                disabled={!!actionLoading}
+              >
                 {actionLoading ? 'Rejecting...' : 'Confirm Reject'}
               </button>
             </div>
@@ -728,19 +650,23 @@ const ApplicationsTab = ({ showToast }) => {
       )}
 
       {/* Filter */}
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '20px', flexWrap: 'wrap' }}>
+      <div className="admin-dashboard__filter-row">
         {['pending', 'approved', 'rejected', 'all'].map(s => (
-          <button key={s} onClick={() => setFilterStatus(s)}
+          <button
+            key={s}
+            type="button"
+            onClick={() => setFilterStatus(s)}
+            className="admin-dashboard__filter-btn"
             style={{
-              padding: '6px 16px', border: 'none', borderRadius: '8px',
-              cursor: 'pointer', fontSize: '13px', fontWeight: 600,
-              background: filterStatus === s ? (statusColors[s] || '#6366f1') : 'rgba(255,255,255,0.08)',
-              color: filterStatus === s ? '#fff' : '#94a3b8',
-            }}>
+              background: filterStatus === s ? (statusColor[s] || 'var(--primary)') : undefined,
+              color: filterStatus === s ? 'var(--text-on-primary)' : undefined,
+              borderColor: filterStatus === s ? 'transparent' : undefined,
+            }}
+          >
             {s.charAt(0).toUpperCase() + s.slice(1)}
           </button>
         ))}
-        <span style={{ marginLeft: 'auto', color: '#94a3b8', fontSize: '13px', padding: '6px 0' }}>
+        <span style={{ marginLeft: 'auto', color: 'var(--text-tertiary)', fontSize: '13px', padding: '6px 0' }}>
           Total: {applications.length}
         </span>
       </div>
@@ -751,42 +677,56 @@ const ApplicationsTab = ({ showToast }) => {
       )}
 
       {!loading && applications.map(app => (
-        <div key={app.id} style={{
-          background: 'rgba(255,255,255,0.04)',
-          border: `1px solid ${statusColors[app.status]}44`,
-          borderRadius: '12px', padding: '20px',
-          marginBottom: '12px',
-        }}>
+        <div
+          key={app.id}
+          className="admin-dashboard__list-card"
+          style={{
+            borderColor: `color-mix(in srgb, ${statusColor[app.status] || 'var(--text-tertiary)'} 40%, var(--border-medium))`,
+          }}
+        >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
             <div style={{ flex: 1 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
                 <span style={{ fontWeight: 700, fontSize: '1rem' }}>{app.fullName}</span>
                 <span style={{
                   padding: '3px 10px', borderRadius: '999px', fontSize: '11px', fontWeight: 700,
-                  background: `${statusColors[app.status]}22`, color: statusColors[app.status],
+                  background: `color-mix(in srgb, ${statusColor[app.status] || 'var(--text-tertiary)'} 18%, transparent)`,
+                  color: statusColor[app.status] || 'var(--text-tertiary)',
+                  border: `1px solid color-mix(in srgb, ${statusColor[app.status] || 'var(--text-tertiary)'} 42%, transparent)`,
                 }}>
                   {app.status.toUpperCase()}
                 </span>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '13px', color: '#94a3b8' }}>
-                <div>🏢 <strong style={{ color: '#e2e8f0' }}>{app.organization}</strong></div>
+              <div className="admin-dashboard__app-meta-grid">
+                <div>🏢 <strong>{app.organization}</strong></div>
                 <div>👛 <span style={{ fontFamily: 'monospace' }}>{formatAddr(app.wallet)}</span></div>
-                {app.website && <div>🔗 <a href={app.website} target="_blank" style={{ color: '#6366f1' }}>{app.website}</a></div>}
+                {app.website && (
+                  <div>
+                    🔗{' '}
+                    <a href={app.website} target="_blank" rel="noopener noreferrer" className="admin-dashboard__app-link">
+                      {app.website}
+                    </a>
+                  </div>
+                )}
                 {app.experience && <div>📋 Exp: {app.experience.slice(0, 80)}{app.experience.length > 80 ? '...' : ''}</div>}
               </div>
 
-              <div style={{ marginTop: '10px', padding: '10px', background: 'rgba(255,255,255,0.03)', borderRadius: '8px', fontSize: '13px', color: '#e2e8f0' }}>
+              <div className="admin-dashboard__app-quote">
                 <strong>Reason:</strong> {app.reason}
               </div>
 
               {app.reviewNotes && (
-                <div style={{ marginTop: '8px', fontSize: '13px', color: app.status === 'rejected' ? '#ef4444' : '#10b981' }}>
+                <div style={{
+                  marginTop: '8px',
+                  fontSize: '13px',
+                  color: app.status === 'rejected' ? 'var(--danger-dark)' : 'var(--success-dark)',
+                }}>
                   <strong>Review Notes:</strong> {app.reviewNotes}
                 </div>
               )}
 
-              <div style={{ marginTop: '8px', fontSize: '11px', color: '#64748b' }}>
+              <div style={{ marginTop: '8px', fontSize: '11px', color: 'var(--text-muted)' }}>
                 Submitted: {new Date(app.createdAt).toLocaleDateString()}
                 {app.reviewedAt && ` · Reviewed: ${new Date(app.reviewedAt).toLocaleDateString()}`}
               </div>
@@ -795,14 +735,20 @@ const ApplicationsTab = ({ showToast }) => {
             {/* Action buttons */}
             {app.status === 'pending' && (
               <div style={{ display: 'flex', gap: '8px', flexShrink: 0 }}>
-                <button onClick={() => handleApprove(app)}
+                <button
+                  type="button"
+                  className="admin-dashboard__btn admin-dashboard__btn--success"
+                  onClick={() => handleApprove(app)}
                   disabled={actionLoading === app.id}
-                  style={btnStyle('#10b981')}>
+                >
                   {actionLoading === app.id ? '...' : '✅ Approve'}
                 </button>
-                <button onClick={() => setRejectModal(app)}
+                <button
+                  type="button"
+                  className="admin-dashboard__btn admin-dashboard__btn--danger"
+                  onClick={() => setRejectModal(app)}
                   disabled={actionLoading === app.id}
-                  style={btnStyle('#ef4444')}>
+                >
                   ❌ Reject
                 </button>
               </div>
@@ -817,34 +763,21 @@ const ApplicationsTab = ({ showToast }) => {
 
 // ── Shared UI atoms ───────────────────────────────────────────────────────────
 const LoadingSpinner = ({ label }) => (
-  <div style={{ textAlign: 'center', padding: '40px', color: '#94a3b8' }}>
-    <div style={{
-      width: '36px', height: '36px', border: '3px solid rgba(255,255,255,0.1)',
-      borderTopColor: '#6366f1', borderRadius: '50%',
-      animation: 'spin 0.8s linear infinite', margin: '0 auto 12px',
-    }} />
+  <div className="admin-dashboard__loading">
+    <div className="admin-dashboard__spinner" />
     {label}
-    <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
   </div>
 );
 
 const EmptyState = ({ icon, msg }) => (
-  <div style={{ textAlign: 'center', padding: '48px 24px', color: '#64748b' }}>
+  <div className="admin-dashboard__empty">
     <div style={{ fontSize: '3rem', marginBottom: '12px' }}>{icon}</div>
     <p style={{ margin: 0 }}>{msg}</p>
   </div>
 );
 
 const ErrorMsg = ({ msg }) => (
-  <div style={{ color: '#ef4444', padding: '20px', textAlign: 'center' }}>{msg}</div>
+  <div className="admin-dashboard__error">{msg}</div>
 );
-
-const btnStyle = (color, small = false) => ({
-  padding: small ? '6px 12px' : '8px 16px',
-  background: `${color}22`, border: `1px solid ${color}55`,
-  color, borderRadius: '8px', cursor: 'pointer',
-  fontSize: small ? '12px' : '13px', fontWeight: 600,
-  whiteSpace: 'nowrap',
-});
 
 export default AdminDashboard;

@@ -7,7 +7,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useMarketplaceChrome } from '../hooks/useMarketplaceChrome.js';
 import { useAuth }     from '../contexts/AuthContext';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion }      from 'framer-motion';
 import { eventsAPI }   from '../services/api.js';
 import { Search, CalendarDays, Clock3, RefreshCw, ShoppingBag, Activity, Archive, BarChart3, Sparkles, TrendingUp } from 'lucide-react';
@@ -28,6 +28,7 @@ const AvailableEvents = ({
   const { user, isOrganizer } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const isMarketplacePage = location.pathname.startsWith('/marketplace');
   const { mergeChrome } = useMarketplaceChrome();
 
@@ -37,6 +38,7 @@ const AvailableEvents = ({
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
+  const focusedEventId = String(searchParams.get('focus') || searchParams.get('eventId') || '').trim();
   const eventsChrome = useMemo(() => {
     if (!isMarketplacePage) return null;
     const path = location.pathname;
@@ -106,6 +108,7 @@ const AvailableEvents = ({
 
   const activeFilter = mode === 'upcoming' || mode === 'past' ? mode : filter;
   const filteredEvents = events.filter(event => {
+    if (focusedEventId && String(event.eventId) !== focusedEventId) return false;
     const eventDate  = new Date(event.date);
     const matchSearch = search === '' ||
       event.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -117,11 +120,12 @@ const AvailableEvents = ({
     if (activeFilter === 'past')     return eventDate <= now;
     return true;
   });
+  const hasFocusedEvent = Boolean(focusedEventId);
 
   const upcomingCount = events.filter(e => new Date(e.date) > now).length;
   const pastCount     = events.filter(e => new Date(e.date) <= now).length;
 
-  const statusColor = { pending: '#f59e0b', approved: '#10b981', rejected: '#ef4444' };
+  const statusColor = { pending: 'var(--warning-dark)', approved: 'var(--success-dark)', rejected: 'var(--danger-dark)' };
   const eventsBasePath = eventDetailBasePath.startsWith('/marketplace/') ? '/marketplace/events' : '/events';
   const highPremiumShare = 0;
 
@@ -261,38 +265,38 @@ High-premium share: ${highPremiumShare.toFixed(1)}%`;
           <h3 style={{ color: 'var(--text-primary)', marginBottom: '12px', fontSize: '1rem' }}>
             <Clock3 size={16} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />Your Pending Events
           </h3>
-          <p style={{ color: '#94a3b8', fontSize: '13px', margin: '0 0 16px' }}>
+          <p style={{ color: 'var(--text-tertiary)', fontSize: '13px', margin: '0 0 16px' }}>
             These events are awaiting admin approval before they become visible to users.
           </p>
           {myDraftEvents.map(event => (
             <div key={event.eventId} style={{
-              background: 'rgba(255,255,255,0.04)',
-              border: `1px solid ${statusColor[event.status]}44`,
+              background: 'var(--bp-ticket-meta-bg)',
+              border: `1px solid color-mix(in srgb, ${statusColor[event.status]} 42%, var(--border-medium))`,
               borderRadius: '12px', padding: '16px 20px',
               marginBottom: '10px', display: 'flex',
               justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px',
             }}>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '4px' }}>
-                  <span style={{ fontWeight: 700, color: '#e2e8f0' }}>{event.name}</span>
+                  <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{event.name}</span>
                   <span style={{
                     padding: '2px 10px', borderRadius: '999px', fontSize: '11px', fontWeight: 700,
-                    background: `${statusColor[event.status]}22`,
+                    background: `color-mix(in srgb, ${statusColor[event.status]} 18%, transparent)`,
                     color: statusColor[event.status],
                   }}>
                     {event.status.toUpperCase()}
                   </span>
                 </div>
-                <div style={{ fontSize: '13px', color: '#64748b' }}>
+                <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
                   {event.venue} · {new Date(event.date).toLocaleDateString()} · {event.ticketPrice} ETH
                 </div>
                 {event.rejectedReason && (
-                  <div style={{ color: '#ef4444', fontSize: '13px', marginTop: '4px' }}>
+                  <div style={{ color: 'var(--danger-dark)', fontSize: '13px', marginTop: '4px' }}>
                     Reason: {event.rejectedReason}
                   </div>
                 )}
               </div>
-              <div style={{ fontSize: '12px', color: '#64748b' }}>
+              <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
                 Submitted {new Date(event.createdAt).toLocaleDateString()}
               </div>
             </div>
@@ -321,9 +325,9 @@ High-premium share: ${highPremiumShare.toFixed(1)}%`;
               onChange={e => setSearch(e.target.value)}
               style={{
                 width: '100%', padding: '8px 14px',
-                background: 'rgba(255,255,255,0.06)',
-                border: '1px solid rgba(255,255,255,0.15)',
-                borderRadius: '8px', color: '#e2e8f0', fontSize: '13px',
+                background: 'var(--bp-form-input-bg)',
+                border: '1px solid var(--bp-form-input-border)',
+                borderRadius: '8px', color: 'var(--bp-form-input-fg)', fontSize: '13px',
                 boxSizing: 'border-box',
               }}
             />
@@ -336,7 +340,7 @@ High-premium share: ${highPremiumShare.toFixed(1)}%`;
         </div>
       )}
 
-      {mode === 'chooser' ? (
+      {mode === 'chooser' && !hasFocusedEvent ? (
         <div className="resale-discovery-panel card" style={{ marginTop: 14 }}>
           <div className="resale-discovery-head">
             <div>
@@ -367,19 +371,42 @@ High-premium share: ${highPremiumShare.toFixed(1)}%`;
         </div>
       ) : (
         <>
-          <div style={{ color: '#64748b', fontSize: '13px', marginBottom: '16px' }}>
+          {hasFocusedEvent && (
+            <div className="card" style={{ marginBottom: '12px', padding: '10px 12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                  Focused event view: showing event #{focusedEventId}
+                </p>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => {
+                    const next = new URLSearchParams(searchParams);
+                    next.delete('focus');
+                    next.delete('eventId');
+                    setSearchParams(next, { replace: true });
+                  }}
+                >
+                  Clear focus
+                </button>
+              </div>
+            </div>
+          )}
+          <div style={{ color: 'var(--text-muted)', fontSize: '13px', marginBottom: '16px' }}>
             {activeFilter === 'upcoming' ? 'Upcoming / Ongoing Events' : activeFilter === 'past' ? 'Past Events' : 'All Events'} ({filteredEvents.length})
           </div>
 
           {filteredEvents.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '48px', color: '#64748b' }}>
+            <div style={{ textAlign: 'center', padding: '48px', color: 'var(--text-muted)' }}>
               <div style={{ fontSize: '3rem', marginBottom: '12px' }}><CalendarDays size={44} strokeWidth={1.8} aria-hidden="true" /></div>
               <p>{search ? 'No events match your search.' : 'No events found.'}</p>
             </div>
           ) : (
             <div>
-              <p style={{ margin: '0 0 14px', color: '#64748b', fontSize: '0.85rem' }}>
-                Select an event card above to view ticket and event details.
+              <p style={{ margin: '0 0 14px', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                {hasFocusedEvent
+                  ? 'Focused from Organizer Hub — open the card for full event details and lifecycle state.'
+                  : 'Select an event card above to view ticket and event details.'}
               </p>
               <div style={{ marginBottom: '1rem' }}>
                 <ExpandingEventCards

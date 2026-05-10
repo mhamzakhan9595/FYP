@@ -1,10 +1,23 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { eventsAPI, ticketsAPI } from '../services/api.js';
 import TicketCard from './TicketCard';
-import { RefreshCw, Ticket, CheckCircle2, Inbox, ShoppingBag, Wallet, BarChart3, CalendarDays } from 'lucide-react';
+import {
+  RefreshCw,
+  Ticket,
+  CheckCircle2,
+  Inbox,
+  ShoppingBag,
+  Wallet,
+  BarChart3,
+  CalendarDays,
+  Eye,
+  Clock3,
+  Tag,
+  TicketCheck,
+} from 'lucide-react';
 import "../AvailableEvents.css";
 import "../Common.css";
 import "../MyTickets.css";
@@ -19,6 +32,11 @@ const MyTickets = ({
 } = {}) => {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const ticketsBackFromNav =
+    typeof location.state?.ticketsBack === 'string' && location.state.ticketsBack.startsWith('/tickets/')
+      ? location.state.ticketsBack
+      : null;
   const { eventId: routeEventId } = useParams();
   const [searchParams] = useSearchParams();
   const [tickets, setTickets] = useState([]);
@@ -117,6 +135,23 @@ const MyTickets = ({
     used: timelineFilteredTickets.filter(t => t.isUsed).length
   };
   const ticketsBasePath = '/tickets';
+
+  const marketplaceSellBack =
+    mode === 'past' ? '/marketplace/sell/past' : '/marketplace/sell/upcoming';
+  const ticketsCollectionBack =
+    mode === 'past' ? '/tickets/past' : '/tickets/upcoming';
+
+  const goSellTicketsForEvent = (eventId) => {
+    navigate(`/marketplace/sell/event/${eventId}`, {
+      state: { sellBack: marketplaceSellBack },
+    });
+  };
+
+  const goViewMyTicketsForEvent = (eventId) => {
+    navigate(`/tickets/event/${eventId}`, {
+      state: { ticketsBack: ticketsCollectionBack },
+    });
+  };
 
   if (loading) {
     return (
@@ -282,7 +317,17 @@ const MyTickets = ({
                       : 'My Tickets'}
                 <span className="badge">{filteredTickets.length}</span>
               </h3>
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {isEventMode && ticketsBackFromNav && (
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    onClick={() => navigate(ticketsBackFromNav)}
+                    title={ticketsBackFromNav}
+                  >
+                    Back to timeline
+                  </button>
+                )}
                 <button 
                   className="btn btn-outline"
                   onClick={fetchTickets}
@@ -330,7 +375,7 @@ const MyTickets = ({
             ) : (
               <div>
                 <p className="ticket-ui-hint">
-                  Select an event card to open tickets on a dedicated page.
+                  Use the buttons on each event card to open public details, view your ticket inventory, list for resale, or jump to minting.
                 </p>
                 <div style={{ marginBottom: '1rem' }}>
                   <ExpandingEventCards
@@ -342,8 +387,53 @@ const MyTickets = ({
                       eventDateLabel: group.eventDate ? new Date(group.eventDate).toLocaleString() : 'Date TBC',
                       ticketsCount: group.items.length,
                     }))}
-                    defaultButtonLabel="View Tickets"
-                    onSelect={(item) => navigate(`/tickets/event/${item.eventId}`)}
+                    onSelect={() => {}}
+                    hideDefaultSelect
+                    renderActions={(item) => {
+                      const ev = eventMap[String(item.eventId)];
+                      const isPast = ev?.date ? new Date(ev.date) <= new Date() : false;
+                      return (
+                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            className="btn btn-outline"
+                            onClick={() => navigate(`/marketplace/event/${item.eventId}`)}
+                          >
+                            <span className="btn-icon"><Eye size={14} strokeWidth={1.8} aria-hidden="true" /></span> Description
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-secondary"
+                            onClick={() => goViewMyTicketsForEvent(item.eventId)}
+                          >
+                            <span className="btn-icon">
+                              <TicketCheck size={14} strokeWidth={1.8} aria-hidden="true" />
+                            </span>{' '}
+                            My tickets
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-secondary"
+                            onClick={() => goSellTicketsForEvent(item.eventId)}
+                          >
+                            <span className="btn-icon"><Tag size={14} strokeWidth={1.8} aria-hidden="true" /></span> Sell tickets
+                          </button>
+                          {isPast ? (
+                            <button type="button" className="btn btn-secondary" disabled>
+                              <span className="btn-icon"><Clock3 size={14} strokeWidth={1.8} aria-hidden="true" /></span> Minting Closed
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn btn-primary"
+                              onClick={() => navigate(`/organizer?tab=mint&eventId=${item.eventId}`)}
+                            >
+                              <span className="btn-icon"><Ticket size={14} strokeWidth={1.8} aria-hidden="true" /></span> Mint Tickets
+                            </button>
+                          )}
+                        </div>
+                      );
+                    }}
                   />
                 </div>
               </div>

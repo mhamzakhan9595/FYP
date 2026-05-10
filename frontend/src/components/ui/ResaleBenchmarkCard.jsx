@@ -35,7 +35,11 @@ const ResaleBenchmarkCard = ({
             onChange={(e) => onScopeChange(e.target.value)}
             disabled={disableScopeSelect}
             aria-label="Benchmark scope"
-            style={{ background: 'rgba(15, 23, 42, 0.6)', color: '#e5e7eb', borderColor: 'rgba(148,163,184,0.35)' }}
+            style={{
+              background: 'var(--bp-form-input-bg)',
+              color: 'var(--bp-form-input-fg)',
+              borderColor: 'var(--bp-form-input-border)',
+            }}
           >
             <option value="all">All Listings</option>
             <option value="official">Official Only</option>

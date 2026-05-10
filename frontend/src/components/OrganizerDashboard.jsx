@@ -234,7 +234,7 @@ const OrganizerDashboard = () => {
         {showCreateForm && (
           <form onSubmit={handleCreateEvent} className="event-form">
             <h4>Create New Event</h4>
-            <p className="form-description" style={{ fontSize: '0.875rem', color: '#666', marginBottom: '1rem' }}>
+            <p className="form-description" style={{ fontSize: '0.875rem', color: 'var(--text-tertiary)', marginBottom: '1rem' }}>
               This will register the event in the backend database AND on the blockchain.
               Both steps are required before minting tickets.
             </p>

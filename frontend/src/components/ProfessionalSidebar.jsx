@@ -106,9 +106,21 @@ const ProfessionalSidebar = ({ isCollapsed = false, onToggleCollapse }) => {
   const formatAddress = (address) => (address ? `${address.slice(0, 6)}...${address.slice(-4)}` : '');
 
   const roleBadge = {
-    admin: { bg: '#f59e0b22', color: '#f59e0b', label: 'Admin' },
-    organizer: { bg: '#10b98122', color: '#10b981', label: 'Organizer' },
-    user: { bg: '#6366f122', color: '#6366f1', label: 'User' },
+    admin: {
+      bg: 'color-mix(in srgb, var(--warning-dark) 16%, transparent)',
+      color: 'var(--warning-dark)',
+      label: 'Admin',
+    },
+    organizer: {
+      bg: 'color-mix(in srgb, var(--success-dark) 16%, transparent)',
+      color: 'var(--success-dark)',
+      label: 'Organizer',
+    },
+    user: {
+      bg: 'color-mix(in srgb, var(--primary) 16%, transparent)',
+      color: 'var(--primary-dark)',
+      label: 'User',
+    },
   };
   const badge = roleBadge[userRole] || roleBadge.user;
 
@@ -156,6 +168,7 @@ const ProfessionalSidebar = ({ isCollapsed = false, onToggleCollapse }) => {
             <div>
               <h3 className="professional-sidebar__brand-title">BlockPass</h3>
               <p className="professional-sidebar__brand-sub">Marketplace</p>
+              
             </div>
           </div>
           <button type="button" className="professional-sidebar__icon-btn" onClick={onToggleCollapse} aria-label="Collapse sidebar">
@@ -186,6 +199,7 @@ const ProfessionalSidebar = ({ isCollapsed = false, onToggleCollapse }) => {
             <div className="professional-sidebar__stat-val professional-sidebar__stat-val--sm">{stats.balance}</div>
             <div className="professional-sidebar__stat-label">ETH</div>
           </div>
+
         </div>
       )}
 

@@ -13,6 +13,10 @@ import OrganizerRefundPanel from './OrganizerRefundPanel.jsx';
 import '../AvailableEvents.css';
 import '../Common.css';
 import '../ResaleDiscovery.css';
+import {
+  formatEffectiveListingPriceCap,
+  formatMaxResalesAllowed,
+} from '../utils/marketplaceDisplay.js';
 
 const EventDetailPage = () => {
   const { eventId } = useParams();
@@ -342,7 +346,7 @@ const EventDetailPage = () => {
           <button
             type="button"
             className="btn btn-outline"
-            style={{ borderColor: '#b91c1c', color: '#b91c1c' }}
+            style={{ borderColor: 'var(--danger-dark)', color: 'var(--danger-dark)' }}
             onClick={() => {
               setCancelErr('');
               setCancelOk('');
@@ -480,7 +484,7 @@ const EventDetailPage = () => {
               <div className="detail-value">{event.organizer ? formatOrganizer(event.organizer) : 'N/A'}</div>
             </div>
             <div className="detail-item">
-              <div className="detail-label">Ticket Price</div>
+              <div className="detail-label">Original ticket price (face value)</div>
               <div className="detail-value price">{event.ticketPrice} ETH</div>
             </div>
             <div className="detail-item">
@@ -488,10 +492,22 @@ const EventDetailPage = () => {
               <div className="detail-value">{event.maxTickets} tickets</div>
             </div>
             <div className="detail-item">
-              <div className="detail-label">Max Resales</div>
-              <div className="detail-value">{event.maxResales > 0 ? `${event.maxResales} times` : 'N/A'}</div>
+              <div className="detail-label">Organizer listing price ceiling</div>
+              <div className="detail-value">{formatEffectiveListingPriceCap(event.maxResalePrice)}</div>
+            </div>
+            <div className="detail-item">
+              <div className="detail-label">Resale cap (per ticket, mint rule)</div>
+              <div className="detail-value">
+                {event.maxResales > 0 ? formatMaxResalesAllowed(event.maxResales) : 'N/A'}
+              </div>
             </div>
           </div>
+
+          <p style={{ margin: '0 0 0', fontSize: '0.82rem', color: 'var(--text-tertiary)', lineHeight: 1.55 }}>
+            Marketplace <strong>listing asks</strong> are set by sellers and can differ from face value. Community resale prices
+            must stay within the organizer ceiling above. The resale cap limits how many completed secondary sales each NFT can
+            go through, not how often a seller may edit an active listing.
+          </p>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <p style={{ margin: 0, color: 'var(--text-secondary)', fontWeight: 700 }}>

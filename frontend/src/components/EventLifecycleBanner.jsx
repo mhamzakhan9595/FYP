@@ -55,14 +55,14 @@ export default function EventLifecycleBanner({ lifecycle, status, eventId }) {
           <p className="bp-lifecycle-banner__sub">
             {label}. Entry utility is off; your NFT remains as proof of ownership. Escrow listings should be returned.
             {' '}
-            <Link to="/refunds" style={{ color: 'inherit', textDecoration: 'underline' }}>
+            <Link to="/refunds" className="bp-lifecycle-banner__inline-link">
               Open refund center
             </Link>
             {eventId != null && (
               <>
                 {' '}
                 ·{' '}
-                <Link to={`/tickets/event/${eventId}`} style={{ color: 'inherit', textDecoration: 'underline' }}>
+                <Link to={`/tickets/event/${eventId}`} className="bp-lifecycle-banner__inline-link">
                   Tickets for this event
                 </Link>
               </>

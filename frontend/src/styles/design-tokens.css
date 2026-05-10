@@ -198,6 +198,11 @@ html[data-theme="dark"] {
   --bp-sidebar-stat-balance-bg: rgba(16, 185, 129, 0.2);
   --bp-sidebar-logout-bg: rgba(239, 68, 68, 0.18);
   --bp-sidebar-logout-fg: #fca5a5;
+
+  /* Aliases for legacy / component fallbacks (both themes) */
+  --bp-surface-elevated: var(--surface-elevated);
+  --border-subtle: var(--border-light);
+  --surface-hover: rgba(148, 163, 184, 0.14);
 }
 
 /* ─── Light (premium SaaS / Web3 — not flat admin white) ─── */
@@ -365,6 +370,10 @@ html[data-theme="light"] {
   --bp-combobox-trigger-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.98), rgba(248, 250, 252, 0.92));
   --bp-combobox-panel-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.99), rgba(241, 245, 249, 0.96));
   --bp-combobox-search-bg: rgba(248, 250, 252, 0.95);
+
+  --bp-surface-elevated: var(--surface-elevated);
+  --border-subtle: var(--border-light);
+  --surface-hover: rgba(99, 102, 241, 0.1);
 }
 
 html {

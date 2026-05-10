@@ -1,0 +1,93 @@
+/* Global toast — design tokens, fixed viewport */
+
+.bp-toast {
+  position: fixed;
+  bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+  right: max(1rem, env(safe-area-inset-right, 0px));
+  left: auto;
+  max-width: min(420px, calc(100vw - 2rem));
+  z-index: 10050;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border-medium);
+  background: var(--surface-elevated);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-lg);
+  animation: bp-toast-in 0.22s ease-out;
+}
+
+@keyframes bp-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.bp-toast--success {
+  border-color: color-mix(in srgb, var(--success-dark) 42%, var(--border-medium));
+}
+
+.bp-toast--error {
+  border-color: color-mix(in srgb, var(--danger-dark) 42%, var(--border-medium));
+}
+
+.bp-toast--info {
+  border-color: var(--border-medium);
+}
+
+.bp-toast__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.bp-toast__msg {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.bp-toast__detail {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--text-tertiary);
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.bp-toast__close {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin: -4px -6px -4px 0;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.bp-toast__close:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+@media (max-width: 480px) {
+  .bp-toast {
+    right: 0.75rem;
+    left: 0.75rem;
+    max-width: none;
+  }
+}

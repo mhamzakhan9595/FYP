@@ -23,9 +23,9 @@
 //       the public events page.
 // ============================================================
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { eventsAPI } from '../services/api.js';
 import blockchainService from '../services/blockchain.js';
@@ -41,6 +41,8 @@ import {
   Store,
   BarChart3,
   Wallet,
+  Tag,
+  TicketCheck,
 } from 'lucide-react';
 import '../AvailableEvents.css';
 import '../Common.css';
@@ -56,6 +58,8 @@ const MyEvents = ({
 } = {}) => {
   const { user } = useAuth();
   const navigate  = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const scopedEventRef = useRef(null);
 
   const [events,      setEvents]      = useState([]);
   const [loading,     setLoading]     = useState(true);
@@ -66,6 +70,7 @@ const MyEvents = ({
     total: 0, upcoming: 0, past: 0, active: 0, totalTickets: 0, revenue: '0',
   });
   const [realBalance, setRealBalance] = useState('');
+  const scopedEventId = searchParams.get('eventId');
 
   useEffect(() => {
     if (user?.wallet) {
@@ -120,6 +125,14 @@ const MyEvents = ({
   const filteredEvents = events.filter(event => {
     const eventDate = new Date(event.date);
     const now       = new Date();
+
+    if (scopedEventId) {
+      if (String(event.eventId) !== String(scopedEventId)) return false;
+      if (mode === 'upcoming') return eventDate > now;
+      if (mode === 'past') return eventDate <= now;
+      return true;
+    }
+
     const effectiveFilter = mode === 'upcoming' || mode === 'past' ? mode : filter;
 
     const matchesSearch = search === '' ||
@@ -133,6 +146,48 @@ const MyEvents = ({
     return matchesSearch;
   });
 
+  const scopedEventMatch = scopedEventId
+    ? events.find((e) => String(e.eventId) === String(scopedEventId))
+    : null;
+  const scopedUnknownId = Boolean(scopedEventId && !scopedEventMatch);
+  const nowForScope = new Date();
+  const scopedWrongTimeline =
+    Boolean(scopedEventId && scopedEventMatch && (mode === 'upcoming' || mode === 'past')) &&
+    ((mode === 'upcoming' && new Date(scopedEventMatch.date) <= nowForScope) ||
+      (mode === 'past' && new Date(scopedEventMatch.date) > nowForScope));
+
+  const marketplaceSellBack =
+    mode === 'past' ? '/marketplace/sell/past' : '/marketplace/sell/upcoming';
+
+  const goSellTicketsForEvent = (eventId) => {
+    navigate(`/marketplace/sell/event/${eventId}`, {
+      state: { sellBack: marketplaceSellBack },
+    });
+  };
+
+  const ticketsCollectionBack =
+    mode === 'past' ? '/tickets/past' : '/tickets/upcoming';
+
+  const goViewMyTicketsForEvent = (eventId) => {
+    navigate(`/tickets/event/${eventId}`, {
+      state: { ticketsBack: ticketsCollectionBack },
+    });
+  };
+
+  useEffect(() => {
+    if (mode !== 'chooser' || !scopedEventId || loading || !events.length) return;
+    const ev = events.find((e) => String(e.eventId) === String(scopedEventId));
+    if (!ev?.date) return;
+    const segment = new Date(ev.date) > new Date() ? 'upcoming' : 'past';
+    navigate(`/organizer/events/${segment}?eventId=${scopedEventId}`, { replace: true });
+  }, [mode, scopedEventId, loading, events, navigate]);
+
+  useEffect(() => {
+    if (!scopedEventId || loading) return;
+    if (filteredEvents.length === 0) return;
+    scopedEventRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [scopedEventId, loading, filteredEvents.length]);
+
   const getEventStatus = (event) => {
     const eventDate = new Date(event.date);
     const now       = new Date();
@@ -145,7 +200,7 @@ const MyEvents = ({
 
   const handleCopySnapshot = async () => {
     try {
-      const text = `My Events Intelligence
+      const text = `My All Events Intelligence
 All Events: ${stats.total}
 Upcoming/Ongoing: ${stats.upcoming}
 Past: ${stats.past}
@@ -178,7 +233,7 @@ Potential Revenue: ${stats.revenue} ETH`;
       <WorkspaceHeader
         eyebrow="Organizer workspace"
         icon={CalendarDays}
-        title="My Events"
+        title="My All Events"
         subtitle="Manage timelines, capacity, and minting — without the noise."
         actions={
           <button type="button" className="btn btn-outline" onClick={() => navigate('/organizer')}>
@@ -282,6 +337,18 @@ Potential Revenue: ${stats.revenue} ETH`;
               </div>
             )}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {scopedEventId && (
+                <button
+                  className="btn btn-secondary"
+                  onClick={() => {
+                    const next = new URLSearchParams(searchParams);
+                    next.delete('eventId');
+                    setSearchParams(next, { replace: true });
+                  }}
+                >
+                  Clear Focus
+                </button>
+              )}
               {search && (
                 <button className="btn btn-outline" onClick={() => setSearch('')}>
                   Clear Search
@@ -321,9 +388,41 @@ Potential Revenue: ${stats.revenue} ETH`;
         </div>
       ) : (
         <div className="organizer-events-section">
+          {scopedEventId && filteredEvents.length > 0 && (
+            <div ref={scopedEventRef} className="card" style={{ marginBottom: 12, border: '1px solid var(--primary-300)' }}>
+              <strong style={{ color: 'var(--primary-dark)' }}>Focused event</strong>
+              <p style={{ margin: '6px 0 0', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+                Showing organizer event #{scopedEventId} from direct Details navigation.
+              </p>
+              {(mode === 'upcoming' || mode === 'past') && (
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => goViewMyTicketsForEvent(scopedEventId)}
+                  >
+                    <span className="btn-icon">
+                      <TicketCheck size={14} strokeWidth={1.8} aria-hidden="true" />
+                    </span>
+                    My tickets
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => goSellTicketsForEvent(scopedEventId)}
+                  >
+                    <span className="btn-icon">
+                      <Tag size={14} strokeWidth={1.8} aria-hidden="true" />
+                    </span>
+                    Sell tickets
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
           <div className="section-header">
             <h3>
-              {mode === 'upcoming' ? 'My Upcoming / Ongoing Events' : mode === 'past' ? 'My Past Events' : 'My Events'}
+              {mode === 'upcoming' ? 'My Upcoming / Ongoing Events' : mode === 'past' ? 'My Past Events' : 'My All Events'}
               <span className="badge">{filteredEvents.length}</span>
             </h3>
             <button className="btn btn-outline" onClick={fetchEvents}>
@@ -335,26 +434,55 @@ Potential Revenue: ${stats.revenue} ETH`;
             <div className="empty-state card">
               <div className="empty-icon">{search ? <Search size={34} strokeWidth={1.8} aria-hidden="true" /> : <CalendarDays size={34} strokeWidth={1.8} aria-hidden="true" />}</div>
               <p className="empty-title">
-                {search ? 'No events match your search' : 'No events found'}
+                {search
+                  ? 'No events match your search'
+                  : scopedUnknownId
+                    ? `No event #${scopedEventId}`
+                    : scopedWrongTimeline
+                      ? 'Wrong timeline for this link'
+                      : 'No events found'}
               </p>
               <p className="empty-description">
-                {search ? 'Try different search terms' : 'Create your first event to get started'}
+                {search
+                  ? 'Try different search terms'
+                  : scopedUnknownId
+                    ? 'That organizer event ID is not in your list, or it was removed.'
+                    : scopedWrongTimeline
+                      ? mode === 'upcoming'
+                        ? 'This event date is in the past — open it under Past events.'
+                        : 'This event date is still upcoming — open it under Upcoming events.'
+                      : 'Create your first event to get started'}
               </p>
               <div className="empty-actions">
+                {scopedWrongTimeline && (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() =>
+                      navigate(
+                        `/organizer/events/${mode === 'upcoming' ? 'past' : 'upcoming'}?eventId=${scopedEventId}`
+                      )
+                    }
+                  >
+                    Open {mode === 'upcoming' ? 'past' : 'upcoming'} events
+                  </button>
+                )}
                 {search && (
                   <button className="btn btn-secondary" onClick={() => setSearch('')}>
                     Clear Search
                   </button>
                 )}
-                <button className="btn btn-primary" onClick={() => navigate('/organizer')}>
-                  Create New Event
-                </button>
+                {!scopedWrongTimeline && (
+                  <button className="btn btn-primary" onClick={() => navigate('/organizer')}>
+                    Create New Event
+                  </button>
+                )}
               </div>
             </div>
           ) : (
             <div>
               <p className="ticket-ui-hint">
-                Use the buttons on each event card to open public details or jump to minting.
+                Use the buttons on each event card to open public details, view your ticket inventory, list for resale, or jump to minting.
               </p>
               <div style={{ marginBottom: '1rem' }}>
                 <ExpandingEventCards
@@ -380,6 +508,27 @@ Potential Revenue: ${stats.revenue} ETH`;
                         >
                           <span className="btn-icon"><Eye size={14} strokeWidth={1.8} aria-hidden="true" /></span> Description
                         </button>
+                        {(mode === 'upcoming' || mode === 'past') && (
+                          <>
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              onClick={() => goViewMyTicketsForEvent(item.eventId)}
+                            >
+                              <span className="btn-icon">
+                                <TicketCheck size={14} strokeWidth={1.8} aria-hidden="true" />
+                              </span>{' '}
+                              My tickets
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              onClick={() => goSellTicketsForEvent(item.eventId)}
+                            >
+                              <span className="btn-icon"><Tag size={14} strokeWidth={1.8} aria-hidden="true" /></span> Sell tickets
+                            </button>
+                          </>
+                        )}
                         {isPast ? (
                           <button type="button" className="btn btn-secondary" disabled>
                             <span className="btn-icon"><Clock3 size={14} strokeWidth={1.8} aria-hidden="true" /></span> Minting Closed

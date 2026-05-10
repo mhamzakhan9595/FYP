@@ -477,12 +477,40 @@ html[data-theme="dark"] .ticket-ui .ticket-price-value {
 
 /* —— Bulk listing inventory toolbar (Sell Tickets) —— */
 .ticket-ui .bulk-inventory-toolbar {
-  margin-bottom: 14px;
-  padding: 16px 18px;
-  border-radius: 14px;
-  border: 1px solid rgba(79, 70, 229, 0.28);
-  background: linear-gradient(145deg, rgba(79, 70, 229, 0.07), rgba(99, 102, 241, 0.04));
-  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.06);
+  margin-bottom: 16px;
+  padding: 18px 20px;
+  border-radius: 16px;
+  border: 1px solid var(--mp-border);
+  background: linear-gradient(155deg, var(--mp-accent-dim), var(--primary-50));
+  box-shadow: var(--shadow-sm);
+  position: relative;
+  overflow: hidden;
+}
+
+.ticket-ui .bulk-inventory-toolbar::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--gradient-primary);
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.ticket-ui .bulk-inventory-toolbar--listed {
+  background: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--warning-dark) 14%, transparent),
+    var(--primary-50)
+  );
+  border-color: color-mix(in srgb, var(--warning-dark) 28%, var(--mp-border));
+}
+
+.ticket-ui .bulk-inventory-toolbar--listed::before {
+  background: linear-gradient(90deg, var(--warning-dark), var(--primary));
+  opacity: 0.9;
 }
 
 .ticket-ui .bulk-inventory-toolbar__head {
@@ -505,10 +533,36 @@ html[data-theme="dark"] .ticket-ui .ticket-price-value {
   display: flex;
   gap: 12px;
   align-items: flex-start;
+  min-width: 0;
+}
+
+.ticket-ui .bulk-inventory-toolbar__title-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  flex-shrink: 0;
+  background: var(--primary-50);
+  color: var(--primary-700);
+  border: 1px solid var(--bp-ticket-border);
+}
+
+html[data-theme='dark'] .ticket-ui .bulk-inventory-toolbar__title-icon {
+  color: var(--primary-400);
+}
+
+.ticket-ui .bulk-inventory-toolbar--listed .bulk-inventory-toolbar__title-icon {
+  background: color-mix(in srgb, var(--warning-dark) 18%, transparent);
+  color: var(--warning-dark);
+  border-color: color-mix(in srgb, var(--warning-dark) 38%, transparent);
 }
 
 .ticket-ui .bulk-inventory-toolbar__title strong {
-  font-size: 15px;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
   color: var(--text-primary);
 }
 
@@ -565,15 +619,28 @@ html[data-theme="dark"] .ticket-ui .ticket-price-value {
 
 @media (min-width: 768px) {
   .ticket-ui .bulk-inventory-toolbar__grid {
-    grid-template-columns: minmax(200px, 1fr) minmax(260px, 1.35fr);
+    grid-template-columns: minmax(220px, 1fr) minmax(280px, 1.2fr);
     align-items: start;
   }
+}
+
+.ticket-ui .bulk-inventory-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
 }
 
 .ticket-ui .bulk-inventory-field {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.ticket-ui .bulk-inventory-field--price .bulk-inventory-field__label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
 }
 
 .ticket-ui .bulk-inventory-field__label {
@@ -584,7 +651,62 @@ html[data-theme="dark"] .ticket-ui .ticket-price-value {
 
 .ticket-ui .bulk-inventory-field__error {
   font-size: 12px;
-  color: #ef4444;
+  color: var(--danger-dark);
+}
+
+.ticket-ui .bulk-inventory-toolbar .input-with-symbol {
+  position: relative;
+  width: 100%;
+}
+
+.ticket-ui .bulk-inventory-toolbar .input-with-symbol input {
+  width: 100%;
+  height: 48px;
+  box-sizing: border-box;
+  padding: 0.75rem 3.4rem 0.75rem 0.95rem;
+  border-radius: 0.85rem;
+  border: 1px solid var(--border-medium);
+  background: var(--bp-ticket-input-bg);
+  color: var(--bp-ticket-input-fg);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+
+.ticket-ui .bulk-inventory-toolbar .input-with-symbol input::placeholder {
+  color: var(--text-tertiary);
+  font-weight: 500;
+}
+
+.ticket-ui .bulk-inventory-toolbar .input-with-symbol input:hover {
+  border-color: color-mix(in srgb, var(--primary) 48%, var(--border-medium));
+}
+
+.ticket-ui .bulk-inventory-toolbar .input-with-symbol input:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--primary) 72%, var(--border-medium));
+  box-shadow: 0 0 0 3px var(--primary-100);
+  transform: translateY(-1px);
+}
+
+.ticket-ui .bulk-inventory-toolbar .input-with-symbol .input-symbol {
+  position: absolute;
+  right: 0.85rem;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 0.22rem 0.55rem;
+  border-radius: 0.55rem;
+  background: var(--primary-50);
+  color: var(--primary-700);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
+
+html[data-theme='dark'] .ticket-ui .bulk-inventory-toolbar .input-with-symbol .input-symbol {
+  color: var(--primary-400);
 }
 
 .ticket-ui .bulk-inventory-qty__row {
@@ -657,6 +779,10 @@ html[data-theme="dark"] .ticket-ui .ticket-price-value {
   margin-top: 10px;
 }
 
+.ticket-ui .bulk-inventory-quick-row--flush {
+  margin-top: 0;
+}
+
 .ticket-ui .bulk-inventory-quick-label {
   font-size: 11px;
   font-weight: 700;
@@ -691,6 +817,11 @@ html[data-theme="dark"] .ticket-ui .ticket-price-value {
   cursor: not-allowed;
 }
 
+.ticket-ui .bulk-inventory-pill--compact {
+  padding: 5px 10px;
+  font-size: 11px;
+}
+
 .ticket-ui .bulk-inventory-pill--accent {
   background: var(--gradient-primary);
   color: var(--text-on-gradient);
@@ -716,6 +847,10 @@ html[data-theme="dark"] .ticket-ui .ticket-price-value {
   margin-top: 16px;
   padding-top: 14px;
   border-top: 1px solid var(--border-light);
+}
+
+.ticket-ui .bulk-inventory-toolbar__actions--start {
+  justify-content: flex-start;
 }
 
 .ticket-ui .bulk-inventory-list-cta {

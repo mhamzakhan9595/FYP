@@ -99,17 +99,22 @@ export default function ListingBatchPriceModal({
           <p style={{ margin: '0 0 12px', fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
             {batchUpdatesAvailable ? (
               <>
-                In-place updates use one on-chain transaction per batch (up to {maxBatch ?? 80} listings). Resale counters
-                are not increased. <strong>Batch updates with gas preview need {MARKETPLACE_MIN_LISTINGS_FOR_PRICE_BATCH} or
-                more listings</strong> (more than 3); for 1–3 tickets use one-by-one.
+                In-place updates use one on-chain transaction per batch (up to {maxBatch ?? 80} listings).{' '}
+                <strong>Changing the listing price does not use a resale slot</strong> — only completed purchases increment the
+                on-chain resale counter. Each ticket still has an organizer-defined <strong>listing price ceiling</strong>{' '}
+                (max resale price); asks above that value will be rejected by the contract.
               </>
             ) : (
               <>
                 This marketplace does not expose batch in-place price edits. Use <strong>One-by-one</strong> — each row uses
-                a safe update path (in-place when available, otherwise cancel + relist without incrementing resale count on
-                current contracts).
+                a safe update path (in-place when available, otherwise cancel + relist). Price edits do not consume resale
+                slots; the resale cap limits how many times a ticket can <em>sell</em>, not how often you may revise the ask.
               </>
             )}
+          </p>
+          <p style={{ margin: '0 0 12px', fontSize: '0.82rem', color: 'var(--text-tertiary)', lineHeight: 1.5 }}>
+            <strong>Batch gas preview</strong> requires at least {MARKETPLACE_MIN_LISTINGS_FOR_PRICE_BATCH} listings (more than
+            3); for smaller selections use <strong>One-by-one</strong>.
           </p>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12, alignItems: 'flex-end' }}>
@@ -154,7 +159,7 @@ export default function ListingBatchPriceModal({
                         aria-invalid={Boolean(errors[r.tokenId])}
                       />
                       {errors[r.tokenId] && (
-                        <div style={{ color: '#ef4444', fontSize: 11, marginTop: 2 }}>{errors[r.tokenId]}</div>
+                        <div style={{ color: 'var(--danger-dark)', fontSize: 11, marginTop: 2 }}>{errors[r.tokenId]}</div>
                       )}
                     </td>
                   </tr>
