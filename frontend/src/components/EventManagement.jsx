@@ -19,6 +19,7 @@ import {
   sanitizeText,
   trimCollapseSpaces,
 } from '../utils/formValidation.js';
+import { percentInputToBps } from '../utils/royaltyDisplay.js';
 import {
   Plus,
   Ticket,
@@ -68,7 +69,7 @@ const EventManagement = () => {
   const [eventForm, setEventForm] = useState({
     name: '', description: '', date: '', venue: '',
     maxTickets: '', ticketPrice: '', maxResalePrice: '',
-    royaltyBps: '500', maxResales: '3',
+    royaltyPercent: '5', maxResales: '3',
   });
 
   const [mintForm, setMintForm] = useState({
@@ -306,13 +307,18 @@ const EventManagement = () => {
       const localErrors = buildEventFormErrors(eventForm);
       setEventTouched({
         name: true, description: true, date: true, venue: true, maxTickets: true,
-        ticketPrice: true, maxResalePrice: true, royaltyBps: true, maxResales: true,
+        ticketPrice: true, maxResalePrice: true, royaltyPercent: true, maxResales: true,
       });
       if (Object.keys(localErrors).length > 0) {
         setMessage('❌ Please review the highlighted fields before submitting.');
         return;
       }
-      const { name, description, date, venue, maxTickets, ticketPrice, maxResalePrice, royaltyBps, maxResales } = eventForm;
+      const { name, description, date, venue, maxTickets, ticketPrice, maxResalePrice, royaltyPercent, maxResales } = eventForm;
+      const royaltyBps = percentInputToBps(royaltyPercent);
+      if (!Number.isFinite(royaltyBps)) {
+        setMessage('❌ Please enter a valid resale royalty percent.');
+        return;
+      }
 
       // Step 1: Backend save (event gets status = 'pending')
       setMessage('📤 Submitting event for admin approval...');
@@ -323,7 +329,7 @@ const EventManagement = () => {
         venue: trimCollapseSpaces(venue),
         maxTickets: Number(maxTickets),
         ticketPrice, maxResalePrice: maxResalePrice || '0',
-        royaltyBps: Number(royaltyBps),
+        royaltyBps,
         maxResales: Number(maxResales),
       });
 
@@ -341,7 +347,7 @@ const EventManagement = () => {
       );
 
       // Reset form
-      setEventForm({ name: '', description: '', date: '', venue: '', maxTickets: '', ticketPrice: '', maxResalePrice: '', royaltyBps: '500', maxResales: '3' });
+      setEventForm({ name: '', description: '', date: '', venue: '', maxTickets: '', ticketPrice: '', maxResalePrice: '', royaltyPercent: '5', maxResales: '3' });
       setEventTouched({});
       await loadMyEvents();
     } catch (err) {
@@ -505,7 +511,8 @@ const handleRegisterOnChain = async (event) => {
     if (form === 'event') {
       if (['name', 'venue'].includes(field)) return sanitizeText(value, { maxLength: 160 });
       if (field === 'description') return sanitizeText(value, { maxLength: 1000 });
-      if (['maxTickets', 'royaltyBps', 'maxResales'].includes(field)) return sanitizeIntegerInput(value);
+      if (field === 'royaltyPercent') return sanitizeDecimalInput(value, 2);
+      if (['maxTickets', 'maxResales'].includes(field)) return sanitizeIntegerInput(value);
       if (['ticketPrice', 'maxResalePrice'].includes(field)) return sanitizeDecimalInput(value);
       return value;
     }
@@ -569,7 +576,7 @@ const handleRegisterOnChain = async (event) => {
         eyebrow="Creator studio"
         icon={Briefcase}
         title="Organizer Hub"
-        subtitle="Launch drops, register on-chain, and mint NFT tickets — your event command center."
+        subtitle="Operations workspace: submissions, on-chain registration, minting, listings, refunds, and holder updates."
       />
 
       {/* Tabs */}
@@ -633,7 +640,14 @@ const handleRegisterOnChain = async (event) => {
                 { label: 'Max Tickets *',      field: 'maxTickets',     type: 'number'                },
                 { label: 'Ticket Price (ETH)*',field: 'ticketPrice',    type: 'number', step: '0.001'},
                 { label: 'Max Resale Price',   field: 'maxResalePrice', type: 'number', step: '0.001'},
-                { label: 'Royalty (bps)',      field: 'royaltyBps',     type: 'number'                },
+                {
+                  label: 'Resale royalty (%) *',
+                  field: 'royaltyPercent',
+                  type: 'number',
+                  step: '0.01',
+                  max: '100',
+                  hint: 'Your share of secondary sales (e.g. 5 = 5%). Saved as basis points for ERC-2981.',
+                },
                 { label: 'Max Resales',        field: 'maxResales',     type: 'number'                },
               ].map(f => (
                 <div key={f.field} className={`web3-form-group ${f.full ? 'web3-form-group--full' : ''}`}>
@@ -659,12 +673,18 @@ const handleRegisterOnChain = async (event) => {
                       onChange={e => handleChange('event', f.field, e.target.value)}
                       onBlur={() => handleBlur('event', f.field)}
                       step={f.step}
+                      max={f.max}
                       min={f.type === 'number' ? '0' : undefined}
                       inputMode={f.type === 'number' ? 'decimal' : undefined}
                       aria-invalid={Boolean(eventTouched[f.field] && eventErrors[f.field])}
                       aria-describedby={eventTouched[f.field] && eventErrors[f.field] ? `${f.field}-error` : undefined}
                       className={`web3-form-input ${eventTouched[f.field] && eventErrors[f.field] ? 'web3-form-input--error' : ''}`}
                     />
+                  )}
+                  {f.hint && (
+                    <p className="web3-form-hint" id={`${f.field}-hint`}>
+                      {f.hint}
+                    </p>
                   )}
                   {eventTouched[f.field] && eventErrors[f.field] && (
                     <div id={`${f.field}-error`} className="web3-form-error">

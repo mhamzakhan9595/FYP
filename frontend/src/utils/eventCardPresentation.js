@@ -3,6 +3,8 @@
  * Keeps routing/filter logic in parents; this module only derives presentation.
  */
 
+import { getEventImageUrlFromPayload } from './eventCoverArt.js';
+
 /** @param {object} event */
 export function eventIsCancelled(event) {
   if (!event) return false;
@@ -18,35 +20,61 @@ export function eventIsRefundedState(event) {
   return event?.lifecycle?.key === 'refunded' || event?.refundState === 'refunded';
 }
 
+/** Pending / rejected — not an approved public drop yet */
+export function eventIsDraftStatus(event) {
+  return event?.status === 'pending' || event?.status === 'rejected';
+}
+
 /**
+ * Archive / on-chain-ended / primary closed — aligns with marketplace “past ended” filters.
+ * @param {object} event
+ */
+export function eventInCollectiblePhase(event) {
+  if (!event || eventIsCancelled(event)) return false;
+  if (event.lifecycle?.key === 'ended') return true;
+  if (event.chainLifecycle === 'ended') return true;
+  if (event.isActive === false) return true;
+  return false;
+}
+
+/**
+ * Single source of truth for cards, discover chips, and organizer CTAs.
+ * Schedule end uses local `event.date` (same basis as mint eligibility + event detail “ended”).
+ *
  * @param {object} event
  * @param {object} [opts]
  * @param {Date} [opts.now]
  * @param {boolean} [opts.memoriesMode] past collectible / memories browse
- * @returns {'upcoming'|'live'|'past'|'cancelled'|'collectible'|'refunded'}
+ * @returns {'upcoming'|'ended'|'collectible'|'cancelled'|'draft'|'refunded'}
  */
 export function computeEventLifecycleVariant(event, opts = {}) {
   const now = opts.now instanceof Date ? opts.now : new Date();
   if (opts.memoriesMode) return 'collectible';
   if (eventIsRefundedState(event)) return 'refunded';
   if (eventIsCancelled(event)) return 'cancelled';
+  if (eventIsDraftStatus(event)) return 'draft';
+
   const eventDate = event?.date ? new Date(event.date) : null;
   if (!eventDate || Number.isNaN(eventDate.getTime())) return 'upcoming';
+
   if (eventDate > now) return 'upcoming';
-  if (event.isActive !== false) return 'live';
-  return 'past';
+
+  if (eventInCollectiblePhase(event)) return 'collectible';
+  return 'ended';
 }
 
 const VARIANT_META = {
   upcoming: { label: 'Upcoming', short: 'Upcoming', icon: 'calendar' },
-  live: { label: 'Live', short: 'Live', icon: 'radio' },
-  past: { label: 'Past event', short: 'Past', icon: 'history' },
+  ended: { label: 'Ended', short: 'Ended', icon: 'history' },
   cancelled: { label: 'Cancelled', short: 'Cancelled', icon: 'ban' },
-  collectible: { label: 'Collectible', short: 'Memory', icon: 'sparkles' },
+  collectible: { label: 'Collectible', short: 'Collectible', icon: 'sparkles' },
+  draft: { label: 'Draft', short: 'Draft', icon: 'clock' },
   refunded: { label: 'Refunded', short: 'Refunded', icon: 'credit' },
 };
 
 export function getLifecycleVariantMeta(variant) {
+  if (variant === 'live') return VARIANT_META.ended;
+  if (variant === 'past') return VARIANT_META.collectible;
   return VARIANT_META[variant] || VARIANT_META.upcoming;
 }
 
@@ -58,31 +86,48 @@ export function getLifecycleVariantMeta(variant) {
  * @param {number} [payload.ticketsOwned]
  * @param {number} [payload.sellableCount]
  * @param {number} [payload.listedCount]
+ * @param {number|null|undefined} [payload.lowestListingPriceEth]
  */
 export function buildTicketContextLine(metricsContext, payload = {}) {
   const max = Number(payload.maxTickets ?? payload.event?.maxTickets ?? 0);
   const owned = Number(payload.ticketsOwned ?? 0);
   const sellable = Number(payload.sellableCount ?? 0);
   const listed = Number(payload.listedCount ?? 0);
+  const lowEth = payload.lowestListingPriceEth;
 
   switch (metricsContext) {
     case 'organizer':
       if (payload.mintedCount != null && Number.isFinite(Number(payload.mintedCount))) {
         return `Minted: ${payload.mintedCount} / ${max || '—'}`;
       }
-      return `Capacity: ${max || 0} tickets`;
+      return max ? `Capacity · ${max} seats` : 'Capacity TBC';
     case 'myTickets':
       return `You own: ${owned} ticket${owned === 1 ? '' : 's'}`;
     case 'sell':
       return `${sellable} sellable ticket${sellable === 1 ? '' : 's'}`;
-    case 'marketplaceListings':
-      return `${listed} listing${listed === 1 ? '' : 's'} in view`;
+    case 'marketplaceListings': {
+      const lowStr =
+        lowEth != null && Number.isFinite(Number(lowEth)) ? `Lowest ${Number(lowEth)} ETH` : null;
+      const avail = `${listed} available listing${listed === 1 ? '' : 's'}`;
+      return lowStr ? `${avail} · ${lowStr}` : avail;
+    }
     case 'memories':
       return 'Past drop · memorabilia';
     case 'browse':
     default: {
       const cap = max || 0;
-      return cap ? `Tickets · capacity ${cap}` : 'Tickets · capacity TBC';
+      const rawPrice = payload.event?.ticketPrice;
+      const hasPrice =
+        rawPrice != null &&
+        rawPrice !== '' &&
+        !Number.isNaN(Number(rawPrice)) &&
+        Number(rawPrice) > 0;
+      if (cap && hasPrice) {
+        return `From ${rawPrice} ETH · up to ${cap} seats`;
+      }
+      if (cap) return `Up to ${cap} seats`;
+      if (hasPrice) return `From ${rawPrice} ETH`;
+      return 'See event for details';
     }
   }
 }
@@ -97,6 +142,7 @@ export function buildTicketContextLine(metricsContext, payload = {}) {
  * @param {number} [opts.sellableCount]
  * @param {number} [opts.listedCount]
  * @param {number} [opts.mintedCount]
+ * @param {number|null|undefined} [opts.lowestListingPriceEth]
  */
 export function buildExpandingEventCardItem(event, opts) {
   const variant = computeEventLifecycleVariant(event, {
@@ -111,6 +157,7 @@ export function buildExpandingEventCardItem(event, opts) {
     sellableCount: opts.sellableCount,
     listedCount: opts.listedCount,
     mintedCount: opts.mintedCount,
+    lowestListingPriceEth: opts.lowestListingPriceEth,
   });
 
   return {
@@ -124,6 +171,7 @@ export function buildExpandingEventCardItem(event, opts) {
     lifecycleLabel: meta.label,
     lifecycleIcon: meta.icon,
     ticketLine,
+    coverImageUrl: getEventImageUrlFromPayload(event),
   };
 }
 
@@ -144,11 +192,14 @@ export function eventPassesDiscoverFilter(event, filterId, now = new Date()) {
   if (!t) return filterId === 'upcoming';
 
   if (filterId === 'upcoming') return t > now;
-  if (filterId === 'live') {
-    return t <= now && event.isActive !== false;
+
+  // Past timeline: “ongoing” = schedule ended on card, not yet archive/collectible phase (alias: live)
+  if (filterId === 'ongoing' || filterId === 'live') {
+    return t <= now && !eventInCollectiblePhase(event);
   }
-  if (filterId === 'past') {
-    return t <= now && event.isActive === false;
+  // “past” / ended archive scope — matches collectible phase + schedule past
+  if (filterId === 'past' || filterId === 'ended') {
+    return t <= now && eventInCollectiblePhase(event);
   }
   return true;
 }

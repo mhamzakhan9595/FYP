@@ -667,7 +667,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: stretch;
-  gap: var(--spacing-2, 8px);
+  gap: var(--spacing-3, 10px);
 }
 
 .organizer-event-card-actions__primary > .btn {
@@ -702,13 +702,13 @@
 
 .organizer-event-card-actions__menu {
   margin-top: var(--spacing-2, 8px);
-  padding: var(--spacing-2, 8px);
+  padding: var(--spacing-3, 10px);
   border-radius: var(--radius-md, 8px);
-  border: 1px solid var(--border-light, rgba(255, 255, 255, 0.12));
-  background: var(--surface-secondary, rgba(0, 0, 0, 0.25));
+  border: 1px solid var(--border-light);
+  background: var(--surface-secondary);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   min-width: min(100%, 220px);
   z-index: 2;
 }

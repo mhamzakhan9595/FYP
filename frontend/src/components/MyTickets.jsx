@@ -540,31 +540,30 @@ const MyTickets = ({
                           !eventIsCancelled(ev)
                       );
                       return (
-                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                        <div className="expanding-event-card-actions-row">
                           <button
                             type="button"
-                            className="btn btn-primary"
+                            className="btn btn-primary btn-compact"
                             onClick={() => goViewMyTicketsForEvent(item.eventId)}
                           >
                             <span className="btn-icon">
                               <TicketCheck size={14} strokeWidth={1.8} aria-hidden="true" />
-                            </span>{' '}
+                            </span>
                             View tickets
                           </button>
                           {canSell ? (
                             <button
                               type="button"
-                              className="btn btn-secondary"
+                              className="btn btn-secondary btn-compact"
                               onClick={() => goSellTicketsForEvent(item.eventId)}
                             >
-                              <span className="btn-icon"><Tag size={14} strokeWidth={1.8} aria-hidden="true" /></span>{' '}
+                              <span className="btn-icon"><Tag size={14} strokeWidth={1.8} aria-hidden="true" /></span>
                               Sell eligible tickets
                             </button>
                           ) : null}
                           <button
                             type="button"
-                            className="btn btn-outline"
-                            style={{ fontSize: '0.85rem' }}
+                            className="btn btn-outline btn-compact"
                             onClick={() => navigate(`/marketplace/event/${item.eventId}`)}
                           >
                             <span className="btn-icon"><Eye size={14} strokeWidth={1.8} aria-hidden="true" /></span>

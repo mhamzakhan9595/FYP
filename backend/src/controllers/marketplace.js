@@ -50,6 +50,13 @@ export const getListings = async (req, res) => {
       : [];
     const blockedSet = new Set(blockedRefund.map((t) => t.tokenId));
 
+    const ticketMetaRows = tokenIds.length
+      ? await Ticket.find({ tokenId: { $in: tokenIds } })
+          .select('tokenId eventId resaleCount')
+          .lean()
+      : [];
+    const ticketByToken = new Map(ticketMetaRows.map((t) => [t.tokenId, t]));
+
     const toRow = (listing, blockchainVerified = null) => ({
       tokenId: listing.tokenId,
       seller: listing.seller,
@@ -60,6 +67,8 @@ export const getListings = async (req, res) => {
       soldAt: listing.soldAt,
       cancelledAt: listing.cancelledAt,
       listingState: listing.listingState || 'buyable',
+      createdAt: listing.createdAt,
+      updatedAt: listing.updatedAt,
       source: 'cache',
       blockchainVerified,
       refundBlocked: blockedSet.has(listing.tokenId),
@@ -95,6 +104,15 @@ export const getListings = async (req, res) => {
     if (activeFilter) {
       response = filterRefundBlocked(response);
     }
+
+    response = response.map((row) => {
+      const t = ticketByToken.get(row.tokenId);
+      return {
+        ...row,
+        eventId: t?.eventId ?? null,
+        resaleCount: Number(t?.resaleCount ?? 0),
+      };
+    });
 
     res.json({ success: true, listings: response });
 

@@ -218,7 +218,7 @@ const EventsTab = ({ showToast }) => {
       {rejectModal && (
         <div className="admin-dashboard__modal-overlay">
           <div className="admin-dashboard__modal-card">
-            <h3 className="admin-dashboard__modal-title--danger">❌ Reject Event</h3>
+            <h3 className="admin-dashboard__modal-title--danger">Reject event</h3>
             <p className="admin-dashboard__modal-muted">
               Rejecting: <strong style={{ color: 'var(--text-primary)' }}>{rejectModal.name}</strong>
             </p>
@@ -273,7 +273,7 @@ const EventsTab = ({ showToast }) => {
 
       {loading && <LoadingSpinner label="Loading events..." />}
       {!loading && events.length === 0 && (
-        <EmptyState icon="📅" msg={`No ${filterStatus === 'all' ? '' : filterStatus + ' '}events found.`} />
+        <EmptyState msg={`No ${filterStatus === 'all' ? '' : filterStatus + ' '}events found.`} />
       )}
 
       {!loading && events.map(event => (
@@ -290,15 +290,15 @@ const EventsTab = ({ showToast }) => {
                 <Badge text={event.status} color={statusColor[event.status] || 'var(--text-tertiary)'} />
               </div>
               <div style={{ fontSize: '13px', color: 'var(--text-tertiary)', lineHeight: 1.6 }}>
-                <span>📍 {event.venue}</span>
+                <span>Venue: {event.venue}</span>
                 <span style={{ margin: '0 8px' }}>|</span>
-                <span>🗓️ {new Date(event.date).toLocaleDateString()}</span>
+                <span>Date: {new Date(event.date).toLocaleDateString()}</span>
                 <span style={{ margin: '0 8px' }}>|</span>
-                <span>💰 {event.ticketPrice} ETH</span>
+                <span>Price: {event.ticketPrice} ETH</span>
                 <span style={{ margin: '0 8px' }}>|</span>
-                <span>🎟️ {event.maxTickets} tickets</span>
+                <span>Capacity: {event.maxTickets} seats</span>
                 <br />
-                <span>👤 Organizer: {fmt(event.organizer)}</span>
+                <span>Organizer: {fmt(event.organizer)}</span>
                 {event.rejectedReason && (
                   <span style={{ color: 'var(--danger-dark)', display: 'block', marginTop: '4px' }}>
                     Reason: {event.rejectedReason}
@@ -320,7 +320,7 @@ const EventsTab = ({ showToast }) => {
                     onClick={() => handleApprove(event.eventId, event.name)}
                     disabled={actionLoading === event.eventId}
                   >
-                    {actionLoading === event.eventId ? '...' : '✅ Approve'}
+                    {actionLoading === event.eventId ? '...' : 'Approve'}
                   </button>
                   <button
                     type="button"
@@ -328,7 +328,7 @@ const EventsTab = ({ showToast }) => {
                     onClick={() => setRejectModal({ eventId: event.eventId, name: event.name })}
                     disabled={actionLoading === event.eventId}
                   >
-                    ❌ Reject
+                    Reject
                   </button>
                 </>
               )}
@@ -447,12 +447,12 @@ const UsersTab = ({ showToast, currentAdmin }) => {
           </button>
         ))}
         <button type="button" className="admin-dashboard__btn admin-dashboard__btn--primary admin-dashboard__btn--sm" onClick={loadUsers}>
-          🔄 Refresh
+          Refresh
         </button>
       </div>
 
       {loading && <LoadingSpinner label="Loading users..." />}
-      {!loading && users.length === 0 && <EmptyState icon="👥" msg="No users found." />}
+      {!loading && users.length === 0 && <EmptyState msg="No users found." />}
 
       {!loading && users.map(u => (
         <motion.div
@@ -482,13 +482,13 @@ const UsersTab = ({ showToast, currentAdmin }) => {
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
             {u.wallet.toLowerCase() === currentAdmin?.toLowerCase() ? (
               <span className={`admin-dashboard__pill ${currentUserIsSuperAdmin ? 'admin-dashboard__pill--warning' : 'admin-dashboard__pill--primary'}`}>
-                {currentUserIsSuperAdmin ? '👑 Super Admin (You)' : '🔒 Admin (You)'}
+                {currentUserIsSuperAdmin ? 'Super Admin (you)' : 'Admin (you)'}
               </span>
             ) : (
               <>
                 {u.isSuperAdmin ? (
                   <span className="admin-dashboard__pill admin-dashboard__pill--warning">
-                    👑 Super Admin
+                    Super Admin
                   </span>
                 ) : (
                   <>
@@ -510,14 +510,14 @@ const UsersTab = ({ showToast, currentAdmin }) => {
                           onClick={() => handleBlock(u.wallet, u.isBlocked)}
                           disabled={actionLoading === u.wallet + '-block'}
                         >
-                          {actionLoading === u.wallet + '-block' ? '...' : u.isBlocked ? '🔓 Unblock' : '🚫 Block'}
+                          {actionLoading === u.wallet + '-block' ? '...' : u.isBlocked ? 'Unblock' : 'Block'}
                         </button>
                       </>
                     ) : (
                       <>
                         {u.role === 'admin' ? (
                           <span className="admin-dashboard__pill admin-dashboard__pill--primary">
-                            🔒 Admin (Only Super Admin can change)
+                            Admin (only Super Admin can change)
                           </span>
                         ) : (
                           <>
@@ -536,7 +536,7 @@ const UsersTab = ({ showToast, currentAdmin }) => {
                               onClick={() => handleBlock(u.wallet, u.isBlocked)}
                               disabled={actionLoading === u.wallet + '-block'}
                             >
-                              {actionLoading === u.wallet + '-block' ? '...' : u.isBlocked ? '🔓 Unblock' : '🚫 Block'}
+                              {actionLoading === u.wallet + '-block' ? '...' : u.isBlocked ? 'Unblock' : 'Block'}
                             </button>
                           </>
                         )}
@@ -617,7 +617,7 @@ const ApplicationsTab = ({ showToast }) => {
       {rejectModal && (
         <div className="admin-dashboard__modal-overlay">
           <div className="admin-dashboard__modal-card">
-            <h3 className="admin-dashboard__modal-title--danger">❌ Reject Application</h3>
+            <h3 className="admin-dashboard__modal-title--danger">Reject application</h3>
             <p className="admin-dashboard__modal-muted">
               Rejecting: <strong style={{ color: 'var(--text-primary)' }}>{rejectModal.fullName}</strong>
             </p>
@@ -673,7 +673,7 @@ const ApplicationsTab = ({ showToast }) => {
 
       {loading && <LoadingSpinner label="Loading applications..." />}
       {!loading && applications.length === 0 && (
-        <EmptyState icon="📝" msg={`No ${filterStatus === 'all' ? '' : filterStatus + ' '}applications found.`} />
+        <EmptyState msg={`No ${filterStatus === 'all' ? '' : filterStatus + ' '}applications found.`} />
       )}
 
       {!loading && applications.map(app => (
@@ -699,17 +699,17 @@ const ApplicationsTab = ({ showToast }) => {
               </div>
 
               <div className="admin-dashboard__app-meta-grid">
-                <div>🏢 <strong>{app.organization}</strong></div>
-                <div>👛 <span style={{ fontFamily: 'monospace' }}>{formatAddr(app.wallet)}</span></div>
+                <div>Org: <strong>{app.organization}</strong></div>
+                <div>Wallet: <span style={{ fontFamily: 'monospace' }}>{formatAddr(app.wallet)}</span></div>
                 {app.website && (
                   <div>
-                    🔗{' '}
+                    Site:{' '}
                     <a href={app.website} target="_blank" rel="noopener noreferrer" className="admin-dashboard__app-link">
                       {app.website}
                     </a>
                   </div>
                 )}
-                {app.experience && <div>📋 Exp: {app.experience.slice(0, 80)}{app.experience.length > 80 ? '...' : ''}</div>}
+                {app.experience && <div>Experience: {app.experience.slice(0, 80)}{app.experience.length > 80 ? '...' : ''}</div>}
               </div>
 
               <div className="admin-dashboard__app-quote">
@@ -741,7 +741,7 @@ const ApplicationsTab = ({ showToast }) => {
                   onClick={() => handleApprove(app)}
                   disabled={actionLoading === app.id}
                 >
-                  {actionLoading === app.id ? '...' : '✅ Approve'}
+                  {actionLoading === app.id ? '...' : 'Approve'}
                 </button>
                 <button
                   type="button"
@@ -749,7 +749,7 @@ const ApplicationsTab = ({ showToast }) => {
                   onClick={() => setRejectModal(app)}
                   disabled={actionLoading === app.id}
                 >
-                  ❌ Reject
+                  Reject
                 </button>
               </div>
             )}
@@ -771,7 +771,7 @@ const LoadingSpinner = ({ label }) => (
 
 const EmptyState = ({ icon, msg }) => (
   <div className="admin-dashboard__empty">
-    <div style={{ fontSize: '3rem', marginBottom: '12px' }}>{icon}</div>
+    {icon ? <div style={{ fontSize: '3rem', marginBottom: '12px' }}>{icon}</div> : null}
     <p style={{ margin: 0 }}>{msg}</p>
   </div>
 );

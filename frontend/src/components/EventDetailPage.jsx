@@ -2,10 +2,10 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useMarketplaceChrome } from '../hooks/useMarketplaceChrome.js';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { eventsAPI, marketplaceAPI } from '../services/api.js';
+import { eventsAPI, marketplaceAPI, ticketsAPI } from '../services/api.js';
 import blockchainService from '../services/blockchain.js';
 import { useAuth } from '../contexts/AuthContext';
-import { ShoppingBag, RefreshCw, ArrowRight, ShieldCheck, Ban } from 'lucide-react';
+import { ShoppingBag, RefreshCw, ArrowRight, ShieldCheck, Ban, Ticket } from 'lucide-react';
 import EventLifecycleBanner from './EventLifecycleBanner.jsx';
 import CancelEventConfirmModal from './CancelEventConfirmModal.jsx';
 import EventEscrowCleanupPanel from './EventEscrowCleanupPanel.jsx';
@@ -16,6 +16,15 @@ import {
   formatEffectiveListingPriceCap,
   formatMaxResalesAllowed,
 } from '../utils/marketplaceDisplay.js';
+import { formatRoyaltyPercentLabel } from '../utils/royaltyDisplay.js';
+
+function getMintedTicketCount(event) {
+  if (!event) return null;
+  const raw = event.lifecycle?.ticketsMinted ?? event.chain?.ticketsMinted;
+  if (raw == null || raw === '') return null;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : null;
+}
 
 const EventDetailPage = () => {
   const { eventId } = useParams();
@@ -30,6 +39,7 @@ const EventDetailPage = () => {
     official: 0,
     resale: 0,
     total: 0,
+    lowestEth: null,
   });
   const [broadcasts, setBroadcasts] = useState([]);
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
@@ -37,6 +47,7 @@ const EventDetailPage = () => {
   const [cancelErr, setCancelErr] = useState('');
   const [cancelOk, setCancelOk] = useState('');
   const [listingsTick, setListingsTick] = useState(0);
+  const [holderTickets, setHolderTickets] = useState({ loading: false, items: [] });
 
   const marketplaceContext = location.pathname.startsWith('/marketplace');
   const eventsListPath = '/marketplace/events';
@@ -79,6 +90,27 @@ const EventDetailPage = () => {
   }, [eventId]);
 
   useEffect(() => {
+    if (!user?.wallet || !eventId) {
+      setHolderTickets({ loading: false, items: [] });
+      return undefined;
+    }
+    let cancelled = false;
+    (async () => {
+      setHolderTickets((p) => ({ ...p, loading: true }));
+      try {
+        const res = await ticketsAPI.getOwnedTickets(user.wallet);
+        const mine = (res.tickets || []).filter((t) => String(t.eventId) === String(eventId));
+        if (!cancelled) setHolderTickets({ loading: false, items: mine });
+      } catch {
+        if (!cancelled) setHolderTickets({ loading: false, items: [] });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.wallet, eventId, listingsTick]);
+
+  useEffect(() => {
     let cancelled = false;
 
     (async () => {
@@ -94,7 +126,7 @@ const EventDetailPage = () => {
           eventMap[String(ev.eventId)] = ev;
         });
 
-        const summary = { official: 0, resale: 0, total: 0 };
+        const summary = { official: 0, resale: 0, total: 0, lowestEth: null };
         for (const listing of source) {
           const cachedOnChain = listing.blockchainVerified || null;
           const directOnChain = await blockchainService.getListing(listing.tokenId).catch(() => null);
@@ -123,6 +155,10 @@ const EventDetailPage = () => {
             if (type === 'official') summary.official += 1;
             if (type === 'resale') summary.resale += 1;
             summary.total += 1;
+            const ask = Number(listing.price);
+            if (Number.isFinite(ask)) {
+              if (summary.lowestEth == null || ask < summary.lowestEth) summary.lowestEth = ask;
+            }
           }
         }
 
@@ -131,7 +167,7 @@ const EventDetailPage = () => {
         }
       } catch {
         if (!cancelled) {
-          setListingSummary({ loading: false, official: 0, resale: 0, total: 0 });
+          setListingSummary({ loading: false, official: 0, resale: 0, total: 0, lowestEth: null });
         }
       }
     })();
@@ -170,14 +206,50 @@ const EventDetailPage = () => {
     if (!marketplaceContext || !event) return;
     const eventDate = new Date(event.date);
     const isPastEvent = eventDate <= new Date();
+    const isOrg =
+      user?.wallet &&
+      event?.organizer &&
+      user.wallet.toLowerCase() === String(event.organizer).toLowerCase();
+    const cap = Number(event.maxTickets || 0);
+    const minted = getMintedTicketCount(event);
+
+    let subtitle = `${isPastEvent ? 'Past event' : 'Upcoming'} · Ref. ${event.eventId}`;
+    if (isOrg) {
+      subtitle =
+        minted != null && cap
+          ? `Your event · Minted ${minted} / ${cap}`
+          : `Your event · Up to ${cap || '—'} seats`;
+    } else if (!listingSummary.loading && listingSummary.total > 0) {
+      const low =
+        listingSummary.lowestEth != null && Number.isFinite(Number(listingSummary.lowestEth))
+          ? `${listingSummary.lowestEth} ETH`
+          : null;
+      subtitle = low
+        ? `${listingSummary.total} listing${listingSummary.total === 1 ? '' : 's'} · from ${low}`
+        : `${listingSummary.total} active listing${listingSummary.total === 1 ? '' : 's'}`;
+    } else if (user?.wallet && holderTickets.items.length > 0) {
+      const n = holderTickets.items.length;
+      subtitle = `${isPastEvent ? 'Past event' : 'Upcoming'} · You hold ${n} ticket${n === 1 ? '' : 's'}`;
+    }
+
     mergeChrome({
       title: event.name,
-      subtitle: `${isPastEvent ? 'Past event' : 'Upcoming'} · Ref. ${event.eventId}`,
+      subtitle,
       backFallback: '/marketplace/events',
       showBack: true,
       actions: eventHeaderActions,
     });
-  }, [marketplaceContext, event, mergeChrome, eventHeaderActions]);
+  }, [
+    marketplaceContext,
+    event,
+    mergeChrome,
+    eventHeaderActions,
+    user?.wallet,
+    listingSummary.loading,
+    listingSummary.total,
+    listingSummary.lowestEth,
+    holderTickets.items,
+  ]);
 
   const formatOrganizer = (address) =>
     address ? `${String(address).slice(0, 10)}…${String(address).slice(-8)}` : null;
@@ -243,6 +315,22 @@ const EventDetailPage = () => {
   const isOrganizerViewer =
     user?.wallet && event?.organizer && user.wallet.toLowerCase() === event.organizer.toLowerCase();
 
+  const cap = Number(event.maxTickets || 0);
+  const mintedOnChain = getMintedTicketCount(event);
+  const capacityLabel = isOrganizerViewer ? 'Capacity & minting' : 'Admission capacity';
+  const capacityDetail = (() => {
+    if (isOrganizerViewer && mintedOnChain != null && cap) {
+      return `Minted: ${mintedOnChain} / ${cap}`;
+    }
+    if (cap) return `Up to ${cap} seats`;
+    return 'To be confirmed';
+  })();
+  const hasRoyalty = event.royaltyBps != null && event.royaltyBps !== '' && !Number.isNaN(Number(event.royaltyBps));
+
+  const heldCount = holderTickets.items.length;
+  const heldUsed = holderTickets.items.filter((t) => t.isUsed).length;
+  const heldActive = heldCount - heldUsed;
+
   const canManageCancel = isAdmin || Boolean(isOrganizerViewer);
   const showCancelOnDetail =
     canManageCancel &&
@@ -270,6 +358,33 @@ const EventDetailPage = () => {
           <div>
             <strong>Verified organizer</strong>
             <p className="bp-lifecycle-banner__sub">This organizer is marked as verified on the platform.</p>
+          </div>
+        </div>
+      )}
+      {user?.wallet && !holderTickets.loading && heldCount > 0 && (
+        <div
+          className="bp-lifecycle-banner bp-lifecycle-banner--ok"
+          role="status"
+          style={{ marginBottom: '0.75rem', display: 'flex', alignItems: 'flex-start', gap: 12 }}
+        >
+          <Ticket size={20} strokeWidth={1.8} aria-hidden style={{ flexShrink: 0, marginTop: 2 }} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <strong>
+              You hold {heldCount} ticket{heldCount === 1 ? '' : 's'} for this event
+            </strong>
+            <p className="bp-lifecycle-banner__sub" style={{ marginBottom: 10 }}>
+              {heldActive > 0 && heldUsed > 0 && `${heldActive} usable · ${heldUsed} already used. `}
+              {heldActive > 0 && heldUsed === 0 && `${heldActive} usable pass${heldActive === 1 ? '' : 'es'}. `}
+              {heldActive === 0 && heldUsed > 0 && `All ${heldUsed} pass${heldUsed === 1 ? '' : 'es'} have been used. `}
+              Manage passes, resale, and refunds from your ticket collection.
+            </p>
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              onClick={() => navigate(`/tickets/event/${event.eventId}`)}
+            >
+              Open my tickets for this event
+            </button>
           </div>
         </div>
       )}
@@ -356,7 +471,17 @@ const EventDetailPage = () => {
             <h2>{event.name}</h2>
             <p className="page-subtitle" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <span className="status-dot connected" />
-              {isPast ? 'Past event' : 'Upcoming'} · Ref. {event.eventId}
+              {isOrganizerViewer
+                ? mintedOnChain != null && cap
+                  ? `Your event · Minted ${mintedOnChain} / ${cap}`
+                  : `Your event · Ref. ${event.eventId}`
+                : !listingSummary.loading && listingSummary.total > 0
+                  ? listingSummary.lowestEth != null
+                    ? `${listingSummary.total} listings · from ${listingSummary.lowestEth} ETH`
+                    : `${listingSummary.total} active listings`
+                  : user?.wallet && heldCount > 0
+                    ? `${isPast ? 'Past event' : 'Upcoming'} · You hold ${heldCount} ticket${heldCount === 1 ? '' : 's'}`
+                    : `${isPast ? 'Past event' : 'Upcoming'} · Ref. ${event.eventId}`}
             </p>
           </div>
           <div className="header-actions">
@@ -392,7 +517,17 @@ const EventDetailPage = () => {
           <div style={{ position: 'absolute', bottom: 14, left: 14, right: 14, color: '#fff' }}>
             <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800 }}>{event.name}</h3>
             <p style={{ margin: '4px 0 0', color: '#cbd5e1', fontSize: '0.85rem' }}>
-              {isPast ? 'Past event' : 'Upcoming'} · Ref. {event.eventId}
+              {isOrganizerViewer
+                ? mintedOnChain != null && cap
+                  ? `Your drop · Minted ${mintedOnChain} / ${cap}`
+                  : `Your drop · Up to ${cap || '—'} seats`
+                : !listingSummary.loading && listingSummary.total > 0
+                  ? listingSummary.lowestEth != null
+                    ? `${listingSummary.total} listings · from ${listingSummary.lowestEth} ETH`
+                    : `${listingSummary.total} active listings`
+                  : user?.wallet && heldCount > 0
+                    ? `${isPast ? 'Past event' : 'Upcoming'} · You hold ${heldCount} ticket${heldCount === 1 ? '' : 's'}`
+                    : `${isPast ? 'Past event' : 'Upcoming'} · Ref. ${event.eventId}`}
             </p>
           </div>
         </div>
@@ -417,9 +552,26 @@ const EventDetailPage = () => {
               <div className="detail-value price">{event.ticketPrice} ETH</div>
             </div>
             <div className="detail-item">
-              <div className="detail-label">Max Capacity</div>
-              <div className="detail-value">{event.maxTickets} tickets</div>
+              <div className="detail-label">{capacityLabel}</div>
+              <div className="detail-value">{capacityDetail}</div>
             </div>
+            {user?.wallet && !holderTickets.loading && heldCount > 0 && (
+              <div className="detail-item">
+                <div className="detail-label">Your tickets</div>
+                <div className="detail-value">
+                  You own {heldCount} ticket{heldCount === 1 ? '' : 's'}
+                  {heldActive > 0 && heldUsed > 0 ? ` · ${heldActive} usable` : heldUsed === heldCount ? ' · All used' : ''}
+                </div>
+              </div>
+            )}
+            {hasRoyalty && (
+              <div className="detail-item">
+                <div className="detail-label">
+                  {isOrganizerViewer ? 'Your resale royalty (secondary)' : 'Organizer resale royalty'}
+                </div>
+                <div className="detail-value">{formatRoyaltyPercentLabel(event.royaltyBps)}</div>
+              </div>
+            )}
             <div className="detail-item">
               <div className="detail-label">Organizer listing price ceiling</div>
               <div className="detail-value">{formatEffectiveListingPriceCap(event.maxResalePrice)}</div>
@@ -443,7 +595,7 @@ const EventDetailPage = () => {
               {listingSummary.loading
                 ? 'Checking available listings for this event...'
                 : listingSummary.total > 0
-                  ? 'Buy from official listings first, then explore community resale.'
+                  ? `${listingSummary.total} active listing${listingSummary.total === 1 ? '' : 's'} (${listingSummary.official} official, ${listingSummary.resale} resale)${listingSummary.lowestEth != null ? ` · lowest ask ${listingSummary.lowestEth} ETH` : ''}. Prefer official inventory when available.`
                   : 'No tickets are currently listed for this event.'}
             </p>
           </div>

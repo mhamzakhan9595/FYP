@@ -9,6 +9,7 @@ import {
   buildExpandingEventCardItem,
   eventPassesDiscoverFilter,
   eventIsCancelled,
+  eventInCollectiblePhase,
 } from '../utils/eventCardPresentation.js';
 import { useMarketplaceChrome } from '../hooks/useMarketplaceChrome.js';
 import { useAuth }     from '../contexts/AuthContext';
@@ -141,8 +142,12 @@ const AvailableEvents = ({
     if (mode === 'past') {
       if (eventDate > now) return false;
       if (segmentFilter === 'cancelled') return eventIsCancelled(event);
-      if (segmentFilter === 'live') return !eventIsCancelled(event) && event.isActive !== false;
-      if (segmentFilter === 'ended') return !eventIsCancelled(event) && event.isActive === false;
+      if (segmentFilter === 'ongoing' || segmentFilter === 'live') {
+        return !eventIsCancelled(event) && !eventInCollectiblePhase(event);
+      }
+      if (segmentFilter === 'ended') {
+        return !eventIsCancelled(event) && eventInCollectiblePhase(event);
+      }
       return true;
     }
     if (mode === 'chooser' && focusedEventId) {
@@ -464,7 +469,7 @@ High-premium share: ${highPremiumShare.toFixed(1)}%`;
               {mode === 'past' &&
                 [
                   { id: 'all', label: 'All' },
-                  { id: 'live', label: 'Live' },
+                  { id: 'ongoing', label: 'Ongoing' },
                   { id: 'ended', label: 'Ended' },
                   { id: 'cancelled', label: 'Cancelled' },
                 ].map((chip) => (
@@ -482,7 +487,7 @@ High-premium share: ${highPremiumShare.toFixed(1)}%`;
                 hasFocusedEvent &&
                 [
                   { id: 'all', label: 'All' },
-                  { id: 'live', label: 'Live' },
+                  { id: 'ongoing', label: 'Ongoing' },
                   { id: 'upcoming', label: 'Upcoming' },
                   { id: 'past', label: 'Past' },
                   { id: 'cancelled', label: 'Cancelled' },

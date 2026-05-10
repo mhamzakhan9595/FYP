@@ -20,7 +20,7 @@ const getEventStatusBreakdown = (events = []) => {
   return summary;
 };
 
-const buildRecentActivity = ({ role, ownedTickets, organizerEvents, approvedEvents }) => {
+const buildRecentActivity = ({ ownedTickets, scopedEvents }) => {
   const recentTickets = [...ownedTickets]
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
     .slice(0, 4)
@@ -32,14 +32,14 @@ const buildRecentActivity = ({ role, ownedTickets, organizerEvents, approvedEven
       date: ticket.createdAt,
     }));
 
-  const recentEvents = [...(role === 'organizer' || role === 'admin' ? organizerEvents : approvedEvents)]
-    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+  const recentEvents = [...(scopedEvents || [])]
+    .sort((a, b) => new Date(b.createdAt || b.date) - new Date(a.createdAt || a.date))
     .slice(0, 4)
     .map((event) => ({
       id: `event-${event.eventId}`,
       type: 'event',
       label: event.name || `Event #${event.eventId}`,
-      description: event.status ? `Status: ${event.status}` : 'Upcoming event',
+      description: event.status ? `Status: ${event.status}` : 'Event',
       date: event.createdAt || event.date,
     }));
 
@@ -62,7 +62,7 @@ const buildAdminAnalytics = (analytics) => {
 
   return {
     scope: 'platform',
-    headline: 'Platform analytics overview',
+    headline: 'Platform overview (admin)',
     stats: {
       totalUsers: toSafeNumber(users.total),
       organizers: toSafeNumber(users.organizers),
@@ -103,27 +103,39 @@ const buildAdminAnalytics = (analytics) => {
 };
 
 const buildScopedAnalytics = ({ role, wallet, approvedEvents, organizerEvents, ownedTickets, activeListings }) => {
-  const scopedEvents = role === 'organizer' || role === 'admin' ? organizerEvents : approvedEvents;
+  const w = String(wallet || '').toLowerCase();
+  const myActiveListings = (activeListings || []).filter(
+    (l) => l.active !== false && String(l.seller || '').toLowerCase() === w
+  );
+
+  const heldEventIds = new Set((ownedTickets || []).map((t) => String(t.eventId)));
+  const userHeldEvents = (approvedEvents || []).filter((e) => heldEventIds.has(String(e.eventId)));
+
+  const scopedEvents =
+    role === 'organizer' || role === 'admin' ? organizerEvents || [] : userHeldEvents;
+
   const eventStatus = getEventStatusBreakdown(scopedEvents);
-  const ticketsMinted = ownedTickets.length;
+  const ticketsHeld = ownedTickets.length;
   const usedTickets = ownedTickets.filter((ticket) => ticket.isUsed).length;
-  const activeTickets = ticketsMinted - usedTickets;
-  const marketplaceListings = activeListings.length;
+  const activeTickets = ticketsHeld - usedTickets;
+  const myListingsCount = myActiveListings.length;
+
+  const upcomingMine = scopedEvents.filter((event) => event?.date && new Date(event.date) > new Date()).length;
 
   const stats = {
     totalUsers: 0,
-    organizers: role === 'organizer' || role === 'admin' ? 1 : 0,
+    organizers: 0,
     totalEvents: eventStatus.total,
     approvedEvents: eventStatus.approved,
     pendingEvents: eventStatus.pending,
     rejectedEvents: eventStatus.rejected,
-    ticketsMinted,
-    activeListings: marketplaceListings,
+    ticketsMinted: ticketsHeld,
+    activeListings: myListingsCount,
     usedTickets,
     blockedUsers: 0,
-    estimatedRevenueEth: sumListingEth(activeListings),
+    estimatedRevenueEth: sumListingEth(myActiveListings),
     approvalRate: eventStatus.total > 0 ? Math.round((eventStatus.approved / eventStatus.total) * 100) : 0,
-    usageRate: ticketsMinted > 0 ? Math.round((usedTickets / ticketsMinted) * 100) : 0,
+    usageRate: ticketsHeld > 0 ? Math.round((usedTickets / ticketsHeld) * 100) : 0,
     recentUsers: 0,
     recentEvents: scopedEvents.filter((event) => {
       if (!event.createdAt) return false;
@@ -131,29 +143,34 @@ const buildScopedAnalytics = ({ role, wallet, approvedEvents, organizerEvents, o
     }).length,
   };
 
+  const isOrganizerScope = role === 'organizer' || role === 'admin';
+
   return {
-    scope: role === 'organizer' || role === 'admin' ? 'organizer' : 'user',
-    headline: role === 'organizer' || role === 'admin'
-      ? 'Organizer analytics and event performance'
-      : 'Personal ticket and marketplace insights',
+    scope: isOrganizerScope ? 'organizer' : 'user',
+    headline: isOrganizerScope
+      ? 'Your events, tickets you hold, and your marketplace listings'
+      : 'Tickets you hold and listings you have posted',
     ownerWallet: wallet,
     stats,
     charts: {
-      eventStatusDistribution: [
-        { key: 'Approved', value: eventStatus.approved, color: '#10b981' },
-        { key: 'Pending', value: eventStatus.pending, color: '#f59e0b' },
-        { key: 'Rejected', value: eventStatus.rejected, color: '#ef4444' },
-      ],
+      eventStatusDistribution:
+        eventStatus.total > 0
+          ? [
+              { key: 'Approved', value: eventStatus.approved, color: '#10b981' },
+              { key: 'Pending', value: eventStatus.pending, color: '#f59e0b' },
+              { key: 'Rejected', value: eventStatus.rejected, color: '#ef4444' },
+            ]
+          : [],
       ticketUsageDistribution: [
         { key: 'Active', value: activeTickets, color: '#2563eb' },
         { key: 'Used', value: usedTickets, color: '#64748b' },
       ],
       marketplaceHealth: [
-        { key: 'Market Listings', value: marketplaceListings, color: '#8b5cf6' },
-        { key: 'Upcoming Events', value: approvedEvents.filter((event) => new Date(event.date) > new Date()).length, color: '#0ea5e9' },
+        { key: 'Your active listings', value: myListingsCount, color: '#8b5cf6' },
+        { key: isOrganizerScope ? 'Upcoming / live (your events)' : 'Upcoming (your tickets)', value: upcomingMine, color: '#0ea5e9' },
       ],
     },
-    recentActivity: buildRecentActivity({ role, ownedTickets, organizerEvents, approvedEvents }),
+    recentActivity: buildRecentActivity({ ownedTickets, scopedEvents }),
   };
 };
 

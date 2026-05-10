@@ -653,14 +653,14 @@ html[data-theme="dark"] .resale-insights-footer-chip {
   width: 100%;
   display: grid;
   grid-template-columns: 1fr;
-  gap: 10px;
-  grid-auto-rows: 320px;
+  gap: 14px;
+  grid-auto-rows: 360px;
 }
 
 @media (min-width: 900px) {
   .expanding-events-grid {
     transition: grid-template-columns 0.45s ease;
-    min-height: 330px;
+    min-height: 372px;
     align-items: stretch;
   }
 }
@@ -668,22 +668,30 @@ html[data-theme="dark"] .resale-insights-footer-chip {
 .expanding-event-card {
   position: relative;
   overflow: hidden;
-  border-radius: 14px;
+  border-radius: var(--radius-xl);
   border: 1px solid var(--border-medium);
   background: var(--surface-tertiary);
-  height: 320px;
+  box-shadow: var(--shadow-sm);
+  height: 360px;
   cursor: pointer;
   min-width: 0;
+}
+
+.expanding-event-card:hover {
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--border-medium));
+  box-shadow: var(--shadow-md);
 }
 
 .expanding-event-bg {
   position: absolute;
   inset: 0;
-  background-size: cover;
-  background-position: center;
-  transform: scale(1.07);
+  transform: scale(1.05);
   transition: transform 0.35s ease, filter 0.35s ease;
-  filter: grayscale(20%);
+  filter: grayscale(18%);
+}
+
+.expanding-event-bg .bp-event-cover__img {
+  transform: scale(1.02);
 }
 
 .expanding-event-overlay {
@@ -699,7 +707,7 @@ html[data-theme="dark"] .resale-insights-footer-chip {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  padding: 14px;
+  padding: var(--spacing-5) var(--spacing-5) var(--spacing-4);
   overflow: hidden;
 }
 
@@ -718,10 +726,10 @@ html[data-theme="dark"] .resale-insights-footer-chip {
 }
 
 .expanding-active-body h4 {
-  margin: 0 0 8px;
+  margin: 0 0 10px;
   color: var(--text-primary);
-  font-size: 1.12rem;
-  line-height: 1.25;
+  font-size: 1.15rem;
+  line-height: 1.28;
   overflow-wrap: anywhere;
   word-break: break-word;
 }
@@ -738,8 +746,8 @@ html[data-theme="dark"] .resale-insights-footer-chip {
 .expanding-event-meta {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin-bottom: 12px;
+  gap: 8px;
+  margin-bottom: 14px;
 }
 
 .expanding-event-meta span {
@@ -748,6 +756,11 @@ html[data-theme="dark"] .resale-insights-footer-chip {
   gap: 6px;
   color: var(--text-secondary);
   font-size: 0.8rem;
+}
+
+.expanding-event-card.is-active .expanding-event-bg {
+  transform: scale(1.07);
+  filter: grayscale(8%);
 }
 
 @media (min-width: 900px) {
@@ -773,12 +786,32 @@ html[data-theme="dark"] .resale-insights-footer-chip {
   }
 }
 
+/* Inline actions under expanding event cards (My Tickets, etc.) */
+.expanding-event-card-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.expanding-event-card-actions-row .btn {
+  flex: 0 1 auto;
+}
+
+@media (max-width: 520px) {
+  .expanding-event-card-actions-row .btn {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+}
+
 /* Lifecycle-aware event cards (badges + variants; not color-only) */
 .event-card-lifecycle-badges {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 8px;
+  gap: 8px;
+  margin-bottom: 10px;
+  max-width: 100%;
 }
 
 .event-card-badge {
@@ -794,6 +827,11 @@ html[data-theme="dark"] .resale-insights-footer-chip {
   border: 1px solid color-mix(in srgb, var(--border-medium) 80%, transparent);
   background: color-mix(in srgb, var(--surface-secondary) 88%, transparent);
   color: var(--text-secondary);
+  max-width: 100%;
+  min-width: 0;
+  line-height: 1.25;
+  white-space: normal;
+  word-break: break-word;
 }
 
 .event-card-badge--upcoming {
@@ -802,16 +840,24 @@ html[data-theme="dark"] .resale-insights-footer-chip {
   background: color-mix(in srgb, var(--primary) 14%, transparent);
 }
 
-.event-card-badge--live {
-  border-color: color-mix(in srgb, var(--success-dark) 50%, transparent);
-  color: var(--success-dark);
-  background: color-mix(in srgb, var(--success-dark) 12%, transparent);
+/* Legacy “live” badge class → same as ended (schedule elapsed, not collectible) */
+.event-card-badge--live,
+.event-card-badge--ended {
+  border-color: color-mix(in srgb, var(--text-tertiary) 40%, transparent);
+  color: var(--text-secondary);
+  background: color-mix(in srgb, var(--surface-tertiary) 92%, transparent);
 }
 
 .event-card-badge--past {
   border-color: color-mix(in srgb, var(--text-tertiary) 35%, transparent);
   color: var(--text-tertiary);
   background: color-mix(in srgb, var(--surface-tertiary) 90%, transparent);
+}
+
+.event-card-badge--draft {
+  border-color: color-mix(in srgb, var(--warning-dark) 45%, transparent);
+  color: var(--warning-dark);
+  background: color-mix(in srgb, var(--warning-dark) 12%, transparent);
 }
 
 .event-card-badge--cancelled {
@@ -821,9 +867,9 @@ html[data-theme="dark"] .resale-insights-footer-chip {
 }
 
 .event-card-badge--collectible {
-  border-color: color-mix(in srgb, var(--warning-dark) 45%, transparent);
-  color: var(--warning-dark);
-  background: color-mix(in srgb, var(--warning-dark) 14%, transparent);
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--warning-dark) 40%, transparent);
+  color: color-mix(in srgb, var(--primary-dark) 55%, var(--warning-dark));
+  background: color-mix(in srgb, var(--primary) 10%, var(--warning-dark) 8%, transparent);
 }
 
 .event-card-badge--refunded {
@@ -837,9 +883,21 @@ html[data-theme="dark"] .resale-insights-footer-chip {
   font-weight: 600;
 }
 
-.expanding-event-card.lifecycle-live {
-  border-color: color-mix(in srgb, var(--success-dark) 35%, var(--border-medium));
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--success-dark) 18%, transparent);
+.expanding-event-card.lifecycle-live,
+.expanding-event-card.lifecycle-ended {
+  border-color: color-mix(in srgb, var(--text-tertiary) 40%, var(--border-medium));
+}
+
+.expanding-event-card.lifecycle-ended .expanding-event-overlay {
+  opacity: 0.9;
+}
+
+.expanding-event-card.lifecycle-ended:not(.is-active) .expanding-event-bg {
+  filter: grayscale(68%) brightness(0.9);
+}
+
+.expanding-event-card.lifecycle-draft {
+  border-color: color-mix(in srgb, var(--warning-dark) 35%, var(--border-medium));
 }
 
 .expanding-event-card.lifecycle-past .expanding-event-overlay {

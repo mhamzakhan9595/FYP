@@ -163,6 +163,14 @@ body {
   font-weight: 600;
 }
 
+/* Dense actions inside cards (event grids, hub rows) */
+.btn-compact {
+  padding: 0.5rem 1rem;
+  font-size: 0.8125rem;
+  border-radius: var(--radius-md);
+  gap: 0.4rem;
+}
+
 /* Button Icons */
 .btn-icon {
   font-size: 1rem;

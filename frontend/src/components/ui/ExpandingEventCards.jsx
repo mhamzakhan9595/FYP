@@ -3,29 +3,22 @@ import {
   CalendarDays,
   MapPin,
   Ticket,
-  Radio,
   History,
   Ban,
   Sparkles,
   CircleDollarSign,
+  Clock3,
 } from 'lucide-react';
 import { getLifecycleVariantMeta } from '../../utils/eventCardPresentation.js';
-
-const DEFAULT_IMAGES = [
-  'https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?auto=format&fit=crop&w=1200&q=80',
-  'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=1200&q=80',
-  'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=1200&q=80',
-  'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&fit=crop&w=1200&q=80',
-  'https://images.unsplash.com/photo-1429962714451-bb934ecdc4ec?auto=format&fit=crop&w=1200&q=80',
-];
+import EventCoverMedia from './EventCoverMedia.jsx';
 
 const LIFECYCLE_ICONS = {
   calendar: CalendarDays,
-  radio: Radio,
   history: History,
   ban: Ban,
   sparkles: Sparkles,
   credit: CircleDollarSign,
+  clock: Clock3,
 };
 
 const ExpandingEventCards = ({
@@ -67,8 +60,13 @@ const ExpandingEventCards = ({
   return (
     <ul className="expanding-events-grid" style={gridStyle}>
       {items.map((item, idx) => {
-        const image = DEFAULT_IMAGES[idx % DEFAULT_IMAGES.length];
         const variant = item.lifecycleVariant || 'upcoming';
+        const variantClass =
+          variant === 'live' || variant === 'ended'
+            ? 'ended'
+            : variant === 'past'
+              ? 'collectible'
+              : variant;
         const meta = getLifecycleVariantMeta(variant);
         const Icon = LIFECYCLE_ICONS[meta.icon] || CalendarDays;
         const ticketLine =
@@ -79,13 +77,20 @@ const ExpandingEventCards = ({
         return (
           <li
             key={item.id}
-            className={`expanding-event-card lifecycle-${variant} ${activeIndex === idx ? 'is-active' : ''}`}
+            className={`expanding-event-card lifecycle-${variantClass} ${activeIndex === idx ? 'is-active' : ''}`}
             onMouseEnter={() => setActiveIndex(idx)}
             onFocus={() => setActiveIndex(idx)}
             onClick={() => onSelect(item)}
             tabIndex={0}
           >
-            <div className="expanding-event-bg" style={{ backgroundImage: `url(${image})` }} />
+            <div className="expanding-event-bg">
+              <EventCoverMedia
+                imageUrl={item.coverImageUrl}
+                eventId={item.eventId}
+                eventName={item.eventName}
+                alt=""
+              />
+            </div>
             <div className="expanding-event-overlay" />
 
             <article className="expanding-event-content">
@@ -94,7 +99,7 @@ const ExpandingEventCards = ({
               </div>
               <div className="expanding-active-body">
                 <div className="event-card-lifecycle-badges" role="status" aria-label={`Event status: ${badgeLabel}`}>
-                  <span className={`event-card-badge event-card-badge--${variant}`}>
+                  <span className={`event-card-badge event-card-badge--${variantClass}`}>
                     <Icon size={12} strokeWidth={1.8} aria-hidden="true" />
                     {badgeLabel}
                   </span>
@@ -123,7 +128,7 @@ const ExpandingEventCards = ({
                   <div onClick={(e) => e.stopPropagation()}>{renderActions(item)}</div>
                 ) : (
                   !hideDefaultSelect && (
-                    <button type="button" className="btn btn-primary">
+                    <button type="button" className="btn btn-primary btn-compact">
                       {defaultButtonLabel}
                     </button>
                   )

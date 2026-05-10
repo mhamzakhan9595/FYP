@@ -21,6 +21,7 @@ import { motion } from 'framer-motion';
 import { eventsAPI } from '../services/api.js';
 import blockchainService from '../services/blockchain.js';
 import { isFutureDateTime } from '../utils/formValidation.js';
+import { percentInputToBps } from '../utils/royaltyDisplay.js';
 import '../AvailableEvents.css';
 import '../Common.css';
 
@@ -40,7 +41,7 @@ const OrganizerDashboard = () => {
   const [eventForm, setEventForm] = useState({
     name: '', description: '', date: '', venue: '',
     maxTickets: '', ticketPrice: '', maxResalePrice: '',
-    royaltyBps: '500', maxResales: '3',
+    royaltyPercent: '5', maxResales: '3',
   });
 
   useEffect(() => {
@@ -66,6 +67,10 @@ const OrganizerDashboard = () => {
 
       // Step 1: Backend
       setMessage('📝 Registering event in backend...');
+      const royaltyBps = percentInputToBps(eventForm.royaltyPercent);
+      if (!Number.isFinite(royaltyBps)) {
+        throw new Error('Enter a valid resale royalty between 0 and 100%.');
+      }
       const response = await eventsAPI.createEvent({
         name:           eventForm.name,
         description:    eventForm.description,
@@ -74,7 +79,7 @@ const OrganizerDashboard = () => {
         maxTickets:     parseInt(eventForm.maxTickets),
         ticketPrice:    eventForm.ticketPrice,
         maxResalePrice: eventForm.maxResalePrice || '0',
-        royaltyBps:     parseInt(eventForm.royaltyBps),
+        royaltyBps,
         maxResales:     parseInt(eventForm.maxResales),
       });
 
@@ -111,7 +116,7 @@ const OrganizerDashboard = () => {
       setEventForm({
         name: '', description: '', date: '', venue: '',
         maxTickets: '', ticketPrice: '', maxResalePrice: '',
-        royaltyBps: '500', maxResales: '3',
+        royaltyPercent: '5', maxResales: '3',
       });
       setShowCreateForm(false);
 
@@ -282,9 +287,10 @@ const OrganizerDashboard = () => {
                   onChange={handleInputChange} min="0" max="10" />
               </div>
               <div className="form-group">
-                <label>Royalty (%)</label>
-                <input type="number" name="royaltyBps" value={eventForm.royaltyBps}
-                  onChange={handleInputChange} min="0" max="50" step="0.1" />
+                <label>Resale royalty (%)</label>
+                <input type="number" name="royaltyPercent" value={eventForm.royaltyPercent}
+                  onChange={handleInputChange} min="0" max="100" step="0.01" />
+                <small className="helper-text">Converted to basis points for on-chain royalties (5 = 5%).</small>
               </div>
             </div>
 

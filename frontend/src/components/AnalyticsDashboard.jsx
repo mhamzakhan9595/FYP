@@ -202,6 +202,64 @@ const AnalyticsDashboard = () => {
   const roleDistribution = analytics?.charts?.userRoleDistribution || [];
   const ticketDistribution = analytics?.charts?.ticketUsageDistribution || [];
 
+  const isPlatformScope = analytics?.scope === 'platform';
+  const isOrganizerScope = analytics?.scope === 'organizer';
+
+  const platformStatCards = (
+    <>
+      <StatCard title="Total Users" value={stats.totalUsers} icon={Users} tone="primary" helper="Platform accounts" />
+      <StatCard title="Organizers" value={stats.organizers} icon={UserRound} tone="indigo" helper="Role-enabled creators" />
+      <StatCard title="Total Events" value={stats.totalEvents} icon={CalendarClock} tone="sky" helper="Tracked events" />
+      <StatCard title="Approved Events" value={stats.approvedEvents} icon={ShieldCheck} tone="green" helper={`${stats.approvalRate || 0}% approval rate`} />
+      <StatCard title="Pending Events" value={stats.pendingEvents} icon={Activity} tone="amber" helper="Awaiting review" />
+      <StatCard title="Tickets Minted" value={stats.ticketsMinted} icon={Ticket} tone="violet" helper={`${stats.usageRate || 0}% used`} />
+      <StatCard title="Active Listings" value={stats.activeListings} icon={Store} tone="fuchsia" helper="All marketplace listings" />
+      <StatCard
+        title="Estimated Revenue (ETH)"
+        value={stats.estimatedRevenueEth}
+        icon={CircleDollarSign}
+        tone="slate"
+        helper="Sum of active listing prices (platform)"
+        formatValue={formatEth}
+      />
+    </>
+  );
+
+  const organizerStatCards = (
+    <>
+      <StatCard title="Your events" value={stats.totalEvents} icon={CalendarClock} tone="sky" helper="Created with your wallet" />
+      <StatCard title="Approved" value={stats.approvedEvents} icon={ShieldCheck} tone="green" helper={`${stats.approvalRate || 0}% of your submissions`} />
+      <StatCard title="Pending review" value={stats.pendingEvents} icon={Activity} tone="amber" helper="Awaiting platform approval" />
+      <StatCard title="Rejected" value={stats.rejectedEvents} icon={TriangleAlert} tone="slate" helper="Needs changes or resubmit" />
+      <StatCard title="Tickets in your wallet" value={stats.ticketsMinted} icon={Ticket} tone="violet" helper={`${stats.usageRate || 0}% used`} />
+      <StatCard title="Your active listings" value={stats.activeListings} icon={Store} tone="fuchsia" helper="Tickets you are selling" />
+      <StatCard
+        title="Your listing prices (ETH)"
+        value={stats.estimatedRevenueEth}
+        icon={CircleDollarSign}
+        tone="slate"
+        helper="Sum of your listing ask prices"
+        formatValue={formatEth}
+      />
+    </>
+  );
+
+  const userStatCards = (
+    <>
+      <StatCard title="Tickets in your wallet" value={stats.ticketsMinted} icon={Ticket} tone="violet" helper={`${stats.usageRate || 0}% used`} />
+      <StatCard title="Events you hold tickets for" value={stats.totalEvents} icon={CalendarClock} tone="sky" helper="Distinct events" />
+      <StatCard title="Your active listings" value={stats.activeListings} icon={Store} tone="fuchsia" helper="Tickets you are selling" />
+      <StatCard
+        title="Your listing prices (ETH)"
+        value={stats.estimatedRevenueEth}
+        icon={CircleDollarSign}
+        tone="slate"
+        helper="Sum of your listing ask prices"
+        formatValue={formatEth}
+      />
+    </>
+  );
+
   return (
     <div className="analytics-page">
       <div className="analytics-header">
@@ -220,62 +278,65 @@ const AnalyticsDashboard = () => {
       </div>
 
       <div className="analytics-stat-grid">
-        <StatCard title="Total Users" value={stats.totalUsers} icon={Users} tone="primary" helper="Platform accounts" />
-        <StatCard title="Organizers" value={stats.organizers} icon={UserRound} tone="indigo" helper="Role-enabled creators" />
-        <StatCard title="Total Events" value={stats.totalEvents} icon={CalendarClock} tone="sky" helper="Tracked events" />
-        <StatCard title="Approved Events" value={stats.approvedEvents} icon={ShieldCheck} tone="green" helper={`${stats.approvalRate || 0}% approval rate`} />
-        <StatCard title="Pending Events" value={stats.pendingEvents} icon={Activity} tone="amber" helper="Awaiting review" />
-        <StatCard title="Tickets Minted" value={stats.ticketsMinted} icon={Ticket} tone="violet" helper={`${stats.usageRate || 0}% used`} />
-        <StatCard title="Active Listings" value={stats.activeListings} icon={Store} tone="fuchsia" helper="Marketplace live" />
-        <StatCard
-          title="Estimated Revenue (ETH)"
-          value={stats.estimatedRevenueEth}
-          icon={CircleDollarSign}
-          tone="slate"
-          helper="Based on active listing prices"
-          formatValue={formatEth}
-        />
+        {isPlatformScope ? platformStatCards : isOrganizerScope ? organizerStatCards : userStatCards}
       </div>
 
       <div className="analytics-panels-grid">
-        {eventStatusDistribution.length > 0 && <Donut title="Event Status Breakdown" items={eventStatusDistribution} />}
-        {roleDistribution.length > 0 ? (
+        {eventStatusDistribution.length > 0 && (isPlatformScope || isOrganizerScope) && (
+          <Donut title={isPlatformScope ? 'Event Status (platform)' : 'Your event submissions'} items={eventStatusDistribution} />
+        )}
+        {isPlatformScope && roleDistribution.length > 0 ? (
           <HorizontalBars title="User Role Distribution" items={roleDistribution} />
         ) : (
-          <HorizontalBars title="Ticket Usage Summary" items={ticketDistribution} />
+          <HorizontalBars title="Your ticket usage" items={ticketDistribution} />
         )}
-        <HorizontalBars title="Marketplace Activity" items={marketHealth} />
+        <HorizontalBars title={isPlatformScope ? 'Marketplace (platform)' : 'Your marketplace footprint'} items={marketHealth} />
       </div>
 
-      <div className="analytics-trend-row">
-        <div className="analytics-trend-card">
-          <div className="analytics-trend-icon">
-            <TrendingUp size={16} strokeWidth={1.8} aria-hidden="true" />
+      {isPlatformScope ? (
+        <div className="analytics-trend-row">
+          <div className="analytics-trend-card">
+            <div className="analytics-trend-icon">
+              <TrendingUp size={16} strokeWidth={1.8} aria-hidden="true" />
+            </div>
+            <div>
+              <p className="analytics-trend-label">Recent Users (7d)</p>
+              <h4>{formatNumber(stats.recentUsers)}</h4>
+            </div>
           </div>
-          <div>
-            <p className="analytics-trend-label">Recent Users (7d)</p>
-            <h4>{formatNumber(stats.recentUsers)}</h4>
+          <div className="analytics-trend-card">
+            <div className="analytics-trend-icon sky">
+              <ChartNoAxesCombined size={16} strokeWidth={1.8} aria-hidden="true" />
+            </div>
+            <div>
+              <p className="analytics-trend-label">Recent Events (7d)</p>
+              <h4>{formatNumber(stats.recentEvents)}</h4>
+            </div>
+          </div>
+          <div className="analytics-trend-card">
+            <div className="analytics-trend-icon violet">
+              <BarChart3 size={16} strokeWidth={1.8} aria-hidden="true" />
+            </div>
+            <div>
+              <p className="analytics-trend-label">Blocked Users</p>
+              <h4>{formatNumber(stats.blockedUsers)}</h4>
+            </div>
           </div>
         </div>
-        <div className="analytics-trend-card">
-          <div className="analytics-trend-icon sky">
-            <ChartNoAxesCombined size={16} strokeWidth={1.8} aria-hidden="true" />
-          </div>
-          <div>
-            <p className="analytics-trend-label">Recent Events (7d)</p>
-            <h4>{formatNumber(stats.recentEvents)}</h4>
-          </div>
-        </div>
-        <div className="analytics-trend-card">
-          <div className="analytics-trend-icon violet">
-            <BarChart3 size={16} strokeWidth={1.8} aria-hidden="true" />
-          </div>
-          <div>
-            <p className="analytics-trend-label">Blocked Users</p>
-            <h4>{formatNumber(stats.blockedUsers)}</h4>
+      ) : (
+        <div className="analytics-trend-row">
+          <div className="analytics-trend-card">
+            <div className="analytics-trend-icon sky">
+              <ChartNoAxesCombined size={16} strokeWidth={1.8} aria-hidden="true" />
+            </div>
+            <div>
+              <p className="analytics-trend-label">Recent activity window</p>
+              <h4>{formatNumber(stats.recentEvents)}</h4>
+              <small style={{ color: 'var(--text-tertiary)' }}>Your events created in the last 7 days</small>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       <div className="analytics-panel">
         <div className="analytics-panel-header">

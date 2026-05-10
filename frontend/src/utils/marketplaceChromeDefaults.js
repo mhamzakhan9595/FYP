@@ -177,8 +177,8 @@ export function defaultChromeForPath(pathname) {
   if (pathname === '/marketplace/activity') {
     return {
       ...base,
-      title: 'Recent activity',
-      subtitle: 'Latest API listings — confirm on-chain before you buy',
+      title: 'Marketplace Feed',
+      subtitle: 'Live marketplace activity across official inventory and community resale.',
     };
   }
 

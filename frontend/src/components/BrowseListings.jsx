@@ -1554,6 +1554,12 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
                 items={groupedEntries.map(([key, group]) => {
                   const sample = group.items[0] || {};
                   const ms = sample.marketStatus;
+                  const lowestListingPriceEth = group.items.reduce((min, it) => {
+                    const p = Number(it.price);
+                    if (!Number.isFinite(p)) return min;
+                    if (min == null || p < min) return p;
+                    return min;
+                  }, null);
                   const synthetic = {
                     eventId: group.eventId,
                     name: group.eventName,
@@ -1570,6 +1576,7 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
                   return buildExpandingEventCardItem(synthetic, {
                     metricsContext: 'marketplaceListings',
                     listedCount: group.items.length,
+                    lowestListingPriceEth,
                     now: new Date(),
                   });
                 })}

@@ -19,6 +19,8 @@ import '../../Common.css';
 import '../../TicketDesignSystem.css';
 import './MarketplaceHub.css';
 import { enrichListingsWithMarketStatus } from '../../utils/listingMarketStatus.js';
+import { getEventImageUrlFromPayload } from '../../utils/eventCoverArt.js';
+import EventCoverMedia from '../ui/EventCoverMedia.jsx';
 
 async function buildTrendingListings(listingsRaw, eventMap, targetCount = 6) {
   const out = [];
@@ -97,6 +99,14 @@ const MarketplaceHub = () => {
 
   const now = useMemo(() => new Date(), []);
 
+  const eventMapById = useMemo(() => {
+    const m = {};
+    (events || []).forEach((e) => {
+      m[String(e.eventId)] = e;
+    });
+    return m;
+  }, [events]);
+
   const upcomingEvents = useMemo(() => {
     return [...events]
       .filter((e) => new Date(e.date) > now)
@@ -134,6 +144,10 @@ const MarketplaceHub = () => {
     if (p >= -5) return 'At/Fair price';
     return 'Discount';
   };
+
+  const listingCover = (listing) =>
+    getEventImageUrlFromPayload(listing) ||
+    getEventImageUrlFromPayload(eventMapById[String(listing.eventId)] || {});
 
   const renderListingStatusChips = (listing) => {
     const ms = listing.marketStatus;
@@ -198,14 +212,14 @@ const MarketplaceHub = () => {
             </div>
           </div>
           <div className="mp-hub-actions">
-            <button type="button" className="btn btn-primary" onClick={() => navigate('/marketplace/browse')}>
+            <button type="button" className="btn btn-primary btn-compact" onClick={() => navigate('/marketplace/browse')}>
               Browse resale <ArrowRight size={16} strokeWidth={1.8} style={{ marginLeft: 6 }} />
             </button>
-            <button type="button" className="btn btn-outline" onClick={() => navigate('/marketplace/events')}>
+            <button type="button" className="btn btn-outline btn-compact" onClick={() => navigate('/marketplace/events')}>
               Discover events
             </button>
             {user && (
-              <button type="button" className="btn btn-secondary" onClick={() => navigate('/marketplace/sell')}>
+              <button type="button" className="btn btn-secondary btn-compact" onClick={() => navigate('/marketplace/sell')}>
                 Sell tickets
               </button>
             )}
@@ -240,8 +254,8 @@ const MarketplaceHub = () => {
           </button>
           <button type="button" className="mp-action-tile" onClick={() => navigate('/marketplace/activity')}>
             <Zap size={18} strokeWidth={1.8} />
-            Recent activity
-            <span className="desc">Latest listing updates</span>
+            Marketplace Feed
+            <span className="desc">Live pulse across listings</span>
           </button>
           {canSeeAnalytics && (
             <button type="button" className="mp-action-tile" onClick={() => navigate('/analytics')}>
@@ -256,7 +270,7 @@ const MarketplaceHub = () => {
       <section className="mp-section">
         <div className="mp-section-head">
           <h3><Sparkles size={18} strokeWidth={1.8} /> Featured events</h3>
-          <button type="button" className="btn btn-outline" onClick={() => navigate('/marketplace/events')}>
+          <button type="button" className="btn btn-outline btn-compact" onClick={() => navigate('/marketplace/events')}>
             View all
           </button>
         </div>
@@ -276,10 +290,18 @@ const MarketplaceHub = () => {
               const d = new Date(event.date);
               return (
                 <article key={event.eventId} className="mp-event-card">
-                  <div className="mp-event-banner">
-                    <h4 title={event.name}>{event.name}</h4>
+                  <div className="mp-event-media" aria-hidden="true">
+                    <EventCoverMedia
+                      imageUrl={getEventImageUrlFromPayload(event)}
+                      eventId={event.eventId}
+                      eventName={event.name}
+                      alt=""
+                    />
                   </div>
                   <div className="mp-event-body">
+                    <h4 className="mp-event-title" title={event.name}>
+                      {event.name}
+                    </h4>
                     {event.description && (
                       <p className="mp-event-description" title={event.description}>
                         {event.description}
@@ -298,16 +320,14 @@ const MarketplaceHub = () => {
                     <div className="mp-event-actions">
                       <button
                         type="button"
-                        className="btn btn-primary"
-                        style={{ fontSize: '0.8rem' }}
+                        className="btn btn-primary btn-compact"
                         onClick={() => navigate(`/marketplace/browse?eventId=${event.eventId}`)}
                       >
                         Browse tickets
                       </button>
                       <button
                         type="button"
-                        className="btn btn-outline"
-                        style={{ fontSize: '0.8rem' }}
+                        className="btn btn-outline btn-compact"
                         onClick={() => navigate(`/marketplace/event/${event.eventId}`)}
                       >
                         Event page
@@ -324,7 +344,7 @@ const MarketplaceHub = () => {
       <section className="mp-section">
         <div className="mp-section-head">
           <h3><TrendingUp size={18} strokeWidth={1.8} /> Trending resale</h3>
-          <button type="button" className="btn btn-outline" onClick={() => navigate('/marketplace/browse')}>
+          <button type="button" className="btn btn-outline btn-compact" onClick={() => navigate('/marketplace/browse')}>
             Open resale
           </button>
         </div>
@@ -346,8 +366,13 @@ const MarketplaceHub = () => {
                     key={listing.tokenId}
                     className={`mp-ticket-row${listing.marketStatus && !listing.marketStatus.canBuy ? ' mp-ticket-row--stale' : ''}`}
                   >
-                    <div className="mp-ticket-thumb" title="Event-first">
-                      {listing.eventName ? listing.eventName.slice(0, 28) : 'Ticket listing'}
+                    <div className="mp-ticket-media" title={listing.eventName || 'Listing'}>
+                      <EventCoverMedia
+                        imageUrl={listingCover(listing)}
+                        eventId={listing.eventId}
+                        eventName={listing.eventName}
+                        alt=""
+                      />
                     </div>
                     <div className="mp-ticket-main">
                       <p className="mp-ticket-title">{listing.eventName || `Event #${listing.eventId ?? '—'}`}</p>
@@ -365,7 +390,11 @@ const MarketplaceHub = () => {
                     <div className="mp-ticket-price">
                       <span className="eth">{formatEth(listing.price)} ETH</span>
                       <span className="badge">Official Seller</span>
-                      <button type="button" className="btn btn-primary" style={{ marginTop: 8, display: 'block', width: '100%' }} onClick={() => goToListing(listing, 'official')}>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-compact mp-ticket-cta"
+                        onClick={() => goToListing(listing, 'official')}
+                      >
                         View listing
                       </button>
                     </div>
@@ -383,8 +412,13 @@ const MarketplaceHub = () => {
                     key={listing.tokenId}
                     className={`mp-ticket-row${listing.marketStatus && !listing.marketStatus.canBuy ? ' mp-ticket-row--stale' : ''}`}
                   >
-                    <div className="mp-ticket-thumb" title="Event-first">
-                      {listing.eventName ? listing.eventName.slice(0, 28) : 'Ticket listing'}
+                    <div className="mp-ticket-media" title={listing.eventName || 'Listing'}>
+                      <EventCoverMedia
+                        imageUrl={listingCover(listing)}
+                        eventId={listing.eventId}
+                        eventName={listing.eventName}
+                        alt=""
+                      />
                     </div>
                     <div className="mp-ticket-main">
                       <p className="mp-ticket-title">{listing.eventName || `Event #${listing.eventId ?? '—'}`}</p>
@@ -413,7 +447,11 @@ const MarketplaceHub = () => {
                     <div className="mp-ticket-price">
                       <span className="eth">{formatEth(listing.price)} ETH</span>
                       <span className="badge">Resale</span>
-                      <button type="button" className="btn btn-primary" style={{ marginTop: 8, display: 'block', width: '100%' }} onClick={() => goToListing(listing, 'resale')}>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-compact mp-ticket-cta"
+                        onClick={() => goToListing(listing, 'resale')}
+                      >
                         View listing
                       </button>
                     </div>
@@ -438,6 +476,14 @@ const MarketplaceHub = () => {
                 const d = new Date(event.date);
                 return (
                   <li key={event.eventId} className="mp-upcoming-item">
+                    <div className="mp-upcoming-thumb">
+                      <EventCoverMedia
+                        imageUrl={getEventImageUrlFromPayload(event)}
+                        eventId={event.eventId}
+                        eventName={event.name}
+                        alt=""
+                      />
+                    </div>
                     <div className="mp-upcoming-main">
                       <p className="mp-upcoming-title" title={event.name}>{event.name}</p>
                       <p className="mp-upcoming-meta">
@@ -448,7 +494,7 @@ const MarketplaceHub = () => {
                     <div className="mp-upcoming-actions">
                       <button
                         type="button"
-                        className="btn btn-outline"
+                        className="btn btn-outline btn-compact"
                         onClick={() => navigate(`/marketplace/browse?eventId=${event.eventId}`)}
                       >
                         Shop

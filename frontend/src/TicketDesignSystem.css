@@ -288,7 +288,60 @@ html[data-theme="dark"] .ticket-ui .ticket-price-value {
 }
 
 .ticket-ui .btn {
-  border-radius: 0.75rem;
+  border-radius: var(--radius-lg);
+  font-family: inherit;
+}
+
+/* Card / hub CTAs — token gradient + glass outlines (avoids flat legacy button look) */
+.ticket-ui .btn.btn-primary {
+  background: var(--gradient-primary);
+  color: var(--text-on-gradient);
+  border: 1px solid transparent;
+  box-shadow: var(--shadow-xs), 0 0 20px -10px color-mix(in srgb, var(--primary) 45%, transparent);
+}
+
+.ticket-ui .btn.btn-primary:hover:not(:disabled) {
+  filter: brightness(1.05);
+  box-shadow: var(--shadow-md), var(--shadow-glow-primary);
+}
+
+.ticket-ui .btn.btn-secondary {
+  background: var(--surface-primary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-medium);
+}
+
+.ticket-ui .btn.btn-secondary:hover:not(:disabled) {
+  background: var(--surface-secondary);
+  border-color: var(--primary-400);
+  color: var(--primary-600);
+}
+
+.ticket-ui .btn.btn-outline {
+  background: color-mix(in srgb, var(--surface-primary) 72%, transparent);
+  color: var(--text-primary);
+  border: 1px solid var(--border-medium);
+}
+
+.ticket-ui .btn.btn-outline:hover:not(:disabled) {
+  border-color: var(--primary-400);
+  background: var(--primary-50);
+  color: var(--primary-700);
+}
+
+html[data-theme='dark'] .ticket-ui .btn.btn-outline {
+  background: color-mix(in srgb, var(--surface-secondary) 55%, transparent);
+  color: var(--text-primary);
+}
+
+html[data-theme='dark'] .ticket-ui .btn.btn-outline:hover:not(:disabled) {
+  background: var(--primary-100);
+  border-color: var(--primary-300);
+  color: var(--primary-200);
+}
+
+.ticket-ui .btn.btn-compact {
+  border-radius: var(--radius-md);
 }
 
 .ticket-ui .sell-ticket-card .price-input label,

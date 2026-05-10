@@ -61,8 +61,13 @@ export const buildEventFormErrors = (form) => {
   if (form.maxResalePrice && !isValidEthLikePrice(form.maxResalePrice, { allowZero: true })) {
     errors.maxResalePrice = 'Max resale price must be a valid non-negative value.';
   }
-  if (!isNonNegativeNumber(form.royaltyBps) || Number(form.royaltyBps) > 10000) {
-    errors.royaltyBps = 'Royalty must be between 0 and 10000 bps.';
+  if (
+    form.royaltyPercent === '' ||
+    form.royaltyPercent == null ||
+    !isNonNegativeNumber(form.royaltyPercent) ||
+    Number(form.royaltyPercent) > 100
+  ) {
+    errors.royaltyPercent = 'Resale royalty must be between 0 and 100%.';
   }
   if (!isPositiveInteger(form.maxResales) || Number(form.maxResales) > 100) {
     errors.maxResales = 'Max resales must be between 1 and 100.';

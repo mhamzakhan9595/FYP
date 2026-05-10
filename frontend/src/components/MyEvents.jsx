@@ -44,6 +44,7 @@ import {
   TicketCheck,
   MoreHorizontal,
   LayoutList,
+  Banknote,
 } from 'lucide-react';
 import '../AvailableEvents.css';
 import '../Common.css';
@@ -55,9 +56,13 @@ import ResalePathCard from './ui/ResalePathCard';
 import { WorkspaceHeader } from './ui/AppPageHeader';
 import {
   buildExpandingEventCardItem,
+  computeEventLifecycleVariant,
   eventIsCancelled,
+  eventInCollectiblePhase,
   eventPassesDiscoverFilter,
 } from '../utils/eventCardPresentation.js';
+import { canMintForEventSchedule } from '../utils/formValidation.js';
+import { resaleRoyaltySummaryLine } from '../utils/royaltyDisplay.js';
 
 const MyEvents = ({
   mode = 'all', // all | chooser | upcoming | past
@@ -77,7 +82,7 @@ const MyEvents = ({
   const [search,      setSearch]      = useState('');
   const [opsByEventId, setOpsByEventId] = useState({});
   const [stats, setStats] = useState({
-    total: 0, upcoming: 0, past: 0, active: 0, totalTickets: 0, revenue: '0',
+    total: 0, upcoming: 0, past: 0, active: 0, totalTickets: 0,
   });
   const [realBalance, setRealBalance] = useState('');
   const scopedEventId = searchParams.get('eventId');
@@ -149,11 +154,7 @@ const MyEvents = ({
       const upcoming     = myEvents.filter(e => new Date(e.date) > now).length;
       const past         = myEvents.filter(e => new Date(e.date) <= now).length;
       const totalTickets = myEvents.reduce((s, e) => s + parseInt(e.maxTickets || 0), 0);
-      const revenue      = myEvents.reduce((s, e) => {
-        return s + parseFloat(e.ticketPrice || 0) * parseInt(e.maxTickets || 0);
-      }, 0).toFixed(2);
-
-      setStats({ total: myEvents.length, upcoming, past, active: upcoming, totalTickets, revenue });
+      setStats({ total: myEvents.length, upcoming, past, active: upcoming, totalTickets });
     } catch (err) {
       console.error('fetchEvents error:', err);
       setError('Failed to load your events. Please try again.');
@@ -197,8 +198,12 @@ const MyEvents = ({
         if (eventDate > now) return false;
         if (!matchesSearch) return false;
         if (segmentFilter === 'cancelled') return eventIsCancelled(event);
-        if (segmentFilter === 'live') return !eventIsCancelled(event) && event.isActive !== false;
-        if (segmentFilter === 'ended') return !eventIsCancelled(event) && event.isActive === false;
+        if (segmentFilter === 'ongoing' || segmentFilter === 'live') {
+          return !eventIsCancelled(event) && !eventInCollectiblePhase(event);
+        }
+        if (segmentFilter === 'ended') {
+          return !eventIsCancelled(event) && eventInCollectiblePhase(event);
+        }
         return true;
       }
 
@@ -210,7 +215,7 @@ const MyEvents = ({
           case 'active':
             if (eventIsCancelled(event)) return false;
             if (event.status !== 'approved') return false;
-            return eventDate > now || (eventDate <= now && event.isActive !== false);
+            return eventDate > now || !eventInCollectiblePhase(event);
           case 'cancelled':
             return eventIsCancelled(event);
           case 'past':
@@ -218,19 +223,15 @@ const MyEvents = ({
           case 'draft':
             return event.status === 'pending' || event.status === 'rejected';
           case 'collectible':
-            return (
-              !eventIsCancelled(event) &&
-              (event.chainLifecycle === 'ended' ||
-                (eventDate <= now && event.isActive === false))
-            );
+            return !eventIsCancelled(event) && eventInCollectiblePhase(event);
           default:
             return true;
         }
       }
 
       const effectiveFilter = filter;
-      if (effectiveFilter === 'live') {
-        return matchesSearch && eventPassesDiscoverFilter(event, 'live', now);
+      if (effectiveFilter === 'live' || effectiveFilter === 'ongoing') {
+        return matchesSearch && eventPassesDiscoverFilter(event, 'ongoing', now);
       }
       if (effectiveFilter === 'cancelled') {
         return matchesSearch && eventIsCancelled(event);
@@ -305,16 +306,30 @@ const MyEvents = ({
   }, [scopedEventId, loading, displayedEvents.length]);
 
   const myEventsBasePath = '/organizer/events';
-  const highPremiumShare = 0;
+
+  const opsAggregate = useMemo(() => {
+    let minted = 0;
+    let listings = 0;
+    let refundsPending = 0;
+    Object.values(opsByEventId).forEach((o) => {
+      if (!o) return;
+      minted += Number(o.ticketsIndexed) || 0;
+      listings += Number(o.activeListings) || 0;
+      refundsPending += Number(o.refundSummary?.counts?.pending) || 0;
+    });
+    return { minted, listings, refundsPending };
+  }, [opsByEventId]);
 
   const handleCopySnapshot = async () => {
     try {
-      const text = `My Events Intelligence
-All Events: ${stats.total}
-Upcoming/Ongoing: ${stats.upcoming}
+      const text = `Organizer workspace snapshot
+Events: ${stats.total}
+Upcoming / ongoing: ${stats.upcoming}
 Past: ${stats.past}
-Total Tickets: ${stats.totalTickets}
-Potential Revenue: ${stats.revenue} ETH`;
+Configured capacity (max tickets): ${stats.totalTickets}
+Tickets indexed (minted): ${opsAggregate.minted}
+Active resale listings: ${opsAggregate.listings}
+Pending refund requests: ${opsAggregate.refundsPending}`;
       await navigator.clipboard.writeText(text);
     } catch {
       // ignore silently
@@ -343,7 +358,7 @@ Potential Revenue: ${stats.revenue} ETH`;
         eyebrow="Organizer workspace"
         icon={CalendarDays}
         title="My Events"
-        subtitle="Manage timelines, capacity, and minting — without the noise."
+        subtitle="Event operations: capacity, minting, listings, refunds, and resale terms — in one workspace."
         actions={
           <button type="button" className="btn btn-outline" onClick={() => navigate('/organizer')}>
             <Briefcase size={16} strokeWidth={1.8} aria-hidden="true" />
@@ -357,10 +372,10 @@ Potential Revenue: ${stats.revenue} ETH`;
       <div className="resale-discovery-panel card" style={{ marginBottom: 14 }}>
         <div className="resale-discovery-head">
           <div>
-            <h3>{mode === 'all' ? 'Organizer overview' : 'Resale Discovery Intelligence'}</h3>
+            <h3>{mode === 'all' ? 'Operations overview' : 'Resale Discovery Intelligence'}</h3>
             <p>
               {mode === 'all'
-                ? 'All of your events in one grid — filter lifecycle, then jump to minting, resale, or refunds.'
+                ? 'Counts refresh with your grid; minted, listings, and refund queue update as event data loads.'
                 : mode === 'past'
                   ? 'Past organizer events and archived distribution scope.'
                   : mode === 'upcoming'
@@ -377,29 +392,39 @@ Potential Revenue: ${stats.revenue} ETH`;
         </div>
         <div className="resale-discovery-grid">
           <div className="resale-discovery-card">
-            <p>All Events</p>
+            <p>All events</p>
             <strong>{stats.total}</strong>
-            <span>Events created by your organizer wallet</span>
+            <span>Submitted under your organizer wallet</span>
           </div>
           <div className="resale-discovery-card">
-            <p>Upcoming / Ongoing</p>
+            <p>Upcoming / ongoing</p>
             <strong>{stats.upcoming}</strong>
-            <span>Events available for active operations</span>
+            <span>Active operations window</span>
           </div>
           <div className="resale-discovery-card">
-            <p>Past Events</p>
+            <p>Past</p>
             <strong>{stats.past}</strong>
-            <span>Completed event history</span>
+            <span>Completed or archived runs</span>
           </div>
           <div className="resale-discovery-card">
-            <p>Total Tickets</p>
+            <p>Configured capacity</p>
             <strong>{stats.totalTickets}</strong>
-            <span>Total configured ticket capacity</span>
+            <span>Sum of max tickets across events</span>
           </div>
-          <div className="resale-discovery-card warning">
-            <p>Potential Revenue</p>
-            <strong>{stats.revenue} ETH</strong>
-            <span>{highPremiumShare.toFixed(1)}% high-premium share</span>
+          <div className="resale-discovery-card">
+            <p>Tickets minted</p>
+            <strong>{opsAggregate.minted}</strong>
+            <span>Indexed supply (updates as ops load)</span>
+          </div>
+          <div className="resale-discovery-card">
+            <p>Active listings</p>
+            <strong>{opsAggregate.listings}</strong>
+            <span>Your tickets listed on the marketplace</span>
+          </div>
+          <div className={`resale-discovery-card${opsAggregate.refundsPending ? ' warning' : ''}`}>
+            <p>Refund requests</p>
+            <strong>{opsAggregate.refundsPending}</strong>
+            <span>Pending holder requests across events</span>
           </div>
         </div>
         <div className="resale-benchmark-actions">
@@ -488,7 +513,7 @@ Potential Revenue: ${stats.revenue} ETH`;
                 {mode === 'past' &&
                   [
                     { id: 'all', label: 'All' },
-                    { id: 'live', label: 'Live' },
+                    { id: 'ongoing', label: 'Ongoing' },
                     { id: 'ended', label: 'Ended' },
                     { id: 'cancelled', label: 'Cancelled' },
                   ].map((chip) => (
@@ -683,19 +708,76 @@ Potential Revenue: ${stats.revenue} ETH`;
                       if (pend) bits.push(`${pend} refund requests`);
                       if (bits.length) ticketLine = `${ticketLine} · ${bits.join(' · ')}`;
                     }
+                    const royaltyLine = resaleRoyaltySummaryLine(event.royaltyBps);
+                    if (royaltyLine) ticketLine = `${ticketLine} · ${royaltyLine}`;
                     return { ...base, ticketLine, extraBadges: extra };
                   })}
                   onSelect={() => {}}
                   hideDefaultSelect
                   renderActions={(item) => {
                     const selected = displayedEvents.find((e) => String(e.eventId) === String(item.eventId));
-                    const isPast = selected ? new Date(selected.date) <= new Date() : false;
+                    const now = new Date();
+                    const variant = selected
+                      ? computeEventLifecycleVariant(selected, { now })
+                      : 'upcoming';
+                    const cancelled = Boolean(selected && eventIsCancelled(selected));
+                    const draft = Boolean(
+                      selected &&
+                        (selected.status === 'pending' || selected.status === 'rejected')
+                    );
+                    const mintEligible = Boolean(
+                      selected &&
+                        selected.status === 'approved' &&
+                        !cancelled &&
+                        canMintForEventSchedule(selected.date)
+                    );
+
+                    let primaryLabel = 'Mint tickets';
+                    let primaryDisabled = true;
+                    let primaryTitle = '';
+                    if (!selected) {
+                      primaryTitle = 'Select an event from your list.';
+                    } else if (cancelled) {
+                      primaryLabel = 'Event cancelled';
+                      primaryTitle =
+                        'This event is cancelled. Open refunds and holder messaging to coordinate with ticket holders.';
+                    } else if (draft) {
+                      primaryLabel = 'Draft';
+                      primaryTitle =
+                        selected.status === 'pending'
+                          ? 'Pending admin approval — minting is not available until the event is approved.'
+                          : 'This event is not published — minting is not available.';
+                    } else if (variant === 'collectible' || variant === 'refunded') {
+                      primaryLabel = 'Archive only';
+                      primaryTitle =
+                        'Primary minting is closed for this event. Operational tools remain in the menu below.';
+                    } else if (mintEligible) {
+                      primaryDisabled = false;
+                    } else {
+                      primaryLabel = 'Event ended';
+                      primaryTitle =
+                        "This event's scheduled time has passed — minting is disabled (same as the mint form).";
+                    }
+
+                    const hideSellPaths = cancelled;
+
+                    const refundsItem = (
+                      <button
+                        type="button"
+                        className="btn btn-outline organizer-event-card-actions__menu-item"
+                        role="menuitem"
+                        onClick={() => navigate(`/organizer?tab=refunds&eventId=${item.eventId}`)}
+                      >
+                        Refunds &amp; holder messages
+                      </button>
+                    );
+
                     return (
                       <div className="organizer-event-card-actions">
                         <div className="organizer-event-card-actions__primary">
                           <button
                             type="button"
-                            className="btn btn-outline"
+                            className="btn btn-outline btn-compact"
                             onClick={() => navigate(`/marketplace/event/${item.eventId}`)}
                           >
                             <span className="btn-icon"><Eye size={14} strokeWidth={1.8} aria-hidden="true" /></span>
@@ -703,22 +785,29 @@ Potential Revenue: ${stats.revenue} ETH`;
                           </button>
                           <button
                             type="button"
-                            className="btn btn-primary"
-                            disabled={isPast}
+                            className="btn btn-primary btn-compact"
+                            disabled={primaryDisabled}
+                            title={primaryTitle || undefined}
                             onClick={() => navigate(`/organizer?tab=mint&eventId=${item.eventId}`)}
                           >
                             <span className="btn-icon"><Ticket size={14} strokeWidth={1.8} aria-hidden="true" /></span>
-                            Mint tickets
+                            {primaryLabel}
                           </button>
                           <details className="organizer-event-card-actions__more">
                             <summary
-                              className="btn btn-outline organizer-event-card-actions__more-trigger"
+                              className="btn btn-outline btn-compact organizer-event-card-actions__more-trigger"
                               aria-label={`More actions for event ${item.eventId}`}
                             >
                               <MoreHorizontal size={16} strokeWidth={1.8} aria-hidden="true" />
                               <span className="organizer-event-card-actions__more-label">More</span>
                             </summary>
                             <div className="organizer-event-card-actions__menu" role="menu">
+                              {cancelled && (
+                                <>
+                                  {refundsItem}
+                                  <div className="organizer-event-card-actions__menu-divider" aria-hidden="true" />
+                                </>
+                              )}
                               <button
                                 type="button"
                                 className="btn btn-secondary organizer-event-card-actions__menu-item"
@@ -730,24 +819,28 @@ Potential Revenue: ${stats.revenue} ETH`;
                                 </span>
                                 View tickets
                               </button>
-                              <button
-                                type="button"
-                                className="btn btn-secondary organizer-event-card-actions__menu-item"
-                                role="menuitem"
-                                onClick={() => goSellTicketsForEvent(item.eventId)}
-                              >
-                                <span className="btn-icon"><Tag size={14} strokeWidth={1.8} aria-hidden="true" /></span>
-                                Sell tickets
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-secondary organizer-event-card-actions__menu-item"
-                                role="menuitem"
-                                onClick={() => navigate(`/marketplace/my-listings/event/${item.eventId}`)}
-                              >
-                                <span className="btn-icon"><LayoutList size={14} strokeWidth={1.8} aria-hidden="true" /></span>
-                                Delist inventory
-                              </button>
+                              {!hideSellPaths && (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="btn btn-secondary organizer-event-card-actions__menu-item"
+                                    role="menuitem"
+                                    onClick={() => goSellTicketsForEvent(item.eventId)}
+                                  >
+                                    <span className="btn-icon"><Tag size={14} strokeWidth={1.8} aria-hidden="true" /></span>
+                                    Sell tickets
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn btn-secondary organizer-event-card-actions__menu-item"
+                                    role="menuitem"
+                                    onClick={() => navigate(`/marketplace/my-listings/event/${item.eventId}`)}
+                                  >
+                                    <span className="btn-icon"><LayoutList size={14} strokeWidth={1.8} aria-hidden="true" /></span>
+                                    Delist inventory
+                                  </button>
+                                </>
+                              )}
                               <div className="organizer-event-card-actions__menu-divider" aria-hidden="true" />
                               <button
                                 type="button"
@@ -758,14 +851,7 @@ Potential Revenue: ${stats.revenue} ETH`;
                                 <span className="btn-icon"><BarChart3 size={14} strokeWidth={1.8} aria-hidden="true" /></span>
                                 Analytics
                               </button>
-                              <button
-                                type="button"
-                                className="btn btn-outline organizer-event-card-actions__menu-item"
-                                role="menuitem"
-                                onClick={() => navigate(`/organizer?tab=refunds&eventId=${item.eventId}`)}
-                              >
-                                Refunds &amp; holder messages
-                              </button>
+                              {!cancelled && refundsItem}
                               <button
                                 type="button"
                                 className="btn btn-outline organizer-event-card-actions__menu-item"
@@ -791,13 +877,15 @@ Potential Revenue: ${stats.revenue} ETH`;
 
       {/* Quick Actions */}
       <div className="quick-actions card">
-        <h3>Quick Actions</h3>
+        <h3>Quick actions</h3>
         <div className="actions-grid">
           {[
-            { path: '/organizer', icon: Sparkles, label: 'Create New Event' },
-            { path: '/organizer?tab=mint', icon: Ticket, label: 'Mint Tickets' },
-            { path: '/marketplace', icon: Store, label: 'View Marketplace' },
-            { path: '/dashboard', icon: BarChart3, label: 'Main Dashboard' },
+            { path: '/organizer', icon: Sparkles, label: 'Organizer hub' },
+            { path: '/organizer?tab=mint', icon: Ticket, label: 'Mint tickets' },
+            { path: '/marketplace/my-listings', icon: LayoutList, label: 'My listings' },
+            { path: '/organizer?tab=refunds', icon: Banknote, label: 'Refunds & holders' },
+            { path: '/analytics', icon: BarChart3, label: 'Analytics' },
+            { path: '/marketplace', icon: Store, label: 'Marketplace' },
           ].map(link => (
             <button key={link.path} className="btn btn-secondary" onClick={() => navigate(link.path)}>
               <span className="action-icon"><link.icon size={16} strokeWidth={1.8} aria-hidden="true" /></span>

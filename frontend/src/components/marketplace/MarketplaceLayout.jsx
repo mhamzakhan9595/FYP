@@ -6,7 +6,7 @@ import {
   CalendarDays,
   Tag,
   ListOrdered,
-  Activity,
+  Radio,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import './MarketplaceLayout.css';
@@ -27,7 +27,7 @@ const nav = [
   },
   { to: '/marketplace/sell', end: false, label: 'Sell Tickets', icon: Tag },
   { to: '/marketplace/my-listings', end: false, label: 'My listings', icon: ListOrdered },
-  { to: '/marketplace/activity', end: false, label: 'Activity', icon: Activity },
+  { to: '/marketplace/activity', end: false, label: 'Marketplace Feed', icon: Radio },
 ];
 
 /**
