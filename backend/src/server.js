@@ -147,7 +147,9 @@ const rl = (windowMs, max, msg) => rateLimit({
     //     skip: () => process.env.NODE_ENV === 'test',
     // });
 
-    app.use('/api/auth', rl(15 * 60 * 1000, process.env.NODE_ENV === 'production' ? 5 : 30, 'Too many auth requests'), authRoutes);
+    // Auth: do not rate-limit /auth/me (session refresh) together with login — that caused
+    // false 429s in dev. Login limits are applied on challenge/verify in routes/auth.js.
+    app.use('/api/auth', authRoutes);
     app.use('/api/admin', rl(60 * 1000, 200, 'Too many admin requests'), adminRoutes);
     app.use('/api/events', rl(60 * 1000, 100, 'Too many requests'), eventRoutes);
     app.use('/api/tickets', rl(60 * 1000, 100, 'Too many requests'), ticketRoutes);

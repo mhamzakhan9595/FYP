@@ -55,7 +55,7 @@ import {
 import { txBannerMessage, readableError, formatTxSnippet } from '../utils/feedback.js';
 
 const SellTickets = ({
-  mode = 'chooser', // chooser | upcoming | past | event
+  mode = 'all', // all | chooser | upcoming | past | event
 } = {}) => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -95,8 +95,10 @@ const SellTickets = ({
   const [eventNameMap, setEventNameMap] = useState({});
   const [eventDetailsMap, setEventDetailsMap] = useState({});
   const [selectedEventKey, setSelectedEventKey] = useState('');
+  const [sellTimelineSegment, setSellTimelineSegment] = useState('all');
   const isEventMode = mode === 'event' && Boolean(routeEventId);
   const isChooserMode = mode === 'chooser';
+  const isUnifiedHub = mode === 'all';
   const isMarketplaceRoute = location.pathname.startsWith('/marketplace');
   const { mergeChrome } = useMarketplaceChrome();
 
@@ -110,7 +112,9 @@ const SellTickets = ({
     } else if (isEventMode) {
       title = `Sell tickets · ${eventNameMap[String(routeEventId)] || `Event #${routeEventId}`}`;
       subtitle = 'List and manage resale for this event';
-      backFallback = sellBackFromNav || '/marketplace/sell/upcoming';
+      backFallback = sellBackFromNav || '/marketplace/sell';
+    } else if (mode === 'all') {
+      subtitle = 'Unified inventory — narrow by timeline, then open an event to list.';
     } else if (mode === 'upcoming') {
       title = 'Sell tickets · Upcoming';
       subtitle = 'Active and upcoming events';
@@ -122,7 +126,11 @@ const SellTickets = ({
     }
 
     return { title, subtitle, backFallback, showBack: Boolean(isEventMode) };
-  }, [isChooserMode, isEventMode, mode, routeEventId, eventNameMap, sellBackFromNav]);
+  }, [isChooserMode, isEventMode, isUnifiedHub, mode, routeEventId, eventNameMap, sellBackFromNav]);
+
+  useEffect(() => {
+    setSellTimelineSegment('all');
+  }, [mode, routeEventId]);
 
   useEffect(() => {
     if (!isMarketplaceRoute) return;
@@ -526,68 +534,88 @@ const SellTickets = ({
     return `${ticket.maxResalePrice} ETH max`;
   };
 
+  /** Tickets in the current page scope; useCallback so derived lists stay referentially stable between renders. */
+  const ticketMatchesDiscoveryScope = useCallback(
+    (ticket) => {
+      const now = new Date();
+      if (isEventMode) return String(ticket.eventId) === String(routeEventId);
+      if (mode === 'upcoming') {
+        const ev = eventDetailsMap[String(ticket.eventId)];
+        if (!ev?.date) return true;
+        return new Date(ev.date) > now;
+      }
+      if (mode === 'past') {
+        const ev = eventDetailsMap[String(ticket.eventId)];
+        if (!ev?.date) return false;
+        return new Date(ev.date) <= now;
+      }
+      if (mode === 'all') {
+        if (sellTimelineSegment === 'all') return true;
+        const ev = eventDetailsMap[String(ticket.eventId)];
+        if (sellTimelineSegment === 'upcoming') {
+          if (!ev?.date) return true;
+          return new Date(ev.date) > now;
+        }
+        if (sellTimelineSegment === 'past') {
+          if (!ev?.date) return false;
+          return new Date(ev.date) <= now;
+        }
+      }
+      return true;
+    },
+    [isEventMode, routeEventId, mode, sellTimelineSegment, eventDetailsMap]
+  );
+
+  const filteredTickets = useMemo(
+    () =>
+      tickets.filter((ticket) => {
+        if (filter === 'available') return !ticket.isUsed && !ticket.isListed;
+        if (filter === 'listed') return ticket.isListed;
+        if (filter === 'used') return ticket.isUsed;
+        return true;
+      }),
+    [tickets, filter]
+  );
+
+  const scopedTickets = useMemo(
+    () => tickets.filter(ticketMatchesDiscoveryScope),
+    [tickets, ticketMatchesDiscoveryScope]
+  );
+
+  const timelineTickets = useMemo(
+    () => filteredTickets.filter(ticketMatchesDiscoveryScope),
+    [filteredTickets, ticketMatchesDiscoveryScope]
+  );
+
   const now = new Date();
 
-  /** Tickets in the current page scope (chooser / upcoming / past / single event), ignoring list filter tabs. */
-  const ticketMatchesDiscoveryScope = (ticket) => {
-    if (isEventMode) return String(ticket.eventId) === String(routeEventId);
-    if (mode === 'upcoming') {
-      const ev = eventDetailsMap[String(ticket.eventId)];
-      if (!ev?.date) return true;
-      return new Date(ev.date) > now;
-    }
-    if (mode === 'past') {
-      const ev = eventDetailsMap[String(ticket.eventId)];
-      if (!ev?.date) return false;
-      return new Date(ev.date) <= now;
-    }
-    return true;
-  };
-
-  const scopedTickets = tickets.filter(ticketMatchesDiscoveryScope);
-
-  const filteredTickets = tickets.filter(ticket => {
-    if (filter === 'available') return !ticket.isUsed && !ticket.isListed;
-    if (filter === 'listed') return ticket.isListed;
-    if (filter === 'used') return ticket.isUsed;
-    return true; // 'all'
-  });
-
-  const timelineTickets = filteredTickets.filter((ticket) => {
-    if (isEventMode) {
-      return String(ticket.eventId) === String(routeEventId);
-    }
-    if (mode === 'upcoming') {
-      const ev = eventDetailsMap[String(ticket.eventId)];
-      if (!ev?.date) return true;
-      return new Date(ev.date) > now;
-    }
-    if (mode === 'past') {
-      const ev = eventDetailsMap[String(ticket.eventId)];
-      if (!ev?.date) return false;
-      return new Date(ev.date) <= now;
-    }
-    return true;
-  });
-
-  const groupedTickets = timelineTickets.reduce((acc, ticket) => {
-    const name = eventNameMap[String(ticket.eventId)] || ticket.eventName || `Event #${ticket.eventId}`;
-    const key = `${ticket.eventId ?? 'unknown'}::${name}`;
-    const details = eventDetailsMap[String(ticket.eventId)] || {};
-    if (!acc[key]) {
-      acc[key] = {
-        eventId: ticket.eventId,
-        eventName: name,
-        eventVenue: details.venue || null,
-        eventDate: details.date || null,
-        items: [],
-      };
-    }
-    acc[key].items.push(ticket);
-    return acc;
-  }, {});
+  const groupedTickets = useMemo(
+    () =>
+      timelineTickets.reduce((acc, ticket) => {
+        const name = eventNameMap[String(ticket.eventId)] || ticket.eventName || `Event #${ticket.eventId}`;
+        const key = `${ticket.eventId ?? 'unknown'}::${name}`;
+        const details = eventDetailsMap[String(ticket.eventId)] || {};
+        if (!acc[key]) {
+          acc[key] = {
+            eventId: ticket.eventId,
+            eventName: name,
+            eventVenue: details.venue || null,
+            eventDate: details.date || null,
+            items: [],
+          };
+        }
+        acc[key].items.push(ticket);
+        return acc;
+      }, {}),
+    [timelineTickets, eventNameMap, eventDetailsMap]
+  );
   const groupedEntries = Object.entries(groupedTickets);
   const selectedGroup = groupedEntries.find(([key]) => key === selectedEventKey)?.[1] || null;
+
+  const ticketsToShow = useMemo(() => {
+    if (!isEventMode && !selectedGroup) return [];
+    return isEventMode ? timelineTickets : selectedGroup.items;
+  }, [isEventMode, selectedGroup, timelineTickets]);
 
   useEffect(() => {
     if (!groupedEntries.length) {
@@ -598,13 +626,6 @@ const SellTickets = ({
       setSelectedEventKey('');
     }
   }, [selectedEventKey, groupedEntries.length, filter]);
-
-  const ticketsToShow =
-    isEventMode || selectedGroup
-      ? isEventMode
-        ? timelineTickets
-        : selectedGroup.items
-      : [];
 
   const listedInView = useMemo(
     () => ticketsToShow.filter((t) => t.isListed && !t.isUsed),
@@ -628,7 +649,11 @@ const SellTickets = ({
   }, [filter]);
 
   useEffect(() => {
-    setListedBulkSelectedIds((prev) => prev.filter((id) => listedBulkEligibleIds.has(id)));
+    setListedBulkSelectedIds((prev) => {
+      const next = prev.filter((id) => listedBulkEligibleIds.has(id));
+      if (next.length === prev.length && next.every((id, i) => id === prev[i])) return prev;
+      return next;
+    });
   }, [listedBulkEligibleIds]);
 
   const toggleListedBulkToken = (tokenId) => {
@@ -637,8 +662,12 @@ const SellTickets = ({
     );
   };
 
-  const listableInView = ticketsToShow.filter(
-    (t) => !t.isUsed && !t.isListed && !ticketLifecycleBlocksSecondaryMarketActions(t)
+  const listableInView = useMemo(
+    () =>
+      ticketsToShow.filter(
+        (t) => !t.isUsed && !t.isListed && !ticketLifecycleBlocksSecondaryMarketActions(t)
+      ),
+    [ticketsToShow]
   );
 
   const listableIdsKey = listableInView
@@ -652,7 +681,11 @@ const SellTickets = ({
       ? listableIdsKey.split(',').map((n) => parseInt(n, 10)).filter((n) => !Number.isNaN(n))
       : [];
     const allowed = new Set(ids);
-    setBulkSelectedTokenIds((prev) => prev.filter((id) => allowed.has(id)));
+    setBulkSelectedTokenIds((prev) => {
+      const next = prev.filter((id) => allowed.has(id));
+      if (next.length === prev.length && next.every((id, i) => id === prev[i])) return prev;
+      return next;
+    });
   }, [listableIdsKey]);
 
   const toggleBulkToken = (tokenId) => {
@@ -897,29 +930,37 @@ const SellTickets = ({
           thirdHint: 'Tickets tied to upcoming events',
           thirdValue: timelineStats.upcoming,
         }
-      : isEventMode
+      : isUnifiedHub
         ? {
-            titleNote: `Event #${routeEventId}`,
-            description: 'Counts for this event only.',
-            thirdLabel: 'Used',
-            thirdHint: 'Tickets already redeemed or scanned',
-            thirdValue: discoveryStats.used,
+            titleNote: 'Unified sell hub',
+            description: 'All resale inventory in one place — narrow by timeline, then open an event.',
+            thirdLabel: 'Past tickets',
+            thirdHint: 'Completed-event inventory',
+            thirdValue: timelineStats.past,
           }
-        : mode === 'upcoming'
+        : isEventMode
           ? {
-              titleNote: 'Ongoing & upcoming events only',
-              description: 'Inventory for events that have not started yet.',
+              titleNote: `Event #${routeEventId}`,
+              description: 'Counts for this event only.',
               thirdLabel: 'Used',
-              thirdHint: 'Among tickets for upcoming events',
+              thirdHint: 'Tickets already redeemed or scanned',
               thirdValue: discoveryStats.used,
             }
-          : {
-              titleNote: 'Past events only',
-              description: 'Inventory for events that have already occurred.',
-              thirdLabel: 'Used',
-              thirdHint: 'Among tickets for past events',
-              thirdValue: discoveryStats.used,
-            };
+          : mode === 'upcoming'
+            ? {
+                titleNote: 'Ongoing & upcoming events only',
+                description: 'Inventory for events that have not started yet.',
+                thirdLabel: 'Used',
+                thirdHint: 'Among tickets for upcoming events',
+                thirdValue: discoveryStats.used,
+              }
+            : {
+                titleNote: 'Past events only',
+                description: 'Inventory for events that have already occurred.',
+                thirdLabel: 'Used',
+                thirdHint: 'Among tickets for past events',
+                thirdValue: discoveryStats.used,
+              };
 
   if (loading && tickets.length === 0) {
     return (
@@ -1078,7 +1119,16 @@ const SellTickets = ({
           {
             icon: <Clock3 size={13} strokeWidth={1.8} aria-hidden="true" />,
             label: 'View mode',
-            value: mode === 'chooser' ? 'All owned tickets' : mode === 'upcoming' ? 'Upcoming' : mode === 'past' ? 'Past' : 'Event',
+            value:
+              mode === 'chooser'
+                ? 'Classic picker'
+                : mode === 'all'
+                  ? 'Unified'
+                  : mode === 'upcoming'
+                    ? 'Upcoming'
+                    : mode === 'past'
+                      ? 'Past'
+                      : 'Event',
             meta: 'Counts update with your current sell scope.',
           },
         ]}
@@ -1121,9 +1171,41 @@ const SellTickets = ({
               onClick={() => navigate('/marketplace/sell/past')}
             />
           </div>
+          <div style={{ marginTop: 14 }}>
+            <button type="button" className="btn btn-outline" onClick={() => navigate('/marketplace/sell')}>
+              Open unified sell hub
+            </button>
+          </div>
         </div>
       ) : (
       <>
+          {isUnifiedHub && (
+            <div className="filter-tabs card" style={{ marginTop: 14 }}>
+              <div className="tabs" style={{ flexWrap: 'wrap', gap: 8 }}>
+                {[
+                  { id: 'all', label: 'All timelines' },
+                  { id: 'upcoming', label: 'Upcoming / ongoing' },
+                  { id: 'past', label: 'Past / archive' },
+                ].map((chip) => (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    className={`tab-btn ${sellTimelineSegment === chip.id ? 'active' : ''}`}
+                    onClick={() => setSellTimelineSegment(chip.id)}
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className="tab-btn"
+                  onClick={() => navigate('/marketplace/sell/timeline')}
+                >
+                  Classic timeline
+                </button>
+              </div>
+            </div>
+          )}
           <div className="filter-tabs card">
             <div className="tabs">
               <button 

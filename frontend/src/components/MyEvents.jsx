@@ -23,7 +23,7 @@
 //       the public events page.
 // ============================================================
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -32,7 +32,6 @@ import blockchainService from '../services/blockchain.js';
 import {
   Briefcase,
   CalendarDays,
-  Clock3,
   Ticket,
   RefreshCw,
   Search,
@@ -43,6 +42,8 @@ import {
   Wallet,
   Tag,
   TicketCheck,
+  MoreHorizontal,
+  LayoutList,
 } from 'lucide-react';
 import '../AvailableEvents.css';
 import '../Common.css';
@@ -59,7 +60,7 @@ import {
 } from '../utils/eventCardPresentation.js';
 
 const MyEvents = ({
-  mode = 'chooser', // chooser | upcoming | past | all
+  mode = 'all', // all | chooser | upcoming | past
 } = {}) => {
   const { user } = useAuth();
   const navigate  = useNavigate();
@@ -71,7 +72,10 @@ const MyEvents = ({
   const [error,       setError]       = useState('');
   const [filter,      setFilter]      = useState('all');
   const [segmentFilter, setSegmentFilter] = useState('all');
+  const [hubFilter, setHubFilter] = useState('all');
+  const [sortOrder, setSortOrder] = useState('default');
   const [search,      setSearch]      = useState('');
+  const [opsByEventId, setOpsByEventId] = useState({});
   const [stats, setStats] = useState({
     total: 0, upcoming: 0, past: 0, active: 0, totalTickets: 0, revenue: '0',
   });
@@ -100,7 +104,39 @@ const MyEvents = ({
 
   useEffect(() => {
     setSegmentFilter('all');
+    setHubFilter('all');
+    setSortOrder('default');
   }, [mode, scopedEventId]);
+
+  useEffect(() => {
+    if (!events.length) {
+      setOpsByEventId({});
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const results = await Promise.all(
+        events.map(async (e) => {
+          try {
+            const r = await eventsAPI.getEventOps(e.eventId);
+            return [String(e.eventId), r.ops];
+          } catch {
+            return [String(e.eventId), null];
+          }
+        })
+      );
+      if (!cancelled) {
+        const next = {};
+        results.forEach(([id, ops]) => {
+          if (ops) next[id] = ops;
+        });
+        setOpsByEventId(next);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [events]);
 
   const fetchEvents = async () => {
     try {
@@ -132,54 +168,95 @@ const MyEvents = ({
       hour: '2-digit', minute: '2-digit',
     });
 
-  const filteredEvents = events.filter((event) => {
-    const eventDate = new Date(event.date);
+  const filteredEvents = useMemo(() => {
     const now = new Date();
+    return events.filter((event) => {
+      const eventDate = new Date(event.date);
 
-    const matchesSearch =
-      search === '' ||
-      (event.name && event.name.toLowerCase().includes(search.toLowerCase())) ||
-      (event.description && event.description.toLowerCase().includes(search.toLowerCase())) ||
-      (event.venue && event.venue.toLowerCase().includes(search.toLowerCase()));
+      const matchesSearch =
+        search === '' ||
+        (event.name && event.name.toLowerCase().includes(search.toLowerCase())) ||
+        (event.description && event.description.toLowerCase().includes(search.toLowerCase())) ||
+        (event.venue && event.venue.toLowerCase().includes(search.toLowerCase()));
 
-    if (scopedEventId) {
-      if (String(event.eventId) !== String(scopedEventId)) return false;
-      if (mode === 'upcoming') return eventDate > now;
-      if (mode === 'past') return eventDate <= now;
-      return true;
-    }
+      if (scopedEventId) {
+        if (String(event.eventId) !== String(scopedEventId)) return false;
+        if (mode === 'upcoming') return eventDate > now;
+        if (mode === 'past') return eventDate <= now;
+        return true;
+      }
 
-    if (mode === 'upcoming') {
-      if (eventDate <= now) return false;
-      if (!matchesSearch) return false;
-      if (segmentFilter === 'cancelled') return eventIsCancelled(event);
-      if (segmentFilter === 'active') return !eventIsCancelled(event);
-      return true;
-    }
-    if (mode === 'past') {
-      if (eventDate > now) return false;
-      if (!matchesSearch) return false;
-      if (segmentFilter === 'cancelled') return eventIsCancelled(event);
-      if (segmentFilter === 'live') return !eventIsCancelled(event) && event.isActive !== false;
-      if (segmentFilter === 'ended') return !eventIsCancelled(event) && event.isActive === false;
-      return true;
-    }
+      if (mode === 'upcoming') {
+        if (eventDate <= now) return false;
+        if (!matchesSearch) return false;
+        if (segmentFilter === 'cancelled') return eventIsCancelled(event);
+        if (segmentFilter === 'active') return !eventIsCancelled(event);
+        return true;
+      }
+      if (mode === 'past') {
+        if (eventDate > now) return false;
+        if (!matchesSearch) return false;
+        if (segmentFilter === 'cancelled') return eventIsCancelled(event);
+        if (segmentFilter === 'live') return !eventIsCancelled(event) && event.isActive !== false;
+        if (segmentFilter === 'ended') return !eventIsCancelled(event) && event.isActive === false;
+        return true;
+      }
 
-    const effectiveFilter = filter;
-    if (effectiveFilter === 'live') {
-      return matchesSearch && eventPassesDiscoverFilter(event, 'live', now);
-    }
-    if (effectiveFilter === 'cancelled') {
-      return matchesSearch && eventIsCancelled(event);
-    }
-    if (effectiveFilter === 'ended') {
-      return matchesSearch && eventPassesDiscoverFilter(event, 'past', now);
-    }
-    if (effectiveFilter === 'upcoming') return eventDate > now && matchesSearch;
-    if (effectiveFilter === 'past') return eventDate <= now && matchesSearch;
-    if (effectiveFilter === 'active') return event.isActive && matchesSearch;
-    return matchesSearch;
-  });
+      if (mode === 'all') {
+        if (!matchesSearch) return false;
+        switch (hubFilter) {
+          case 'all':
+            return true;
+          case 'active':
+            if (eventIsCancelled(event)) return false;
+            if (event.status !== 'approved') return false;
+            return eventDate > now || (eventDate <= now && event.isActive !== false);
+          case 'cancelled':
+            return eventIsCancelled(event);
+          case 'past':
+            return !eventIsCancelled(event) && eventDate <= now;
+          case 'draft':
+            return event.status === 'pending' || event.status === 'rejected';
+          case 'collectible':
+            return (
+              !eventIsCancelled(event) &&
+              (event.chainLifecycle === 'ended' ||
+                (eventDate <= now && event.isActive === false))
+            );
+          default:
+            return true;
+        }
+      }
+
+      const effectiveFilter = filter;
+      if (effectiveFilter === 'live') {
+        return matchesSearch && eventPassesDiscoverFilter(event, 'live', now);
+      }
+      if (effectiveFilter === 'cancelled') {
+        return matchesSearch && eventIsCancelled(event);
+      }
+      if (effectiveFilter === 'ended') {
+        return matchesSearch && eventPassesDiscoverFilter(event, 'past', now);
+      }
+      if (effectiveFilter === 'upcoming') return eventDate > now && matchesSearch;
+      if (effectiveFilter === 'past') return eventDate <= now && matchesSearch;
+      if (effectiveFilter === 'active') return event.isActive && matchesSearch;
+      return matchesSearch;
+    });
+  }, [events, search, scopedEventId, mode, segmentFilter, hubFilter, filter]);
+
+  const displayedEvents = useMemo(() => {
+    const arr = [...filteredEvents];
+    if (mode !== 'all') return arr;
+    const meta = (e) => ({
+      created: e.createdAt ? new Date(e.createdAt).getTime() : Number(e.eventId) || 0,
+      date: e.date ? new Date(e.date).getTime() : 0,
+    });
+    if (sortOrder === 'new') arr.sort((a, b) => meta(b).created - meta(a).created);
+    else if (sortOrder === 'old') arr.sort((a, b) => meta(a).created - meta(b).created);
+    else arr.sort((a, b) => meta(a).date - meta(b).date);
+    return arr;
+  }, [filteredEvents, mode, sortOrder]);
 
   const scopedEventMatch = scopedEventId
     ? events.find((e) => String(e.eventId) === String(scopedEventId))
@@ -192,7 +269,11 @@ const MyEvents = ({
       (mode === 'past' && new Date(scopedEventMatch.date) > nowForScope));
 
   const marketplaceSellBack =
-    mode === 'past' ? '/marketplace/sell/past' : '/marketplace/sell/upcoming';
+    mode === 'past'
+      ? '/marketplace/sell/past'
+      : mode === 'upcoming'
+        ? '/marketplace/sell/upcoming'
+        : '/marketplace/sell';
 
   const goSellTicketsForEvent = (eventId) => {
     navigate(`/marketplace/sell/event/${eventId}`, {
@@ -219,16 +300,9 @@ const MyEvents = ({
 
   useEffect(() => {
     if (!scopedEventId || loading) return;
-    if (filteredEvents.length === 0) return;
+    if (displayedEvents.length === 0) return;
     scopedEventRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [scopedEventId, loading, filteredEvents.length]);
-
-  const getEventStatus = (event) => {
-    const eventDate = new Date(event.date);
-    const now       = new Date();
-    if (eventDate > now) return { label: 'Upcoming', class: 'upcoming' };
-    return { label: 'Past', class: 'past' };
-  };
+  }, [scopedEventId, loading, displayedEvents.length]);
 
   const myEventsBasePath = '/organizer/events';
   const highPremiumShare = 0;
@@ -283,13 +357,15 @@ Potential Revenue: ${stats.revenue} ETH`;
       <div className="resale-discovery-panel card" style={{ marginBottom: 14 }}>
         <div className="resale-discovery-head">
           <div>
-            <h3>Resale Discovery Intelligence</h3>
+            <h3>{mode === 'all' ? 'Organizer overview' : 'Resale Discovery Intelligence'}</h3>
             <p>
-              {mode === 'past'
-                ? 'Past organizer events and archived distribution scope.'
-                : mode === 'upcoming'
-                  ? 'Upcoming organizer events ready for minting and discovery.'
-                  : 'Organizer event intelligence and marketplace readiness.'}
+              {mode === 'all'
+                ? 'All of your events in one grid — filter lifecycle, then jump to minting, resale, or refunds.'
+                : mode === 'past'
+                  ? 'Past organizer events and archived distribution scope.'
+                  : mode === 'upcoming'
+                    ? 'Upcoming organizer events ready for minting and discovery.'
+                    : 'Organizer event intelligence and marketplace readiness.'}
             </p>
           </div>
           {realBalance && (
@@ -354,25 +430,42 @@ Potential Revenue: ${stats.revenue} ETH`;
             </div>
 
             {mode === 'all' && (
-              <div className="filter-tabs">
+              <div className="filter-tabs" style={{ flexWrap: 'wrap', gap: 8 }}>
                 {[
                   { id: 'all', label: 'All' },
-                  { id: 'upcoming', label: 'Upcoming' },
-                  { id: 'past', label: 'Past' },
-                  { id: 'live', label: 'Live' },
-                  { id: 'ended', label: 'Ended' },
+                  { id: 'active', label: 'Active' },
                   { id: 'cancelled', label: 'Cancelled' },
-                  { id: 'active', label: 'Active flag' },
+                  { id: 'past', label: 'Past' },
+                  { id: 'draft', label: 'Draft' },
+                  { id: 'collectible', label: 'Collectible' },
                 ].map((tab) => (
                   <button
                     key={tab.id}
                     type="button"
-                    className={`tab-btn ${filter === tab.id ? 'active' : ''}`}
-                    onClick={() => setFilter(tab.id)}
+                    className={`tab-btn ${hubFilter === tab.id ? 'active' : ''}`}
+                    onClick={() => setHubFilter(tab.id)}
                   >
                     {tab.label}
                   </button>
                 ))}
+                <span style={{ width: '100%', height: 0, flexBasis: '100%' }} aria-hidden />
+                {[
+                  { id: 'default', label: 'Sort · Default' },
+                  { id: 'new', label: 'New' },
+                  { id: 'old', label: 'Old' },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    className={`tab-btn ${sortOrder === tab.id ? 'active' : ''}`}
+                    onClick={() => setSortOrder(tab.id)}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+                <button type="button" className="tab-btn" onClick={() => navigate('/organizer/events/timeline')}>
+                  Classic timeline
+                </button>
               </div>
             )}
             {(mode === 'upcoming' || mode === 'past') && !scopedEventId && (
@@ -459,10 +552,15 @@ Potential Revenue: ${stats.revenue} ETH`;
               onClick={() => navigate('/organizer/events/past')}
             />
           </div>
+          <div style={{ marginTop: 14 }}>
+            <button type="button" className="btn btn-outline" onClick={() => navigate('/organizer/events')}>
+              Open unified event list
+            </button>
+          </div>
         </div>
       ) : (
         <div className="organizer-events-section">
-          {scopedEventId && filteredEvents.length > 0 && (
+          {scopedEventId && displayedEvents.length > 0 && (
             <div ref={scopedEventRef} className="card" style={{ marginBottom: 12, border: '1px solid var(--primary-300)' }}>
               <strong style={{ color: 'var(--primary-dark)' }}>Focused event</strong>
               <p style={{ margin: '6px 0 0', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
@@ -497,14 +595,14 @@ Potential Revenue: ${stats.revenue} ETH`;
           <div className="section-header">
             <h3>
               {mode === 'upcoming' ? 'My Upcoming / Ongoing Events' : mode === 'past' ? 'My Past Events' : 'My Events'}
-              <span className="badge">{filteredEvents.length}</span>
+              <span className="badge">{displayedEvents.length}</span>
             </h3>
             <button className="btn btn-outline" onClick={fetchEvents}>
               <span className="btn-icon"><RefreshCw size={14} strokeWidth={1.8} aria-hidden="true" /></span> Refresh
             </button>
           </div>
 
-          {filteredEvents.length === 0 ? (
+          {displayedEvents.length === 0 ? (
             <div className="empty-state card">
               <div className="empty-icon">{search ? <Search size={34} strokeWidth={1.8} aria-hidden="true" /> : <CalendarDays size={34} strokeWidth={1.8} aria-hidden="true" />}</div>
               <p className="empty-title">
@@ -556,69 +654,131 @@ Potential Revenue: ${stats.revenue} ETH`;
           ) : (
             <div>
               <p className="ticket-ui-hint">
-                Use the buttons on each event card to open public details, view your ticket inventory, list for resale, or jump to minting.
+                Primary actions stay on the card; open <strong>More</strong> for tickets, resale, listings cleanup, refunds, and hub tools.
               </p>
               <div style={{ marginBottom: '1rem' }}>
                 <ExpandingEventCards
-                  items={filteredEvents.map((event) => {
+                  items={displayedEvents.map((event) => {
+                    const ops = opsByEventId[String(event.eventId)];
+                    const minted =
+                      ops?.ticketsIndexed != null
+                        ? ops.ticketsIndexed
+                        : event.chain?.ticketsMinted != null
+                          ? event.chain.ticketsMinted
+                          : undefined;
                     const base = buildExpandingEventCardItem(event, {
                       metricsContext: 'organizer',
                       now: new Date(),
+                      mintedCount: minted,
                     });
                     const extra =
                       event.status && event.status !== 'approved'
                         ? [{ key: `st-${event.eventId}`, label: String(event.status) }]
                         : undefined;
-                    return { ...base, extraBadges: extra };
+                    let ticketLine = base.ticketLine;
+                    if (ops) {
+                      const bits = [];
+                      if (Number.isFinite(ops.activeListings)) bits.push(`${ops.activeListings} active listings`);
+                      const pend = ops.refundSummary?.counts?.pending;
+                      if (pend) bits.push(`${pend} refund requests`);
+                      if (bits.length) ticketLine = `${ticketLine} · ${bits.join(' · ')}`;
+                    }
+                    return { ...base, ticketLine, extraBadges: extra };
                   })}
                   onSelect={() => {}}
                   hideDefaultSelect
                   renderActions={(item) => {
-                    const selected = filteredEvents.find((e) => String(e.eventId) === String(item.eventId));
+                    const selected = displayedEvents.find((e) => String(e.eventId) === String(item.eventId));
                     const isPast = selected ? new Date(selected.date) <= new Date() : false;
                     return (
-                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                        <button
-                          type="button"
-                          className="btn btn-outline"
-                          onClick={() => navigate(`/marketplace/event/${item.eventId}`)}
-                        >
-                          <span className="btn-icon"><Eye size={14} strokeWidth={1.8} aria-hidden="true" /></span> Description
-                        </button>
-                        {(mode === 'upcoming' || mode === 'past') && (
-                          <>
-                            <button
-                              type="button"
-                              className="btn btn-secondary"
-                              onClick={() => goViewMyTicketsForEvent(item.eventId)}
-                            >
-                              <span className="btn-icon">
-                                <TicketCheck size={14} strokeWidth={1.8} aria-hidden="true" />
-                              </span>{' '}
-                              My tickets
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-secondary"
-                              onClick={() => goSellTicketsForEvent(item.eventId)}
-                            >
-                              <span className="btn-icon"><Tag size={14} strokeWidth={1.8} aria-hidden="true" /></span> Sell tickets
-                            </button>
-                          </>
-                        )}
-                        {isPast ? (
-                          <button type="button" className="btn btn-secondary" disabled>
-                            <span className="btn-icon"><Clock3 size={14} strokeWidth={1.8} aria-hidden="true" /></span> Minting Closed
+                      <div className="organizer-event-card-actions">
+                        <div className="organizer-event-card-actions__primary">
+                          <button
+                            type="button"
+                            className="btn btn-outline"
+                            onClick={() => navigate(`/marketplace/event/${item.eventId}`)}
+                          >
+                            <span className="btn-icon"><Eye size={14} strokeWidth={1.8} aria-hidden="true" /></span>
+                            View details
                           </button>
-                        ) : (
                           <button
                             type="button"
                             className="btn btn-primary"
+                            disabled={isPast}
                             onClick={() => navigate(`/organizer?tab=mint&eventId=${item.eventId}`)}
                           >
-                            <span className="btn-icon"><Ticket size={14} strokeWidth={1.8} aria-hidden="true" /></span> Mint Tickets
+                            <span className="btn-icon"><Ticket size={14} strokeWidth={1.8} aria-hidden="true" /></span>
+                            Mint tickets
                           </button>
-                        )}
+                          <details className="organizer-event-card-actions__more">
+                            <summary
+                              className="btn btn-outline organizer-event-card-actions__more-trigger"
+                              aria-label={`More actions for event ${item.eventId}`}
+                            >
+                              <MoreHorizontal size={16} strokeWidth={1.8} aria-hidden="true" />
+                              <span className="organizer-event-card-actions__more-label">More</span>
+                            </summary>
+                            <div className="organizer-event-card-actions__menu" role="menu">
+                              <button
+                                type="button"
+                                className="btn btn-secondary organizer-event-card-actions__menu-item"
+                                role="menuitem"
+                                onClick={() => goViewMyTicketsForEvent(item.eventId)}
+                              >
+                                <span className="btn-icon">
+                                  <TicketCheck size={14} strokeWidth={1.8} aria-hidden="true" />
+                                </span>
+                                View tickets
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-secondary organizer-event-card-actions__menu-item"
+                                role="menuitem"
+                                onClick={() => goSellTicketsForEvent(item.eventId)}
+                              >
+                                <span className="btn-icon"><Tag size={14} strokeWidth={1.8} aria-hidden="true" /></span>
+                                Sell tickets
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-secondary organizer-event-card-actions__menu-item"
+                                role="menuitem"
+                                onClick={() => navigate(`/marketplace/my-listings/event/${item.eventId}`)}
+                              >
+                                <span className="btn-icon"><LayoutList size={14} strokeWidth={1.8} aria-hidden="true" /></span>
+                                Delist inventory
+                              </button>
+                              <div className="organizer-event-card-actions__menu-divider" aria-hidden="true" />
+                              <button
+                                type="button"
+                                className="btn btn-outline organizer-event-card-actions__menu-item"
+                                role="menuitem"
+                                onClick={() => navigate('/analytics')}
+                              >
+                                <span className="btn-icon"><BarChart3 size={14} strokeWidth={1.8} aria-hidden="true" /></span>
+                                Analytics
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-outline organizer-event-card-actions__menu-item"
+                                role="menuitem"
+                                onClick={() => navigate(`/organizer?tab=refunds&eventId=${item.eventId}`)}
+                              >
+                                Refunds &amp; holder messages
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-outline organizer-event-card-actions__menu-item"
+                                role="menuitem"
+                                onClick={() =>
+                                  navigate(`/organizer?tab=myevents&highlightEventId=${item.eventId}`)
+                                }
+                              >
+                                Validators &amp; hub
+                              </button>
+                            </div>
+                          </details>
+                        </div>
                       </div>
                     );
                   }}

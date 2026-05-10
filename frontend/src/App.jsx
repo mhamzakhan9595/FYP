@@ -82,6 +82,11 @@ function App() {
 
               <Route path="/tickets" element={
                 <MainLayout isSidebarCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar}>
+                  <MyTickets mode="all" />
+                </MainLayout>
+              } />
+              <Route path="/tickets/timeline" element={
+                <MainLayout isSidebarCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar}>
                   <MyTickets mode="chooser" />
                 </MainLayout>
               } />
@@ -163,7 +168,8 @@ function App() {
                   />
                 } />
                 <Route path="event/:eventId" element={<EventDetailPage />} />
-                <Route path="sell" element={<SellTickets mode="chooser" />} />
+                <Route path="sell" element={<SellTickets mode="all" />} />
+                <Route path="sell/timeline" element={<SellTickets mode="chooser" />} />
                 <Route path="sell/upcoming" element={<SellTickets mode="upcoming" />} />
                 <Route path="sell/past" element={<SellTickets mode="past" />} />
                 <Route path="sell/event/:eventId" element={<SellTickets mode="event" />} />
@@ -188,6 +194,13 @@ function App() {
               } />
 
               <Route path="/organizer/events" element={
+                <MainLayout isSidebarCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar}>
+                  <RoleRoute allowedRoles={['organizer', 'admin']}>
+                    <MyEvents mode="all" />
+                  </RoleRoute>
+                </MainLayout>
+              } />
+              <Route path="/organizer/events/timeline" element={
                 <MainLayout isSidebarCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar}>
                   <RoleRoute allowedRoles={['organizer', 'admin']}>
                     <MyEvents mode="chooser" />

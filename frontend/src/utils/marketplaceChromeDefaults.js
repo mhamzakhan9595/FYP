@@ -82,7 +82,17 @@ export function defaultChromeForPath(pathname) {
     return {
       ...base,
       title: 'Sell tickets',
-      subtitle: 'Choose timeline, then list inventory',
+      subtitle: 'Unified inventory — filter timeline, then list',
+    };
+  }
+
+  if (pathname === '/marketplace/sell/timeline') {
+    return {
+      ...base,
+      title: 'Sell tickets · Timeline',
+      subtitle: 'Classic upcoming vs past picker',
+      backFallback: '/marketplace/sell',
+      showBack: true,
     };
   }
 
@@ -111,7 +121,7 @@ export function defaultChromeForPath(pathname) {
       ...base,
       title: 'Sell tickets',
       subtitle: 'Event-scoped listing',
-      backFallback: '/marketplace/sell/upcoming',
+      backFallback: '/marketplace/sell',
       showBack: true,
     };
   }
