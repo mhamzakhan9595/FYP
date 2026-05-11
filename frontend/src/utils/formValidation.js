@@ -1,3 +1,5 @@
+import { EVENT_CATEGORY_IDS, VISUAL_MOOD_IDS } from '../constants/eventIdentity.js';
+
 const ETH_DECIMALS = 6;
 
 export const trimCollapseSpaces = (value = '') => value.replace(/\s+/g, ' ').trim();
@@ -47,7 +49,26 @@ export const buildEventFormErrors = (form) => {
 
   if (!description) errors.description = 'Description is required.';
   else if (description.length < 20) errors.description = 'Description must be at least 20 characters.';
-  else if (description.length > 1000) errors.description = 'Description must be 1000 characters or fewer.';
+  else if (description.length > 5000) errors.description = 'Description must be 5000 characters or fewer.';
+
+  if (!form.category) errors.category = 'Please choose an event category.';
+  else if (!EVENT_CATEGORY_IDS.includes(String(form.category).trim())) {
+    errors.category = 'Choose a valid category from the list.';
+  }
+
+  const mood = form.visualMood == null ? '' : String(form.visualMood).trim();
+  if (mood && !VISUAL_MOOD_IDS.includes(mood)) {
+    errors.visualMood = 'Choose a valid visual mood or leave it on Auto.';
+  }
+
+  const cover = trimCollapseSpaces(form.coverImageUrl || '');
+  if (cover) {
+    if (!/^https:\/\//i.test(cover)) {
+      errors.coverImageUrl = 'Cover image must be an https:// link (or leave blank).';
+    } else if (cover.length > 2000) {
+      errors.coverImageUrl = 'URL is too long (max 2000 characters).';
+    }
+  }
 
   if (!venue) errors.venue = 'Venue is required.';
   else if (venue.length < 2) errors.venue = 'Venue must be at least 2 characters.';

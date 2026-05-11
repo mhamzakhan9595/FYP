@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Share2, Copy, BarChart3, ShieldCheck, Users, Sparkles, TrendingUp } from 'lucide-react';
+import { Share2, Copy, BarChart3, Sparkles, TrendingUp } from 'lucide-react';
 import MarketplaceInsightsPanel from './MarketplaceInsightsPanel';
 
 /**
@@ -26,9 +26,9 @@ const ResaleBenchmarkCard = ({
 
   return (
     <MarketplaceInsightsPanel
-      title="Resale Discovery Intelligence"
-      subtitle="Live marketplace pricing and distribution intelligence."
-      badgeText="Pricing intelligence"
+      title="Market Snapshot"
+      subtitle="Current pricing and inventory mix for this browse view."
+      badgeText="Live pricing snapshot"
       headerRight={
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           {showScopeSelect ? (
@@ -109,28 +109,16 @@ const ResaleBenchmarkCard = ({
       }}
       miniCards={[
         {
-          icon: <ShieldCheck size={13} strokeWidth={1.8} aria-hidden="true" />,
-          label: 'Primary Listings',
-          value: discoveryStats.official,
-          meta: 'Official organizer/admin inventory',
-        },
-        {
-          icon: <Users size={13} strokeWidth={1.8} aria-hidden="true" />,
-          label: 'Community Resale',
-          value: discoveryStats.resale,
-          meta: 'Secondary peer-to-peer listings',
-        },
-        {
           icon: <Sparkles size={13} strokeWidth={1.8} aria-hidden="true" />,
-          label: 'Fair/At Base',
+          label: 'Fair / at base',
           value: discoveryStats.fairOrBelow,
-          meta: 'At fair premium threshold (<=30%)',
+          meta: '≤30% premium vs base — official vs resale split is in the summary row.',
         },
         {
           icon: <TrendingUp size={13} strokeWidth={1.8} aria-hidden="true" />,
-          label: 'High Premium',
+          label: 'High premium',
           value: discoveryStats.highPremium,
-          meta: 'Listings above +30% base price',
+          meta: '>30% above base — use filters to inspect individual listings.',
         },
       ]}
       footerLeft={

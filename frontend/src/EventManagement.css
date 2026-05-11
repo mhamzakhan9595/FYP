@@ -1650,3 +1650,33 @@ html[data-theme="light"] .mint-register-callout {
   font-weight: 700;
   color: inherit;
 }
+
+/* Create event — progressive visual identity */
+.organizer-event-details {
+  margin: 1rem 0 1.25rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--border-medium) 85%, transparent);
+  background: color-mix(in srgb, var(--surface-secondary) 88%, transparent);
+}
+
+.organizer-event-details__summary {
+  cursor: pointer;
+  font-weight: 650;
+  font-size: 0.92rem;
+  color: var(--text-primary);
+  list-style: none;
+}
+
+.organizer-event-details__summary::-webkit-details-marker {
+  display: none;
+}
+
+.organizer-form-section-title {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}

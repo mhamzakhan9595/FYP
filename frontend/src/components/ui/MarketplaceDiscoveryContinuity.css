@@ -1,0 +1,40 @@
+.mp-discovery-continuity {
+  margin-top: 0.5rem;
+  margin-bottom: 0.25rem;
+  border-radius: 16px;
+  border: 1px solid var(--border-light);
+  background: linear-gradient(125deg, color-mix(in srgb, var(--surface-secondary) 88%, var(--primary-50)), var(--surface-primary));
+  box-shadow: var(--shadow-xs, 0 1px 3px rgba(15, 23, 42, 0.06));
+}
+
+.mp-discovery-continuity__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 1.25rem;
+  padding: 1.1rem 1.15rem;
+}
+
+.mp-discovery-continuity__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.mp-discovery-continuity__sub {
+  margin: 0.35rem 0 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  max-width: 36rem;
+}
+
+.mp-discovery-continuity__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+}

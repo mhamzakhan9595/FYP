@@ -167,17 +167,21 @@ export function buildExpandingEventCardItem(event, opts) {
   const listedCount = Number(opts?.listedCount || 0);
   const scarcitySeats = Number(event?.maxTickets || 0);
   const category = inferEventCategory(event);
-  const excitementBadge = isSoon
-    ? { key: 'soon', label: 'Selling soon' }
+  const visualMood = typeof event?.visualMood === 'string' ? event.visualMood.trim() : '';
+  const excitementPhrase = isSoon
+    ? 'Selling soon'
     : listedCount >= 8
-      ? { key: 'trending', label: 'Trending now' }
+      ? 'Trending listings'
       : scarcitySeats > 0 && scarcitySeats <= 120
-        ? { key: 'limited', label: 'Limited seats' }
+        ? 'Limited capacity'
         : null;
-  const categoryBadge =
-    category && category !== 'general'
-      ? { key: 'category', label: category.charAt(0).toUpperCase() + category.slice(1) }
-      : null;
+
+  const baseAtmosphere =
+    listedCount > 0
+      ? `${listedCount} active market listing${listedCount === 1 ? '' : 's'}`
+      : isSoon
+        ? 'Upcoming drop window'
+        : 'Event destination';
 
   return {
     id: String(event.eventId ?? event.id),
@@ -191,13 +195,9 @@ export function buildExpandingEventCardItem(event, opts) {
     lifecycleIcon: meta.icon,
     ticketLine,
     category,
-    atmosphericLine:
-      listedCount > 0
-        ? `${listedCount} active market listing${listedCount === 1 ? '' : 's'}`
-        : isSoon
-          ? 'Upcoming drop window'
-          : 'Event destination',
-    extraBadges: [excitementBadge, categoryBadge].filter(Boolean),
+    visualMood,
+    atmosphericLine: [baseAtmosphere, excitementPhrase].filter(Boolean).join(' · '),
+    extraBadges: [],
     coverImageUrl: getEventImageUrlFromPayload(event),
   };
 }

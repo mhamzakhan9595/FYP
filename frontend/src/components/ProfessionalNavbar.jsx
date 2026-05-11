@@ -32,8 +32,8 @@ const ProfessionalNavbar = () => {
   }, []);
 
   const navItems = [
-    { id: 'dashboard', label: 'Home', icon: BarChart3, path: '/dashboard', roles: ['user', 'organizer', 'admin'] },
-    { id: 'browse-events', label: 'Browse events', icon: CalendarRange, path: '/marketplace/events', roles: ['user', 'organizer', 'admin'] },
+   // { id: 'dashboard', label: 'Home', icon: BarChart3, path: '/dashboard', roles: ['user', 'organizer', 'admin'] },
+   // { id: 'browse-events', label: 'Browse events', icon: CalendarRange, path: '/marketplace/events', roles: ['user', 'organizer', 'admin'] },
     { id: 'organizer', label: 'Organizer Hub', icon: Briefcase, path: '/organizer', roles: ['organizer', 'admin'] },
     { id: 'tickets', label: 'My Tickets', icon: Ticket, path: '/tickets', roles: ['user', 'organizer', 'admin'] },
     { id: 'marketplace', label: 'Marketplace', icon: ShoppingBag, path: '/marketplace', roles: ['user', 'organizer', 'admin'] },
@@ -88,7 +88,7 @@ const ProfessionalNavbar = () => {
                 onClick={() => navigate('/dashboard')}
                 style={{ cursor: 'pointer' }}
               >
-                <div className="logo-icon">
+                <div className="logo-icon"  >
                   <span className="icon-chip icon-chip--ticket icon-chip--on-dark">
                     <Ticket size={14} strokeWidth={1.8} aria-hidden="true" />
                   </span>
@@ -162,7 +162,7 @@ const ProfessionalNavbar = () => {
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ delay: 0.1 }}
                 >
-                  {/* <div className="wallet-info">
+                  <div className="wallet-info">
                     <div className="connection-status">
                       <div className={`status-dot ${backendStatus ? 'connected' : 'error'}`}></div>
                       <span className="status-text">
@@ -177,7 +177,7 @@ const ProfessionalNavbar = () => {
                         {formatAddress(user.wallet)}
                       </span>
                     </div>
-                  </div> */}
+                  </div>
                   <motion.button
                     className="disconnect-btn"
                     onClick={handleLogout}

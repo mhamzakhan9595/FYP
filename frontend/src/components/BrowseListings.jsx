@@ -45,11 +45,13 @@ import {
 import MarketplaceBrowseToolbar, {
   listingSortIsAdvanced,
 } from './marketplace/MarketplaceBrowseToolbar.jsx';
-import ExpandingEventCards from './ui/ExpandingEventCards';
+import DiscoveryEventRail from './ui/DiscoveryEventRail';
+import MarketplaceDiscoveryContinuity from './ui/MarketplaceDiscoveryContinuity';
 import { buildExpandingEventCardItem } from '../utils/eventCardPresentation.js';
 import MarketplaceInsightsPanel from './ui/MarketplaceInsightsPanel';
 import ListingBatchPriceModal from './ListingBatchPriceModal.jsx';
 import MarketplaceBatchGasConfirmModal from './ui/MarketplaceBatchGasConfirmModal.jsx';
+import MarketplacePulseStrip from './ui/MarketplacePulseStrip';
 const BrowseListings = ({
   lockedEventId: lockedEventProp,
   myListingsOnly,
@@ -821,6 +823,34 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
   const advancedFilterBadgeCount =
     countAdvancedFilterDrift(filters, defaultFilters) +
     (listingSortIsAdvanced(sortBy, discoveryMode) ? 1 : 0);
+  const pulseSignals = useMemo(() => {
+    const scopeLabel = myListingsOnly
+      ? 'My listings scope'
+      : forcedListingType === 'official'
+        ? 'Official inventory scope'
+        : forcedListingType === 'resale'
+          ? 'Community resale scope'
+          : pastMemoriesMode
+            ? 'Past memories scope'
+            : 'Unified marketplace scope';
+    const premiumFrag =
+      discoveryStats.highPremium > 0
+        ? ` · ${discoveryStats.highPremium} high-premium`
+        : '';
+    return [
+      `${filteredListings.length} listing${filteredListings.length === 1 ? '' : 's'} · ${groupedEntries.length} event${groupedEntries.length === 1 ? '' : 's'} · ${discoveryStats.official} official / ${discoveryStats.resale} resale${premiumFrag}`,
+      `${scopeLabel}`,
+    ];
+  }, [
+    filteredListings.length,
+    groupedEntries.length,
+    discoveryStats.official,
+    discoveryStats.resale,
+    discoveryStats.highPremium,
+    myListingsOnly,
+    forcedListingType,
+    pastMemoriesMode,
+  ]);
 
   const handleResetBrowseAll = useCallback(() => {
     setSearch('');
@@ -1224,9 +1254,9 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
 
       {myListingsOnly && myResaleInsights && (
         <MarketplaceInsightsPanel
-          title="My Resale Insights"
-          subtitle="Personal marketplace performance"
-          badgeText="Live on-chain analytics"
+          title="My Listings Snapshot"
+          subtitle="Your current listing position in marketplace"
+          badgeText="Live wallet snapshot"
           primary={{
             label: 'Total listed value',
             value: `${myResaleInsights.totalValue} ETH`,
@@ -1264,22 +1294,14 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
             },
             {
               icon: <Store size={13} strokeWidth={1.8} aria-hidden="true" />,
-              label: 'Event coverage',
-              value: myResaleInsights.eventsCount,
-              meta: 'Events where you currently have tickets listed for resale.',
-            },
-            {
-              icon: <RefreshCw size={13} strokeWidth={1.8} aria-hidden="true" />,
-              label: 'Weekly flow',
-              value: myResaleInsights.recentListings,
-              meta: 'New listings you created in the last 7 days.',
-            },
-            {
-              icon: <TrendingUp size={13} strokeWidth={1.8} aria-hidden="true" />,
-              label: 'Top event',
-              pill: `${myResaleInsights.topEventCount} listing${myResaleInsights.topEventCount === 1 ? '' : 's'}`,
-              value: myResaleInsights.topEventName || '—',
-              meta: 'Event with the highest listing activity in your wallet.',
+              label: 'Listings footprint',
+              value: `${myResaleInsights.eventsCount} events · ${myResaleInsights.recentListings} new (7d)`,
+              meta:
+                myResaleInsights.topEventName && myResaleInsights.topEventCount > 0
+                  ? `Most active: ${myResaleInsights.topEventName} (${myResaleInsights.topEventCount} listing${
+                      myResaleInsights.topEventCount === 1 ? '' : 's'
+                    }).`
+                  : 'Event spread and recency — details stay in the summary row below.',
             },
           ]}
           footerLeft={
@@ -1302,6 +1324,7 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
           }
         />
       )}
+      <MarketplacePulseStrip items={pulseSignals} ariaLabel="Browse marketplace pulse" />
 
       {!myListingsOnly && (
         <nav className="mp-mode-tabs" aria-label="Marketplace discovery modes">
@@ -1467,37 +1490,37 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
               <p className="empty-description">Past events will appear here as memory collections.</p>
             </div>
           ) : (
-            <div style={{ marginBottom: '1rem' }}>
-              <ExpandingEventCards
-                items={pastEventsCatalog.map((event) =>
-                  buildExpandingEventCardItem(event, {
-                    metricsContext: 'memories',
-                    memoriesMode: true,
-                    now: new Date(),
-                  })
-                )}
-                defaultButtonLabel="Open Memories"
-                onSelect={(item) => navigate(`/marketplace/browse/memories/event/${item.eventId}`)}
-                renderActions={(item) => (
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                    <button
-                      type="button"
-                      className="btn btn-outline"
-                      onClick={() => navigate(`/marketplace/event/${item.eventId}`)}
-                    >
-                      Description
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      onClick={() => navigate(`/marketplace/browse/memories/event/${item.eventId}`)}
-                    >
-                      Open Memory Tickets
-                    </button>
-                  </div>
-                )}
-              />
-            </div>
+            <DiscoveryEventRail
+              heading="Past-event memories"
+              subheading="Collectible timelines and completed drops — open the rail to revisit a show."
+              items={pastEventsCatalog.map((event) =>
+                buildExpandingEventCardItem(event, {
+                  metricsContext: 'memories',
+                  memoriesMode: true,
+                  now: new Date(),
+                })
+              )}
+              defaultButtonLabel="Open memories"
+              onSelect={(item) => navigate(`/marketplace/browse/memories/event/${item.eventId}`)}
+              renderActions={(item) => (
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    onClick={() => navigate(`/marketplace/event/${item.eventId}`)}
+                  >
+                    Event details
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => navigate(`/marketplace/browse/memories/event/${item.eventId}`)}
+                  >
+                    Open memory tickets
+                  </button>
+                </div>
+              )}
+            />
           )
         ) : filteredListings.length === 0 ? (
           <div className="empty-state card ticket-empty-state">
@@ -1536,59 +1559,63 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
           </div>
         ) : (myListingsOnly && !isMyListingsEventPage) || !lockedEventId ? (
           <div>
-            <div style={{ marginBottom: '1rem' }}>
-              <ExpandingEventCards
-                items={groupedEntries.map(([key, group]) => {
-                  const sample = group.items[0] || {};
-                  const ms = sample.marketStatus;
-                  const lowestListingPriceEth = group.items.reduce((min, it) => {
-                    const p = Number(it.price);
-                    if (!Number.isFinite(p)) return min;
-                    if (min == null || p < min) return p;
-                    return min;
-                  }, null);
-                  const synthetic = {
-                    eventId: group.eventId,
-                    name: group.eventName,
-                    venue: group.eventVenue || sample.eventVenue,
-                    date: group.eventDate || sample.eventDate,
-                    maxTickets: sample.maxTickets,
-                    isActive:
-                      ms?.code === 'event_cancelled' || ms?.code === 'event_ended'
-                        ? false
-                        : true,
-                    lifecycle:
-                      ms?.code === 'event_cancelled' ? { key: 'cancelled' } : undefined,
-                  };
-                  return buildExpandingEventCardItem(synthetic, {
-                    metricsContext: 'marketplaceListings',
-                    listedCount: group.items.length,
-                    lowestListingPriceEth,
-                    now: new Date(),
-                  });
-                })}
-                defaultButtonLabel={myListingsOnly ? "Cancel Listing" : "Buy Tickets"}
-                onSelect={handleEventCardSelect}
-                renderActions={(item) => (
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                    <button
-                      type="button"
-                      className="btn btn-outline"
-                      onClick={() => navigate(`/marketplace/event/${item.eventId}`)}
-                    >
-                      Description
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      onClick={() => handleEventCardSelect(item)}
-                    >
-                      {myListingsOnly ? 'Cancel Listing' : pastMemoriesMode ? 'Open Memory Tickets' : 'Buy Ticket'}
-                    </button>
-                  </div>
-                )}
-              />
-            </div>
+            <DiscoveryEventRail
+              heading={myListingsOnly ? 'Your listings by event' : 'Events with resale inventory'}
+              subheading={
+                myListingsOnly
+                  ? 'Manage or cancel listings per show — fewer, larger cards for faster scanning.'
+                  : 'Resale pulse by experience — pick a card to drill into verified listings.'
+              }
+              items={groupedEntries.map(([key, group]) => {
+                const sample = group.items[0] || {};
+                const ms = sample.marketStatus;
+                const lowestListingPriceEth = group.items.reduce((min, it) => {
+                  const p = Number(it.price);
+                  if (!Number.isFinite(p)) return min;
+                  if (min == null || p < min) return p;
+                  return min;
+                }, null);
+                const synthetic = {
+                  eventId: group.eventId,
+                  name: group.eventName,
+                  venue: group.eventVenue || sample.eventVenue,
+                  date: group.eventDate || sample.eventDate,
+                  maxTickets: sample.maxTickets,
+                  isActive:
+                    ms?.code === 'event_cancelled' || ms?.code === 'event_ended'
+                      ? false
+                      : true,
+                  lifecycle:
+                    ms?.code === 'event_cancelled' ? { key: 'cancelled' } : undefined,
+                };
+                return buildExpandingEventCardItem(synthetic, {
+                  metricsContext: 'marketplaceListings',
+                  listedCount: group.items.length,
+                  lowestListingPriceEth,
+                  now: new Date(),
+                });
+              })}
+              defaultButtonLabel={myListingsOnly ? 'Manage listings' : pastMemoriesMode ? 'Open memories' : 'View listings'}
+              onSelect={handleEventCardSelect}
+              renderActions={(item) => (
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    onClick={() => navigate(`/marketplace/event/${item.eventId}`)}
+                  >
+                    Event details
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => handleEventCardSelect(item)}
+                  >
+                    {myListingsOnly ? 'Cancel listing' : pastMemoriesMode ? 'Open memory tickets' : 'Buy ticket'}
+                  </button>
+                </div>
+              )}
+            />
 
             {!myListingsOnly && selectedGroup && (
               <div className="resale-discovery-panel card" style={{ marginBottom: '1.2rem' }}>
@@ -1639,6 +1666,13 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
         onClose={closePriceBatchGasModal}
         onConfirm={handlePriceBatchGasConfirmExecute}
       />
+
+      {location.pathname.startsWith('/marketplace/browse') && !loading ? (
+        <MarketplaceDiscoveryContinuity
+          title="Keep the marketplace in motion"
+          subtitle="Trending listings update on-chain — hop to the feed, events grid, or hub when you are done here."
+        />
+      ) : null}
 
       <details className="mp-tips-disclosure card">
         <summary>How buying on BlockPass works</summary>

@@ -25,7 +25,6 @@ import {
 } from '../utils/bulkTicketSelection.js';
 import {
   Wallet,
-  ShoppingBag,
   XCircle,
   X,
   CheckCircle2,
@@ -36,7 +35,6 @@ import {
   Trash2,
   Clock3,
   BarChart3,
-  CalendarDays,
   CircleDollarSign,
   SlidersHorizontal,
 } from 'lucide-react';
@@ -46,10 +44,12 @@ import "../Common.css";
 import "../TicketDesignSystem.css";
 import "../ResaleDiscovery.css";
 import './marketplace/MarketplaceBrowseToolbar.css';
-import ExpandingEventCards from './ui/ExpandingEventCards';
+import DiscoveryEventRail from './ui/DiscoveryEventRail';
+import MarketplaceDiscoveryContinuity from './ui/MarketplaceDiscoveryContinuity';
 import { buildExpandingEventCardItem } from '../utils/eventCardPresentation.js';
 import ResalePathCard from './ui/ResalePathCard';
 import MarketplaceInsightsPanel from './ui/MarketplaceInsightsPanel';
+import MarketplacePulseStrip from './ui/MarketplacePulseStrip';
 import {
   formatEffectiveListingPriceCap,
   formatMaxResalesAllowed,
@@ -988,6 +988,22 @@ const SellTickets = ({
                 thirdHint: 'Among tickets for past events',
                 thirdValue: discoveryStats.used,
               };
+  const pulseSignals = useMemo(() => {
+    const viewLabel =
+      mode === 'chooser'
+        ? 'Classic timeline picker'
+        : mode === 'all'
+          ? 'Unified sell hub'
+          : mode === 'upcoming'
+            ? 'Upcoming timeline'
+            : mode === 'past'
+              ? 'Past timeline'
+              : 'Event scope';
+    return [
+      `${timelineTickets.length} in view · ${discoveryStats.available} to list · ${discoveryStats.listed} listed · ${discoveryStats.used} used`,
+      `${viewLabel}`,
+    ];
+  }, [timelineTickets.length, discoveryStats.available, discoveryStats.listed, discoveryStats.used, mode]);
 
   const sellFiltersActiveCount = filter !== 'all' ? 1 : 0;
   const sellFilterDrawer = filtersOpen
@@ -1157,9 +1173,9 @@ const SellTickets = ({
       )}
 
       <MarketplaceInsightsPanel
-        title="Resale Discovery Intelligence"
+        title="Sell Snapshot"
         subtitle={discoveryPanelCopy.description}
-        badgeText="Live inventory intelligence"
+        badgeText="Live inventory snapshot"
         headerRight={
           <button type="button" className="btn btn-outline" onClick={fetchTickets} disabled={selling}>
             <RefreshCw size={14} strokeWidth={1.8} aria-hidden="true" />Refresh
@@ -1168,7 +1184,7 @@ const SellTickets = ({
         primary={{
           label: 'Scope',
           value: discoveryPanelCopy.titleNote,
-          sub: 'Selling inventory insights grouped by event timeline.',
+          sub: 'Sell-ready inventory in this timeline.',
           pill: (
             <>
               <Ticket size={14} strokeWidth={1.8} style={{ marginRight: 4 }} aria-hidden="true" />
@@ -1234,6 +1250,7 @@ const SellTickets = ({
           </>
         }
       />
+      <MarketplacePulseStrip items={pulseSignals} ariaLabel="Sell marketplace pulse" />
 
       {isChooserMode ? (
         <div className="resale-discovery-panel card" style={{ marginTop: 14 }}>
@@ -1349,28 +1366,28 @@ const SellTickets = ({
         ) : (
           <div>
             {!isEventMode && (
-              <div style={{ marginBottom: '1rem' }}>
-                <ExpandingEventCards
-                  items={groupedEntries.map(([key, group]) => {
-                    const ev = eventDetailsMap[String(group.eventId)] || {};
-                    const sellableCount = group.items.filter((t) => !t.isListed).length;
-                    const merged = {
-                      ...ev,
-                      eventId: group.eventId,
-                      name: group.eventName || ev.name,
-                      venue: group.eventVenue ?? ev.venue,
-                      date: group.eventDate || ev.date,
-                    };
-                    return buildExpandingEventCardItem(merged, {
-                      metricsContext: 'sell',
-                      sellableCount: sellableCount || group.items.length,
-                      now: new Date(),
-                    });
-                  })}
-                  defaultButtonLabel="Sell Tickets"
-                  onSelect={(item) => navigate(`/marketplace/sell/event/${item.eventId}`)}
-                />
-              </div>
+              <DiscoveryEventRail
+                heading="Your inventory by event"
+                subheading="Pick an experience to list or manage tickets — one event at a time, cinematic layout."
+                items={groupedEntries.map(([key, group]) => {
+                  const ev = eventDetailsMap[String(group.eventId)] || {};
+                  const sellableCount = group.items.filter((t) => !t.isListed).length;
+                  const merged = {
+                    ...ev,
+                    eventId: group.eventId,
+                    name: group.eventName || ev.name,
+                    venue: group.eventVenue ?? ev.venue,
+                    date: group.eventDate || ev.date,
+                  };
+                  return buildExpandingEventCardItem(merged, {
+                    metricsContext: 'sell',
+                    sellableCount: sellableCount || group.items.length,
+                    now: new Date(),
+                  });
+                })}
+                defaultButtonLabel="Sell tickets"
+                onSelect={(item) => navigate(`/marketplace/sell/event/${item.eventId}`)}
+              />
             )}
 
             {isEventMode || selectedGroup ? (
@@ -2002,75 +2019,12 @@ const SellTickets = ({
       </>
       )}
 
-      {/* Selling Tips */}
-      <div className="selling-tips card">
-        <h4>Selling Tips</h4>
-        <div className="tips-grid">
-          <div className="tip-item">
-            <div className="tip-icon"><Wallet size={16} strokeWidth={1.8} aria-hidden="true" /></div>
-            <div className="tip-content">
-              <strong>Price Competitively</strong>
-              <p>Check similar tickets to set competitive prices</p>
-            </div>
-          </div>
-          <div className="tip-item">
-            <div className="tip-icon"><Clock3 size={16} strokeWidth={1.8} aria-hidden="true" /></div>
-            <div className="tip-content">
-              <strong>Timing Matters</strong>
-              <p>List closer to event date for better prices</p>
-            </div>
-          </div>
-          <div className="tip-item">
-            <div className="tip-icon"><RefreshCw size={16} strokeWidth={1.8} aria-hidden="true" /></div>
-            <div className="tip-content">
-              <strong>Resale Limits</strong>
-              <p>Each ticket has a maximum resale limit</p>
-            </div>
-          </div>
-          <div className="tip-item">
-            <div className="tip-icon"><TrendingUp size={16} strokeWidth={1.8} aria-hidden="true" /></div>
-            <div className="tip-content">
-              <strong>Price Updates</strong>
-              <p>Adjust prices based on demand and time</p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Quick Actions */}
-      <div className="quick-actions card">
-        <h4>Quick Actions</h4>
-        <div className="actions-grid">
-          <button 
-            className="btn btn-secondary"
-            onClick={() => navigate('/marketplace/browse')}
-          >
-            <span className="action-icon"><ShoppingBag size={16} strokeWidth={1.8} aria-hidden="true" /></span>
-            Browse Tickets
-          </button>
-          <button 
-            className="btn btn-secondary"
-            onClick={() => navigate('/dashboard')}
-          >
-            <span className="action-icon"><BarChart3 size={16} strokeWidth={1.8} aria-hidden="true" /></span>
-            Dashboard
-          </button>
-          <button 
-            className="btn btn-secondary"
-            onClick={() => navigate('/marketplace/events')}
-          >
-            <span className="action-icon"><CalendarDays size={16} strokeWidth={1.8} aria-hidden="true" /></span>
-            Buy More Tickets
-          </button>
-          <button 
-            className="btn btn-secondary"
-            onClick={() => navigate('/tickets')}
-          >
-            <span className="action-icon"><Ticket size={16} strokeWidth={1.8} aria-hidden="true" /></span>
-            View All Tickets
-          </button>
-        </div>
-      </div>
+      {isMarketplaceRoute ? (
+        <MarketplaceDiscoveryContinuity
+          title="Continue in the marketplace"
+          subtitle="Jump to live activity, discovery, or browse — the hub stays in rhythm with your listings."
+        />
+      ) : null}
 
       <MarketplaceBatchGasConfirmModal
         open={bulkListConfirmOpen && Boolean(bulkListConfirmData?.preview)}

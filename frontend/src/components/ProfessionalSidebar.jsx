@@ -31,7 +31,8 @@ const ProfessionalSidebar = ({ isCollapsed = false, onToggleCollapse }) => {
 
   const ALL_MENU_ITEMS = [
     { id: 'dashboard', icon: BarChart3, label: 'Home', path: '/dashboard', roles: ['user', 'organizer', 'admin'] },
-    { id: 'analytics', icon: Activity, label: 'Analytics', path: '/analytics', roles: ['organizer', 'admin'] },
+
+    { id: 'analytics', icon: Activity, label: 'Analytics', path: '/analytics', roles: ['organizer', 'admin']},
     { id: 'events', icon: CalendarDays, label: 'Browse events', path: '/marketplace/events', roles: ['user', 'organizer', 'admin'] },
     { id: 'tickets', icon: Ticket, label: 'My Tickets', path: '/tickets', roles: ['user', 'organizer', 'admin'] },
     { id: 'refunds', icon: Banknote, label: 'Refunds', path: '/refunds', roles: ['user', 'organizer', 'admin'] },

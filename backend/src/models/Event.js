@@ -33,6 +33,39 @@ const eventSchema = new mongoose.Schema({
     type:     String,
     required: true,
   },
+  /** Marketplace + poster DNA (organizer-selected). */
+  category: {
+    type: String,
+    enum: [
+      'concert',
+      'festival',
+      'sports',
+      'theater',
+      'conference',
+      'comedy',
+      'gaming',
+      'club_night',
+      'expo',
+      'university',
+      'crypto_web3',
+      'community',
+      'workshop',
+      'mixed_experience',
+    ],
+    default: 'mixed_experience',
+  },
+  /** Optional mood hint for gradients / motion tone (frontend-only tuning). */
+  visualMood: {
+    type:    String,
+    default: '',
+    maxlength: 32,
+  },
+  /** HTTPS cover / poster URL when organizer hosts artwork elsewhere. */
+  coverImageUrl: {
+    type:    String,
+    default: '',
+    maxlength: 2000,
+  },
   maxTickets: {
     type:     Number,
     required: true,

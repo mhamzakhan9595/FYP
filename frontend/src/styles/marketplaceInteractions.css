@@ -1,0 +1,76 @@
+/**
+ * Unified marketplace interaction timing (scoped to Ticket Economy hub shell).
+ * Pairs with DiscoveryEventRail + primary actions — calm, premium, low-amplitude.
+ */
+.mp-layout {
+  --mp-int-duration: 280ms;
+  --mp-int-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --mp-int-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mp-layout {
+    --mp-int-duration: 0.14s;
+    --mp-int-ease: ease;
+    --mp-int-ease-out: ease;
+  }
+}
+
+/* Primary CTAs — soft lift, no harsh glow */
+.mp-layout.ticket-ui .btn.btn-primary {
+  transition:
+    transform var(--mp-int-duration) var(--mp-int-ease),
+    box-shadow var(--mp-int-duration) var(--mp-int-ease-out),
+    border-color var(--mp-int-duration) ease,
+    filter var(--mp-int-duration) ease;
+}
+
+.mp-layout.ticket-ui .btn.btn-primary:hover:not(:disabled):not([aria-disabled='true']) {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 32px -18px color-mix(in srgb, var(--primary) 38%, transparent);
+}
+
+.mp-layout.ticket-ui .btn.btn-primary:active:not(:disabled):not([aria-disabled='true']) {
+  transform: translateY(0);
+  box-shadow: 0 8px 20px -14px color-mix(in srgb, var(--primary) 28%, transparent);
+}
+
+.mp-layout.ticket-ui .btn.btn-primary:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--primary-500) 55%, transparent);
+  outline-offset: 2px;
+}
+
+/* Secondary — border emphasis only */
+.mp-layout.ticket-ui .btn.btn-outline,
+.mp-layout.ticket-ui .btn.btn-secondary {
+  transition:
+    transform var(--mp-int-duration) var(--mp-int-ease),
+    box-shadow var(--mp-int-duration) ease,
+    border-color var(--mp-int-duration) ease,
+    background-color var(--mp-int-duration) ease,
+    color var(--mp-int-duration) ease;
+}
+
+.mp-layout.ticket-ui .btn.btn-outline:hover:not(:disabled),
+.mp-layout.ticket-ui .btn.btn-secondary:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.mp-layout.ticket-ui .btn.btn-outline:active:not(:disabled),
+.mp-layout.ticket-ui .btn.btn-secondary:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+/* Expanding marketplace event pickers */
+.mp-layout .expanding-event-card {
+  transition:
+    border-color var(--mp-int-duration) ease,
+    transform var(--mp-int-duration) var(--mp-int-ease),
+    box-shadow var(--mp-int-duration) var(--mp-int-ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mp-layout .expanding-event-card:hover {
+    transform: none;
+  }
+}

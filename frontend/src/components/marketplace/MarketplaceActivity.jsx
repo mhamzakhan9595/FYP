@@ -405,6 +405,16 @@ export default function MarketplaceActivity() {
                       <div className="mp-feed-card__media-wrap">
                         <EventCoverMedia
                           variant="feed"
+                          dnaEvent={
+                            ev && typeof ev === 'object'
+                              ? ev
+                              : {
+                                  eventId: l.eventId,
+                                  name: l.eventName,
+                                  venue: l.eventVenue,
+                                  date: l.eventDate,
+                                }
+                          }
                           imageUrl={l.coverImageUrl}
                           eventId={l.eventId ?? l.tokenId}
                           eventName={eventTitle}

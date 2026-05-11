@@ -1,7 +1,6 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import {
   CalendarDays,
-  MapPin,
   Ticket,
   History,
   Ban,
@@ -73,6 +72,7 @@ const ExpandingEventCards = ({
           item.ticketLine ||
           `${item.ticketsCount ?? 0} ticket${Number(item.ticketsCount) === 1 ? '' : 's'}`;
         const badgeLabel = item.lifecycleLabel || meta.label;
+        const metaLine = [item.eventDateLabel, item.eventVenue || 'Venue TBC'].filter(Boolean).join(' · ');
 
         return (
           <li
@@ -89,7 +89,7 @@ const ExpandingEventCards = ({
                 eventId={item.eventId}
                 eventName={item.eventName}
                 category={item.category}
-                showVibeTag
+                visualMood={item.visualMood}
                 alt=""
               />
             </div>
@@ -105,22 +105,13 @@ const ExpandingEventCards = ({
                     <Icon size={12} strokeWidth={1.8} aria-hidden="true" />
                     {badgeLabel}
                   </span>
-                  {Array.isArray(item.extraBadges) &&
-                    item.extraBadges.map((b) => (
-                      <span key={b.key || b.label} className="event-card-badge event-card-badge--neutral">
-                        {b.label}
-                      </span>
-                    ))}
                 </div>
                 <h4 className="expanding-event-title" title={item.eventName}>
                   {item.eventName}
                 </h4>
-                <div className="expanding-event-meta">
+                <div className="expanding-event-meta expanding-event-meta--compact">
                   <span>
-                    <CalendarDays size={14} strokeWidth={1.8} aria-hidden="true" /> {item.eventDateLabel}
-                  </span>
-                  <span>
-                    <MapPin size={14} strokeWidth={1.8} aria-hidden="true" /> {item.eventVenue || 'Venue TBC'}
+                    <CalendarDays size={14} strokeWidth={1.8} aria-hidden="true" /> {metaLine}
                   </span>
                   <span>
                     <Ticket size={14} strokeWidth={1.8} aria-hidden="true" /> {ticketLine}

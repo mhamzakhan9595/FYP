@@ -303,17 +303,18 @@ const MarketplaceHub = () => {
           </div>
         ) : (
           <div className="mp-card-grid">
-            {featuredEvents.map((event) => {
+            {featuredEvents.map((event, featIdx) => {
               const d = new Date(event.date);
               return (
                 <article key={event.eventId} className="mp-event-card">
                   <div className="mp-event-media" aria-hidden="true">
                     <EventCoverMedia
+                      dnaEvent={event}
                       imageUrl={getEventImageUrlFromPayload(event)}
                       eventId={event.eventId}
                       eventName={event.name}
                       category={event.category}
-                      showVibeTag
+                      vibeTagLabel={featIdx === 0 ? 'Featured' : undefined}
                       alt=""
                     />
                   </div>
@@ -390,6 +391,7 @@ const MarketplaceHub = () => {
                   >
                     <div className="mp-ticket-media" title={listing.eventName || 'Listing'}>
                       <EventCoverMedia
+                        dnaEvent={eventMapById[String(listing.eventId)] || { eventId: listing.eventId, name: listing.eventName }}
                         imageUrl={listingCover(listing)}
                         eventId={listing.eventId}
                         eventName={listing.eventName}
@@ -438,6 +440,7 @@ const MarketplaceHub = () => {
                   >
                     <div className="mp-ticket-media" title={listing.eventName || 'Listing'}>
                       <EventCoverMedia
+                        dnaEvent={eventMapById[String(listing.eventId)] || { eventId: listing.eventId, name: listing.eventName }}
                         imageUrl={listingCover(listing)}
                         eventId={listing.eventId}
                         eventName={listing.eventName}
@@ -504,6 +507,7 @@ const MarketplaceHub = () => {
                   <li key={event.eventId} className="mp-upcoming-item">
                     <div className="mp-upcoming-thumb">
                       <EventCoverMedia
+                        dnaEvent={event}
                         imageUrl={getEventImageUrlFromPayload(event)}
                         eventId={event.eventId}
                         eventName={event.name}

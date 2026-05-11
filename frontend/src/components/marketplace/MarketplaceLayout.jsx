@@ -9,8 +9,10 @@ import {
   Radio,
 } from 'lucide-react';
 import './MarketplaceLayout.css';
+import '../../styles/marketplaceInteractions.css';
 import MarketplaceWalletInfo from './MarketplaceWalletInfo';
 import MarketplaceChromeBar from './MarketplaceChromeBar';
+import MarketplaceFooterTipsActions from './MarketplaceFooterTipsActions.jsx';
 import { defaultChromeForPath } from '../../utils/marketplaceChromeDefaults.js';
 
 const nav = [
@@ -85,6 +87,8 @@ const MarketplaceLayout = () => {
       </div>
 
       <Outlet context={outletContext} />
+
+      <MarketplaceFooterTipsActions />
     </div>
   );
 };

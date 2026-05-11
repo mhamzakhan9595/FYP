@@ -8,12 +8,12 @@ import { useAuth } from '../contexts/AuthContext';
 import {
   ShoppingBag,
   RefreshCw,
-  ShieldCheck,
-  Ban,
   Ticket,
   TrendingUp,
   Sparkles,
   Users,
+  MapPin,
+  CalendarDays,
 } from 'lucide-react';
 import EventLifecycleBanner from './EventLifecycleBanner.jsx';
 import CancelEventConfirmModal from './CancelEventConfirmModal.jsx';
@@ -28,6 +28,7 @@ import {
 import { formatRoyaltyPercentLabel } from '../utils/royaltyDisplay.js';
 import EventCoverMedia from './ui/EventCoverMedia.jsx';
 import { getEventImageUrlFromPayload } from '../utils/eventCoverArt.js';
+import './EventDetailPage.css';
 
 function getMintedTicketCount(event) {
   if (!event) return null;
@@ -201,11 +202,15 @@ const EventDetailPage = () => {
     if (!marketplaceContext || !event) return;
     const eventDate = new Date(event.date);
     const isPastEvent = eventDate <= new Date();
-    const subtitle = isPastEvent
-      ? 'Past event destination'
-      : listingSummary.total > 0
-        ? `${listingSummary.total} live listing${listingSummary.total === 1 ? '' : 's'}`
-        : 'Upcoming event destination';
+    const subtitle = listingSummary.loading
+      ? 'Syncing marketplace…'
+      : isPastEvent
+        ? listingSummary.total > 0
+          ? `Past event · ${listingSummary.total} live listing${listingSummary.total === 1 ? '' : 's'}`
+          : 'Past event · browse memories or listings'
+        : listingSummary.total > 0
+          ? `${listingSummary.total} live listing${listingSummary.total === 1 ? '' : 's'} · ${listingSummary.official} official · ${listingSummary.resale} resale`
+          : 'Upcoming · listings update as inventory goes live';
     mergeChrome({
       title: event.name,
       subtitle,
@@ -213,7 +218,16 @@ const EventDetailPage = () => {
       showBack: true,
       actions: eventHeaderActions,
     });
-  }, [marketplaceContext, event, mergeChrome, eventHeaderActions, listingSummary.total]);
+  }, [
+    marketplaceContext,
+    event,
+    mergeChrome,
+    eventHeaderActions,
+    listingSummary.total,
+    listingSummary.loading,
+    listingSummary.official,
+    listingSummary.resale,
+  ]);
 
   const reloadEventFromApi = useCallback(async () => {
     try {
@@ -293,73 +307,151 @@ const EventDetailPage = () => {
     isOrganizerViewer && mintedOnChain != null && cap ? `Minted ${mintedOnChain} / ${cap}` : cap ? `Up to ${cap} seats` : 'TBD';
   const hasRoyalty = event.royaltyBps != null && event.royaltyBps !== '' && !Number.isNaN(Number(event.royaltyBps));
   const trendSignal = listingSummary.total >= 10 ? 'Trending resale activity' : listingSummary.total > 0 ? 'Active market' : 'Pre-market';
-  const demandSignal = listingSummary.lowestEth != null ? `From ${listingSummary.lowestEth} ETH` : 'No active resale listings';
-  const primaryCta =
-    listingSummary.official > 0
-      ? { label: 'Buy Tickets', action: () => navigate(`/marketplace/browse/official/event/${event.eventId}`) }
-      : listingSummary.resale > 0
-        ? { label: 'View Listings', action: () => navigate(`/marketplace/browse/resale/event/${event.eventId}`) }
-        : { label: 'Join Waitlist', action: () => navigate('/marketplace/browse') };
+  const demandSignal =
+    listingSummary.lowestEth != null
+      ? `Lowest ask ${listingSummary.lowestEth} ETH`
+      : listingSummary.total > 0
+        ? 'Live asks on marketplace'
+        : 'No public asks yet';
+  const confidenceLine = listingSummary.loading
+    ? 'Checking marketplace…'
+    : listingSummary.total > 0
+      ? `${listingSummary.total} live listing${listingSummary.total === 1 ? '' : 's'} · ${listingSummary.official} official · ${listingSummary.resale} resale`
+      : 'No active listings for this event right now';
+
+  const primaryCta = (() => {
+    if (isPast) {
+      if (listingSummary.total > 0) {
+        return {
+          label: 'Shop listings',
+          action: () => navigate(`/marketplace/browse?eventId=${event.eventId}`),
+        };
+      }
+      return {
+        label: 'Past memories',
+        action: () => navigate(`/marketplace/browse/memories/event/${event.eventId}`),
+      };
+    }
+    if (listingSummary.official > 0) {
+      return {
+        label: 'Buy tickets',
+        action: () => navigate(`/marketplace/browse/official/event/${event.eventId}`),
+      };
+    }
+    if (listingSummary.resale > 0) {
+      return {
+        label: 'View resale',
+        action: () => navigate(`/marketplace/browse/resale/event/${event.eventId}`),
+      };
+    }
+    return {
+      label: 'Browse marketplace',
+      action: () => navigate(`/marketplace/browse?eventId=${event.eventId}`),
+    };
+  })();
+
+  const primaryIsListingFocus =
+    primaryCta.label === 'Shop listings' || primaryCta.label === 'View resale' || primaryCta.label === 'Browse marketplace';
 
   return (
-    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
-      <section className="card resale-discovery-panel" style={{ overflow: 'hidden', marginBottom: '1rem' }}>
-        <div
-          role="img"
-          aria-label={event.name}
-          style={{
-            position: 'relative',
-            minHeight: 300,
-            background: `linear-gradient(135deg, hsl(${heroHue}, 42%, 28%) 0%, hsl(${(heroHue + 48) % 360}, 38%, 16%) 48%, #020617 100%)`,
-          }}
-        >
-          <div style={{ position: 'absolute', inset: 0, zIndex: 0 }}>
-            <EventCoverMedia
-              imageUrl={eventImage}
-              eventId={event.eventId}
-              eventName={event.name}
-              category={event.category}
-              showVibeTag
-              alt=""
-            />
-          </div>
-          <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              zIndex: 1,
-              background: 'linear-gradient(to top, rgba(2,6,23,0.88), rgba(2,6,23,0.25) 50%, rgba(2,6,23,0.18))',
-            }}
+    <motion.div
+      className="edp-root"
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3 }}
+    >
+      <section
+        className="edp-hero"
+        role="img"
+        aria-label={event.name}
+        style={{
+          background: `linear-gradient(135deg, hsl(${heroHue}, 42%, 28%) 0%, hsl(${(heroHue + 48) % 360}, 38%, 16%) 48%, #020617 100%)`,
+        }}
+      >
+        <div className="edp-hero__bg">
+          <EventCoverMedia
+            dnaEvent={event}
+            imageUrl={eventImage}
+            eventId={event.eventId}
+            eventName={event.name}
+            category={event.category}
+            showVibeTag
+            alt=""
           />
-          <div style={{ position: 'absolute', top: 12, left: 12, zIndex: 2, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <span className="resale-chip">{event.lifecycle?.label || (isPast ? 'Past event' : 'Upcoming event')}</span>
-            <span className="resale-chip">{trendSignal}</span>
-          </div>
-          <div style={{ position: 'absolute', bottom: 14, left: 14, right: 14, color: '#fff', zIndex: 2 }}>
-            <h2 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 820, letterSpacing: '-0.02em' }}>{event.name}</h2>
-            <p style={{ margin: '5px 0 0', color: '#dbeafe', fontSize: '0.85rem' }}>{demandSignal}</p>
-            <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {!isPast && (
-                <button type="button" className="btn btn-primary" onClick={primaryCta.action}>
-                  <ShoppingBag size={16} strokeWidth={1.8} style={{ marginRight: 6 }} />
-                  {primaryCta.label}
-                </button>
+        </div>
+        <div className="edp-hero__tint" aria-hidden />
+        <div className="edp-hero__top">
+          <span className="edp-hero__chip">{event.lifecycle?.label || (isPast ? 'Past event' : 'Upcoming event')}</span>
+          <span className={`edp-hero__chip ${listingSummary.total > 0 ? 'edp-hero__chip--pulse' : ''}`}>{trendSignal}</span>
+        </div>
+        <div className="edp-hero__bottom">
+          <h1 className="edp-hero__title">{event.name}</h1>
+          <p className="edp-hero__meta">
+            <span>
+              <CalendarDays size={15} strokeWidth={1.75} aria-hidden />
+              {eventDate.toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+            </span>
+            <span>
+              <MapPin size={15} strokeWidth={1.75} aria-hidden />
+              {event.venue}
+            </span>
+          </p>
+          <p className="edp-hero__confidence">{demandSignal}</p>
+          <p className="edp-hero__confidence" style={{ marginTop: '0.35rem', opacity: 0.92 }}>
+            {confidenceLine}
+          </p>
+          <div className="edp-hero__actions">
+            <button type="button" className="btn btn-primary edp-cta-primary" onClick={primaryCta.action}>
+              {primaryCta.label === 'Buy tickets' ? (
+                <ShoppingBag size={17} strokeWidth={1.8} style={{ marginRight: 8 }} aria-hidden />
+              ) : (
+                <Ticket size={17} strokeWidth={1.8} style={{ marginRight: 8 }} aria-hidden />
               )}
-              <button type="button" className="btn btn-outline" onClick={() => navigate(`/tickets/event/${event.eventId}`)}>
-                Open My Tickets
+              {primaryCta.label}
+            </button>
+            <button
+              type="button"
+              className="btn btn-outline edp-cta-secondary"
+              onClick={() => navigate(`/tickets/event/${event.eventId}`)}
+            >
+              My tickets
+            </button>
+            {!primaryIsListingFocus && (
+              <button
+                type="button"
+                className="btn btn-outline edp-cta-secondary"
+                onClick={() => navigate(`/marketplace/browse?eventId=${event.eventId}`)}
+              >
+                All listings for event
               </button>
-              <button type="button" className="btn btn-outline" onClick={() => navigate(`/marketplace/browse?eventId=${event.eventId}`)}>
-                View Listings
+            )}
+            {listingSummary.official > 0 && primaryCta.label !== 'Buy tickets' && (
+              <button
+                type="button"
+                className="btn edp-cta-ghost"
+                onClick={() => navigate(`/marketplace/browse/official/event/${event.eventId}`)}
+              >
+                Official inventory
               </button>
-            </div>
+            )}
+            {listingSummary.resale > 0 && primaryCta.label !== 'View resale' && (
+              <button
+                type="button"
+                className="btn edp-cta-ghost"
+                onClick={() => navigate(`/marketplace/browse/resale/event/${event.eventId}`)}
+              >
+                Community resale
+              </button>
+            )}
           </div>
         </div>
       </section>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1.25fr 1fr', gap: 12, marginBottom: '1rem' }}>
-        <section className="card" style={{ padding: '1rem 1.1rem' }}>
-          <h4 style={{ margin: '0 0 0.6rem', fontSize: '1rem' }}>Event Overview</h4>
-          <p style={{ margin: '0 0 0.75rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>{event.description}</p>
+      <div className="edp-grid edp-grid--split">
+        <section className="edp-section">
+          <p className="edp-section__head">Experience</p>
+          <h2 className="edp-section__title">Event overview</h2>
+          <p className="edp-section__lead">{event.description}</p>
           <div className="event-details" style={{ marginBottom: 0 }}>
             <div className="detail-item">
               <div className="detail-label">Date & Time</div>
@@ -389,7 +481,7 @@ const EventDetailPage = () => {
             </div>
           </div>
           <details style={{ marginTop: 10, fontSize: '0.82rem', color: 'var(--text-tertiary)' }}>
-            <summary style={{ cursor: 'pointer', fontWeight: 600, color: 'var(--text-secondary)' }}>Rules and details</summary>
+            <summary style={{ cursor: 'pointer', fontWeight: 600, color: 'var(--text-secondary)' }}>Pricing and resale rules</summary>
             <p style={{ margin: '0.45rem 0 0', lineHeight: 1.55 }}>
               Resale cap: {event.maxResales > 0 ? formatMaxResalesAllowed(event.maxResales) : 'N/A'}. Seller prices can differ
               from face value, but community resale stays within organizer limits.
@@ -397,61 +489,69 @@ const EventDetailPage = () => {
           </details>
         </section>
 
-        <section className="card" style={{ padding: '1rem 1.1rem' }}>
-          <h4 style={{ margin: '0 0 0.6rem', fontSize: '1rem' }}>Marketplace Activity</h4>
-          <div className="resale-discovery-grid">
+        <section className="edp-section">
+          <p className="edp-section__head">Marketplace</p>
+          <h2 className="edp-section__title">Activity &amp; availability</h2>
+          <div className="edp-activity-grid">
             <div className="resale-discovery-card">
               <p>Live listings</p>
               <strong>{listingSummary.loading ? '…' : listingSummary.total}</strong>
               <span>{listingSummary.official} official · {listingSummary.resale} resale</span>
             </div>
             <div className="resale-discovery-card">
-              <p>Demand</p>
+              <p>Market signal</p>
               <strong>{trendSignal}</strong>
               <span>{demandSignal}</span>
             </div>
           </div>
           {!listingSummary.loading && listingSummary.total === 0 && (
-            <div className="resale-discovery-card" style={{ marginTop: 10 }}>
-              <p>Ticket availability</p>
-              <strong>No active resale listings yet</strong>
-              <span>Be the first collector to list tickets for this event.</span>
+            <div className="edp-empty-market">
+              <strong>No active listings yet</strong>
+              <span>Be the first collector to list tickets for this event — or check back as inventory updates.</span>
             </div>
           )}
-          <div style={{ marginTop: 10, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <div className="edp-foot">
             <button type="button" className="btn btn-outline btn-sm" onClick={() => navigate('/marketplace/activity')}>
-              <TrendingUp size={14} strokeWidth={1.8} style={{ marginRight: 6 }} />
-              Marketplace feed
+              <TrendingUp size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden />
+              Live feed
             </button>
             <button type="button" className="btn btn-outline btn-sm" onClick={hardRefresh}>
-              <RefreshCw size={14} strokeWidth={1.8} style={{ marginRight: 6 }} />
+              <RefreshCw size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden />
               Refresh
             </button>
           </div>
         </section>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: '1rem' }}>
-        <section className="card" style={{ padding: '0.9rem 1rem' }}>
-          <h4 style={{ margin: '0 0 0.5rem', fontSize: '0.98rem' }}>Your Ownership</h4>
-          {user?.wallet && !holderTickets.loading && heldCount > 0 ? (
+      <div className="edp-grid edp-grid--pair">
+        <section className="edp-section">
+          <p className="edp-section__head">Wallet</p>
+          <h2 className="edp-section__title">Your ownership</h2>
+          {user?.wallet && holderTickets.loading ? (
+            <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.86rem' }}>Loading your tickets…</p>
+          ) : user?.wallet && heldCount > 0 ? (
             <>
               <p style={{ margin: '0 0 8px', color: 'var(--text-secondary)', fontSize: '0.86rem' }}>
-                You own <strong>{heldCount}</strong> ticket{heldCount === 1 ? '' : 's'} · {heldActive} usable · {heldUsed} used
+                You hold <strong>{heldCount}</strong> ticket{heldCount === 1 ? '' : 's'} · {heldActive} usable · {heldUsed} used
               </p>
               <button type="button" className="btn btn-primary btn-sm" onClick={() => navigate(`/tickets/event/${event.eventId}`)}>
-                Open My Tickets
+                Open my tickets
               </button>
             </>
+          ) : user?.wallet ? (
+            <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.86rem' }}>
+              No tickets for this event in your wallet yet.
+            </p>
           ) : (
             <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.86rem' }}>
-              Connect wallet to view ownership for this event.
+              Connect your wallet to see tickets you own for this event.
             </p>
           )}
         </section>
 
-        <section className="card" style={{ padding: '0.9rem 1rem' }}>
-          <h4 style={{ margin: '0 0 0.5rem', fontSize: '0.98rem' }}>Organizer Notes</h4>
+        <section className="edp-section">
+          <p className="edp-section__head">Host</p>
+          <h2 className="edp-section__title">Organizer notes</h2>
           {broadcasts.length > 0 ? (
             <ul style={{ margin: 0, paddingLeft: '1.1rem', color: 'var(--text-secondary)' }}>
               {broadcasts.slice(0, 3).map((b) => (
@@ -469,8 +569,9 @@ const EventDetailPage = () => {
         </section>
       </div>
 
-      <section className="card" style={{ padding: '0.9rem 1rem', marginBottom: '1rem' }}>
-        <h4 style={{ margin: '0 0 0.5rem', fontSize: '0.98rem' }}>Refunds / Status</h4>
+      <section className="edp-section">
+        <p className="edp-section__head">Trust</p>
+        <h2 className="edp-section__title">Refunds &amp; status</h2>
         <EventLifecycleBanner lifecycle={event.lifecycle} status={event.status} eventId={event.eventId} />
         {event.refundPolicy?.compensationMessage && (
           <div className="bp-lifecycle-banner bp-lifecycle-banner--info" role="status" style={{ marginTop: '0.6rem' }}>
@@ -525,16 +626,17 @@ const EventDetailPage = () => {
         />
       )}
 
-      <section className="card" style={{ padding: '0.9rem 1rem', marginBottom: '1rem' }}>
-        <h4 style={{ margin: '0 0 0.5rem', fontSize: '0.98rem' }}>Related Activity</h4>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+      <section className="edp-section">
+        <p className="edp-section__head">Continue</p>
+        <h2 className="edp-section__title">Related activity</h2>
+        <div className="edp-foot">
           <button type="button" className="btn btn-outline btn-sm" onClick={() => navigate('/marketplace/activity')}>
-            <Sparkles size={14} strokeWidth={1.8} style={{ marginRight: 6 }} />
-            Live marketplace feed
+            <Sparkles size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden />
+            Marketplace feed
           </button>
           <button type="button" className="btn btn-outline btn-sm" onClick={() => navigate('/marketplace/events')}>
-            <Users size={14} strokeWidth={1.8} style={{ marginRight: 6 }} />
-            Explore more events
+            <Users size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden />
+            More events
           </button>
         </div>
       </section>

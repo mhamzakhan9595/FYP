@@ -12,12 +12,25 @@ import {
 } from '../services/eventDelistingService.js';
 import { summarizeEventRefunds } from '../services/refundService.js';
 
+const EVENT_CATEGORY_ENUM = new Set([
+    'concert', 'festival', 'sports', 'theater', 'conference', 'comedy', 'gaming',
+    'club_night', 'expo', 'university', 'crypto_web3', 'community', 'workshop', 'mixed_experience',
+]);
+
+const VISUAL_MOOD_ENUM = new Set([
+    '', 'neon', 'cinematic', 'luxury', 'underground', 'retro', 'high_energy', 'elegant',
+    'dark', 'futuristic', 'minimal', 'atmospheric',
+]);
+
 const formatEvent = (e, extra = {}) => {
     const o = typeof e.toObject === 'function' ? e.toObject() : e;
     return {
         eventId: o.eventId, name: o.name, description: o.description, organizer: o.organizer,
         date: o.date, venue: o.venue, maxTickets: o.maxTickets, ticketPrice: o.ticketPrice,
         maxResalePrice: o.maxResalePrice, royaltyBps: o.royaltyBps, maxResales: o.maxResales,
+        category: o.category || 'mixed_experience',
+        visualMood: o.visualMood || '',
+        coverImageUrl: o.coverImageUrl || '',
         isActive: o.isActive, status: o.status, rejectedReason: o.rejectedReason,
         approvedAt: o.approvedAt, approvedBy: o.approvedBy,
         onChainTxHash: o.onChainTxHash, createdAt: o.createdAt,
@@ -148,13 +161,27 @@ const getNextEventId = async (maxRetries = 5) => {
 export const createEvent = async (req, res) => {
     try {
         const { name, description, date, venue, maxTickets, ticketPrice,
-                maxResalePrice = '0', royaltyBps = 500, maxResales = 3 } = req.body;
+                maxResalePrice = '0', royaltyBps = 500, maxResales = 3,
+                category, visualMood = '', coverImageUrl = '' } = req.body;
 
         if (!name || !description || !date || !venue || !maxTickets || !ticketPrice) {
             return res.status(400).json({ error: 'All fields required' });
         }
+        if (!category || typeof category !== 'string' || !EVENT_CATEGORY_ENUM.has(String(category).trim())) {
+            return res.status(400).json({ error: 'Valid event category is required' });
+        }
         if (Number(maxTickets) <= 0) return res.status(400).json({ error: 'maxTickets > 0' });
         if (parseFloat(ticketPrice) <= 0) return res.status(400).json({ error: 'ticketPrice > 0' });
+
+        const moodKey = visualMood == null ? '' : String(visualMood).trim();
+        if (!VISUAL_MOOD_ENUM.has(moodKey)) {
+            return res.status(400).json({ error: 'Invalid visual mood' });
+        }
+
+        let cover = coverImageUrl == null ? '' : String(coverImageUrl).trim().slice(0, 2000);
+        if (cover && !/^https:\/\//i.test(cover)) {
+            return res.status(400).json({ error: 'Cover image must be an https:// URL (or leave blank)' });
+        }
 
         const eventId = await getNextEventId();
 
@@ -165,6 +192,9 @@ export const createEvent = async (req, res) => {
             maxTickets: Number(maxTickets), ticketPrice: String(ticketPrice),
             maxResalePrice: String(maxResalePrice), royaltyBps: Number(royaltyBps),
             maxResales: Number(maxResales), status: 'pending',
+            category: String(category).trim(),
+            visualMood: moodKey,
+            coverImageUrl: cover,
         });
 
         res.status(201).json({ success: true, event: formatEvent(ev), message: 'Submitted for admin approval' });

@@ -44,6 +44,7 @@ import OrganizerEventRefundTools, { isRefundToolingEligible } from './OrganizerE
 import '../AvailableEvents.css';
 import '../Common.css';
 import '../EventManagement.css';
+import { EVENT_CATEGORY_OPTIONS, VISUAL_MOOD_OPTIONS } from '../constants/eventIdentity.js';
 
 const matchesMintEventSearch = (ev, rawQuery) => {
   const q = String(rawQuery || '').trim().toLowerCase();
@@ -67,9 +68,18 @@ const EventManagement = () => {
   const [message,      setMessage]      = useState('');
   const [myEvents,     setMyEvents]     = useState([]);
   const [eventForm, setEventForm] = useState({
-    name: '', description: '', date: '', venue: '',
-    maxTickets: '', ticketPrice: '', maxResalePrice: '',
-    royaltyPercent: '5', maxResales: '3',
+    name: '',
+    description: '',
+    category: '',
+    visualMood: '',
+    coverImageUrl: '',
+    date: '',
+    venue: '',
+    maxTickets: '',
+    ticketPrice: '',
+    maxResalePrice: '',
+    royaltyPercent: '5',
+    maxResales: '3',
   });
 
   const [mintForm, setMintForm] = useState({
@@ -306,14 +316,37 @@ const EventManagement = () => {
 
       const localErrors = buildEventFormErrors(eventForm);
       setEventTouched({
-        name: true, description: true, date: true, venue: true, maxTickets: true,
-        ticketPrice: true, maxResalePrice: true, royaltyPercent: true, maxResales: true,
+        name: true,
+        description: true,
+        category: true,
+        visualMood: true,
+        coverImageUrl: true,
+        date: true,
+        venue: true,
+        maxTickets: true,
+        ticketPrice: true,
+        maxResalePrice: true,
+        royaltyPercent: true,
+        maxResales: true,
       });
       if (Object.keys(localErrors).length > 0) {
         setMessage('❌ Please review the highlighted fields before submitting.');
         return;
       }
-      const { name, description, date, venue, maxTickets, ticketPrice, maxResalePrice, royaltyPercent, maxResales } = eventForm;
+      const {
+        name,
+        description,
+        category,
+        visualMood,
+        coverImageUrl,
+        date,
+        venue,
+        maxTickets,
+        ticketPrice,
+        maxResalePrice,
+        royaltyPercent,
+        maxResales,
+      } = eventForm;
       const royaltyBps = percentInputToBps(royaltyPercent);
       if (!Number.isFinite(royaltyBps)) {
         setMessage('❌ Please enter a valid resale royalty percent.');
@@ -325,10 +358,14 @@ const EventManagement = () => {
       const result = await eventsAPI.createEvent({
         name: trimCollapseSpaces(name),
         description: trimCollapseSpaces(description),
+        category: String(category).trim(),
+        visualMood: trimCollapseSpaces(visualMood || ''),
+        coverImageUrl: trimCollapseSpaces(coverImageUrl || ''),
         date,
         venue: trimCollapseSpaces(venue),
         maxTickets: Number(maxTickets),
-        ticketPrice, maxResalePrice: maxResalePrice || '0',
+        ticketPrice,
+        maxResalePrice: maxResalePrice || '0',
         royaltyBps,
         maxResales: Number(maxResales),
       });
@@ -347,7 +384,20 @@ const EventManagement = () => {
       );
 
       // Reset form
-      setEventForm({ name: '', description: '', date: '', venue: '', maxTickets: '', ticketPrice: '', maxResalePrice: '', royaltyPercent: '5', maxResales: '3' });
+      setEventForm({
+        name: '',
+        description: '',
+        category: '',
+        visualMood: '',
+        coverImageUrl: '',
+        date: '',
+        venue: '',
+        maxTickets: '',
+        ticketPrice: '',
+        maxResalePrice: '',
+        royaltyPercent: '5',
+        maxResales: '3',
+      });
       setEventTouched({});
       await loadMyEvents();
     } catch (err) {
@@ -510,7 +560,9 @@ const handleRegisterOnChain = async (event) => {
   const sanitizeValue = (form, field, value) => {
     if (form === 'event') {
       if (['name', 'venue'].includes(field)) return sanitizeText(value, { maxLength: 160 });
-      if (field === 'description') return sanitizeText(value, { maxLength: 1000 });
+      if (field === 'description') return sanitizeText(value, { maxLength: 5000 });
+      if (field === 'coverImageUrl') return sanitizeText(value, { maxLength: 2000 });
+      if (field === 'category' || field === 'visualMood') return sanitizeText(value, { maxLength: 48 });
       if (field === 'royaltyPercent') return sanitizeDecimalInput(value, 2);
       if (['maxTickets', 'maxResales'].includes(field)) return sanitizeIntegerInput(value);
       if (['ticketPrice', 'maxResalePrice'].includes(field)) return sanitizeDecimalInput(value);
@@ -632,14 +684,165 @@ const handleRegisterOnChain = async (event) => {
           </p>
           <form className="web3-form" onSubmit={handleCreateEvent} noValidate>
             <div className="web3-form-grid">
+              <div className="web3-form-group web3-form-group--full">
+                <label className="web3-form-label" htmlFor="event-field-name">Event name *</label>
+                <input
+                  id="event-field-name"
+                  type="text"
+                  value={eventForm.name}
+                  onChange={(e) => handleChange('event', 'name', e.target.value)}
+                  onBlur={() => handleBlur('event', 'name')}
+                  aria-invalid={Boolean(eventTouched.name && eventErrors.name)}
+                  aria-describedby={eventTouched.name && eventErrors.name ? 'name-error' : undefined}
+                  className={`web3-form-input ${eventTouched.name && eventErrors.name ? 'web3-form-input--error' : ''}`}
+                />
+                {eventTouched.name && eventErrors.name && (
+                  <div id="name-error" className="web3-form-error">{eventErrors.name}</div>
+                )}
+              </div>
+
+              <div className="web3-form-group web3-form-group--full">
+                <label className="web3-form-label" htmlFor="event-field-description">Description *</label>
+                <textarea
+                  id="event-field-description"
+                  value={eventForm.description}
+                  onChange={(e) => handleChange('event', 'description', e.target.value)}
+                  onBlur={() => handleBlur('event', 'description')}
+                  rows={4}
+                  placeholder="Describe the atmosphere, audience, or experience attendees can expect — energy, format, notable acts, dress code, or what makes this drop different from a generic listing."
+                  aria-invalid={Boolean(eventTouched.description && eventErrors.description)}
+                  aria-describedby={eventTouched.description && eventErrors.description ? 'description-error' : undefined}
+                  className={`web3-form-input ${eventTouched.description && eventErrors.description ? 'web3-form-input--error' : ''}`}
+                />
+                <p className="web3-form-hint" id="description-hint">
+                  This copy powers discovery and poster tone. Aim for at least a few vivid sentences (minimum 20 characters).
+                </p>
+                {eventTouched.description && eventErrors.description && (
+                  <div id="description-error" className="web3-form-error">{eventErrors.description}</div>
+                )}
+              </div>
+
+              <div className="web3-form-group">
+                <label className="web3-form-label" htmlFor="event-field-category">Event category *</label>
+                <select
+                  id="event-field-category"
+                  value={eventForm.category}
+                  onChange={(e) => handleChange('event', 'category', e.target.value)}
+                  onBlur={() => handleBlur('event', 'category')}
+                  aria-invalid={Boolean(eventTouched.category && eventErrors.category)}
+                  aria-describedby={eventTouched.category && eventErrors.category ? 'category-error' : 'category-hint'}
+                  className={`web3-form-input ${eventTouched.category && eventErrors.category ? 'web3-form-input--error' : ''}`}
+                >
+                  <option value="" disabled>
+                    Select a category
+                  </option>
+                  {EVENT_CATEGORY_OPTIONS.map((o) => (
+                    <option key={o.id} value={o.id}>{o.label}</option>
+                  ))}
+                </select>
+                <p className="web3-form-hint" id="category-hint">
+                  Drives marketplace colors, poster mood, and browse filters — pick the closest fit.
+                </p>
+                {eventTouched.category && eventErrors.category && (
+                  <div id="category-error" className="web3-form-error">{eventErrors.category}</div>
+                )}
+              </div>
+
+              <div className="web3-form-group">
+                <label className="web3-form-label" htmlFor="event-field-date">Date &amp; time *</label>
+                <input
+                  id="event-field-date"
+                  type="datetime-local"
+                  value={eventForm.date}
+                  onChange={(e) => handleChange('event', 'date', e.target.value)}
+                  onBlur={() => handleBlur('event', 'date')}
+                  aria-invalid={Boolean(eventTouched.date && eventErrors.date)}
+                  aria-describedby={eventTouched.date && eventErrors.date ? 'date-error' : undefined}
+                  className={`web3-form-input ${eventTouched.date && eventErrors.date ? 'web3-form-input--error' : ''}`}
+                />
+                {eventTouched.date && eventErrors.date && (
+                  <div id="date-error" className="web3-form-error">{eventErrors.date}</div>
+                )}
+              </div>
+
+              <div className="web3-form-group">
+                <label className="web3-form-label" htmlFor="event-field-venue">Venue *</label>
+                <input
+                  id="event-field-venue"
+                  type="text"
+                  value={eventForm.venue}
+                  onChange={(e) => handleChange('event', 'venue', e.target.value)}
+                  onBlur={() => handleBlur('event', 'venue')}
+                  aria-invalid={Boolean(eventTouched.venue && eventErrors.venue)}
+                  aria-describedby={eventTouched.venue && eventErrors.venue ? 'venue-error' : undefined}
+                  className={`web3-form-input ${eventTouched.venue && eventErrors.venue ? 'web3-form-input--error' : ''}`}
+                />
+                {eventTouched.venue && eventErrors.venue && (
+                  <div id="venue-error" className="web3-form-error">{eventErrors.venue}</div>
+                )}
+              </div>
+            </div>
+
+            <details className="organizer-event-details">
+              <summary className="organizer-event-details__summary">Visual identity (optional)</summary>
+              <div className="web3-form-grid" style={{ marginTop: '0.75rem' }}>
+                <div className="web3-form-group web3-form-group--full">
+                  <label className="web3-form-label" htmlFor="event-field-coverImageUrl">Cover / poster image URL</label>
+                  <input
+                    id="event-field-coverImageUrl"
+                    type="url"
+                    inputMode="url"
+                    autoComplete="off"
+                    placeholder="https://your-cdn.com/poster.jpg"
+                    value={eventForm.coverImageUrl}
+                    onChange={(e) => handleChange('event', 'coverImageUrl', e.target.value)}
+                    onBlur={() => handleBlur('event', 'coverImageUrl')}
+                    aria-invalid={Boolean(eventTouched.coverImageUrl && eventErrors.coverImageUrl)}
+                    aria-describedby={
+                      eventTouched.coverImageUrl && eventErrors.coverImageUrl ? 'coverImageUrl-error' : 'coverImageUrl-hint'
+                    }
+                    className={`web3-form-input ${eventTouched.coverImageUrl && eventErrors.coverImageUrl ? 'web3-form-input--error' : ''}`}
+                  />
+                  <p className="web3-form-hint" id="coverImageUrl-hint">
+                    HTTPS link to artwork you host (Imgur, Cloudinary, IPFS gateway, etc.). When set, marketplace cards use this image first.
+                  </p>
+                  {eventTouched.coverImageUrl && eventErrors.coverImageUrl && (
+                    <div id="coverImageUrl-error" className="web3-form-error">{eventErrors.coverImageUrl}</div>
+                  )}
+                </div>
+                <div className="web3-form-group web3-form-group--full">
+                  <label className="web3-form-label" htmlFor="event-field-visualMood">Visual mood</label>
+                  <select
+                    id="event-field-visualMood"
+                    value={eventForm.visualMood}
+                    onChange={(e) => handleChange('event', 'visualMood', e.target.value)}
+                    onBlur={() => handleBlur('event', 'visualMood')}
+                    aria-invalid={Boolean(eventTouched.visualMood && eventErrors.visualMood)}
+                    aria-describedby={
+                      eventTouched.visualMood && eventErrors.visualMood ? 'visualMood-error' : 'visualMood-hint'
+                    }
+                    className={`web3-form-input ${eventTouched.visualMood && eventErrors.visualMood ? 'web3-form-input--error' : ''}`}
+                  >
+                    {VISUAL_MOOD_OPTIONS.map((o) => (
+                      <option key={o.id || 'auto'} value={o.id}>{o.label}</option>
+                    ))}
+                  </select>
+                  <p className="web3-form-hint" id="visualMood-hint">
+                    Subtly nudges deterministic poster gradients. Auto keeps tuning based on category only.
+                  </p>
+                  {eventTouched.visualMood && eventErrors.visualMood && (
+                    <div id="visualMood-error" className="web3-form-error">{eventErrors.visualMood}</div>
+                  )}
+                </div>
+              </div>
+            </details>
+
+            <h4 className="organizer-form-section-title">Tickets &amp; resale</h4>
+            <div className="web3-form-grid">
               {[
-                { label: 'Event Name *',       field: 'name',           type: 'text',     full: true  },
-                { label: 'Description *',      field: 'description',    type: 'textarea', full: true  },
-                { label: 'Date & Time *',      field: 'date',           type: 'datetime-local'        },
-                { label: 'Venue *',            field: 'venue',          type: 'text'                  },
-                { label: 'Max Tickets *',      field: 'maxTickets',     type: 'number'                },
-                { label: 'Ticket Price (ETH)*',field: 'ticketPrice',    type: 'number', step: '0.001'},
-                { label: 'Max Resale Price',   field: 'maxResalePrice', type: 'number', step: '0.001'},
+                { label: 'Max Tickets *', field: 'maxTickets', type: 'number' },
+                { label: 'Ticket Price (ETH)*', field: 'ticketPrice', type: 'number', step: '0.001' },
+                { label: 'Max Resale Price', field: 'maxResalePrice', type: 'number', step: '0.001' },
                 {
                   label: 'Resale royalty (%) *',
                   field: 'royaltyPercent',
@@ -648,39 +851,26 @@ const handleRegisterOnChain = async (event) => {
                   max: '100',
                   hint: 'Your share of secondary sales (e.g. 5 = 5%). Saved as basis points for ERC-2981.',
                 },
-                { label: 'Max Resales',        field: 'maxResales',     type: 'number'                },
-              ].map(f => (
+                { label: 'Max Resales', field: 'maxResales', type: 'number' },
+              ].map((f) => (
                 <div key={f.field} className={`web3-form-group ${f.full ? 'web3-form-group--full' : ''}`}>
                   <label className="web3-form-label" htmlFor={`event-field-${f.field}`}>
                     {f.label}
                   </label>
-                  {f.type === 'textarea' ? (
-                    <textarea
-                      id={`event-field-${f.field}`}
-                      value={eventForm[f.field]}
-                      onChange={e => handleChange('event', f.field, e.target.value)}
-                      onBlur={() => handleBlur('event', f.field)}
-                      rows={3}
-                      aria-invalid={Boolean(eventTouched[f.field] && eventErrors[f.field])}
-                      aria-describedby={eventTouched[f.field] && eventErrors[f.field] ? `${f.field}-error` : undefined}
-                      className={`web3-form-input ${eventTouched[f.field] && eventErrors[f.field] ? 'web3-form-input--error' : ''}`}
-                    />
-                  ) : (
-                    <input
-                      id={`event-field-${f.field}`}
-                      type={f.type}
-                      value={eventForm[f.field]}
-                      onChange={e => handleChange('event', f.field, e.target.value)}
-                      onBlur={() => handleBlur('event', f.field)}
-                      step={f.step}
-                      max={f.max}
-                      min={f.type === 'number' ? '0' : undefined}
-                      inputMode={f.type === 'number' ? 'decimal' : undefined}
-                      aria-invalid={Boolean(eventTouched[f.field] && eventErrors[f.field])}
-                      aria-describedby={eventTouched[f.field] && eventErrors[f.field] ? `${f.field}-error` : undefined}
-                      className={`web3-form-input ${eventTouched[f.field] && eventErrors[f.field] ? 'web3-form-input--error' : ''}`}
-                    />
-                  )}
+                  <input
+                    id={`event-field-${f.field}`}
+                    type={f.type}
+                    value={eventForm[f.field]}
+                    onChange={(e) => handleChange('event', f.field, e.target.value)}
+                    onBlur={() => handleBlur('event', f.field)}
+                    step={f.step}
+                    max={f.max}
+                    min={f.type === 'number' ? '0' : undefined}
+                    inputMode={f.type === 'number' ? 'decimal' : undefined}
+                    aria-invalid={Boolean(eventTouched[f.field] && eventErrors[f.field])}
+                    aria-describedby={eventTouched[f.field] && eventErrors[f.field] ? `${f.field}-error` : undefined}
+                    className={`web3-form-input ${eventTouched[f.field] && eventErrors[f.field] ? 'web3-form-input--error' : ''}`}
+                  />
                   {f.hint && (
                     <p className="web3-form-hint" id={`${f.field}-hint`}>
                       {f.hint}

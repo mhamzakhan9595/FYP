@@ -16,8 +16,8 @@
   inset: 0;
   z-index: 0;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  align-items: stretch;
+  justify-content: stretch;
   background: linear-gradient(
     145deg,
     hsl(var(--bp-event-h), 48%, 38%),
@@ -44,18 +44,191 @@ html[data-theme='light'] .bp-event-cover__fallback {
   );
 }
 
-.bp-event-cover__mono {
+/* Poster-style fallback (default variant) — cinematic, no giant initials */
+.bp-event-cover__poster {
   position: relative;
   z-index: 1;
-  font-size: clamp(0.75rem, 2.8vw, 1.35rem);
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  color: rgba(255, 255, 255, 0.94);
-  text-shadow: 0 2px 24px rgba(0, 0, 0, 0.4);
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 100%;
+  overflow: hidden;
+}
+
+.bp-event-cover__poster-lights {
+  position: absolute;
+  inset: -20%;
+  background: conic-gradient(
+    from 210deg at 50% 120%,
+    hsla(var(--bp-event-h2), 85%, 62%, 0.35),
+    transparent 32%,
+    hsla(calc(var(--bp-event-h) + 40), 80%, 55%, 0.22) 52%,
+    transparent 70%,
+    hsla(var(--bp-event-h2), 75%, 58%, 0.28)
+  );
+  opacity: 0.85;
+  animation: bpPosterLights 22s ease-in-out infinite;
   pointer-events: none;
-  padding: 0.35rem;
-  text-align: center;
-  line-height: 1.1;
+}
+
+.bp-event-cover__poster-grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.14;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+  mix-blend-mode: overlay;
+  pointer-events: none;
+}
+
+.bp-event-cover__poster-angled {
+  position: absolute;
+  top: -30%;
+  right: -25%;
+  width: 68%;
+  height: 95%;
+  transform: rotate(-12deg);
+  background: linear-gradient(
+    165deg,
+    hsla(var(--bp-event-h), 72%, 52%, 0.22),
+    transparent 55%
+  );
+  pointer-events: none;
+}
+
+.bp-event-cover__poster-brand {
+  position: absolute;
+  top: 10px;
+  left: 11px;
+  z-index: 3;
+  font-size: 0.52rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.45);
+  pointer-events: none;
+}
+
+.bp-event-cover__poster-body {
+  position: relative;
+  z-index: 4;
+  padding: 2.1rem 0.85rem 0.85rem;
+  background: linear-gradient(to top, rgba(2, 6, 23, 0.92) 0%, rgba(2, 6, 23, 0.55) 52%, transparent 100%);
+}
+
+.bp-event-cover__poster-title {
+  font-size: clamp(0.95rem, 2.6vw, 1.35rem);
+  font-weight: 820;
+  line-height: 1.18;
+  letter-spacing: -0.03em;
+  color: rgba(255, 255, 255, 0.98);
+  text-shadow: 0 10px 36px rgba(0, 0, 0, 0.55);
+  max-width: 100%;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.bp-event-cover__poster-tagline {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 0.68rem;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(226, 232, 240, 0.78);
+}
+
+.bp-event-cover[data-bp-category='concert'] .bp-event-cover__fallback {
+  background: linear-gradient(150deg, hsl(calc(var(--bp-event-h) + 8), 58%, 36%), hsl(292, 48%, 22%) 55%, #0f172a);
+}
+
+.bp-event-cover[data-bp-category='festival'] .bp-event-cover__fallback {
+  background: linear-gradient(145deg, hsl(calc(var(--bp-event-h) + 18), 62%, 38%), hsl(calc(var(--bp-event-h2) + 10), 52%, 26%) 50%, #0c1222);
+}
+
+.bp-event-cover[data-bp-category='sports'] .bp-event-cover__fallback {
+  background: linear-gradient(135deg, hsl(calc(var(--bp-event-h) - 6), 58%, 34%), hsl(220, 42%, 18%) 60%, #020617);
+}
+
+.bp-event-cover[data-bp-category='theater'] .bp-event-cover__fallback {
+  background: linear-gradient(168deg, hsl(calc(var(--bp-event-h) + 42), 38%, 28%), #020617 70%);
+}
+
+.bp-event-cover[data-bp-category='conference'] .bp-event-cover__fallback {
+  background: linear-gradient(145deg, hsl(var(--bp-event-h), 28%, 32%), hsl(215, 22%, 18%) 65%, #020617);
+}
+
+.bp-event-cover[data-bp-category='comedy'] .bp-event-cover__fallback {
+  background: linear-gradient(155deg, hsl(calc(var(--bp-event-h) + 24), 52%, 34%), hsl(328, 42%, 22%) 58%, #0a0c18);
+}
+
+.bp-event-cover[data-bp-category='gaming'] .bp-event-cover__fallback {
+  background: linear-gradient(138deg, hsl(calc(var(--bp-event-h) - 8), 58%, 32%), hsl(200, 48%, 16%) 62%, #020617);
+}
+
+.bp-event-cover[data-bp-category='club_night'] .bp-event-cover__fallback {
+  background: linear-gradient(152deg, hsl(calc(var(--bp-event-h) + 12), 62%, 30%), hsl(270, 48%, 18%) 55%, #050510);
+}
+
+.bp-event-cover[data-bp-category='expo'] .bp-event-cover__fallback {
+  background: linear-gradient(148deg, hsl(var(--bp-event-h), 32%, 34%), hsl(205, 26%, 20%) 60%, #0b1220);
+}
+
+.bp-event-cover[data-bp-category='university'] .bp-event-cover__fallback {
+  background: linear-gradient(160deg, hsl(calc(var(--bp-event-h) + 6), 40%, 36%), hsl(222, 36%, 22%) 65%, #0c1424);
+}
+
+.bp-event-cover[data-bp-category='crypto_web3'] .bp-event-cover__fallback {
+  background: linear-gradient(142deg, hsl(calc(var(--bp-event-h) + 20), 58%, 32%), hsl(265, 52%, 20%) 58%, #06030f);
+}
+
+.bp-event-cover[data-bp-category='community'] .bp-event-cover__fallback {
+  background: linear-gradient(150deg, hsl(calc(var(--bp-event-h) + 4), 46%, 36%), hsl(158, 36%, 22%) 62%, #071210);
+}
+
+.bp-event-cover[data-bp-category='workshop'] .bp-event-cover__fallback {
+  background: linear-gradient(146deg, hsl(var(--bp-event-h), 36%, 34%), hsl(210, 28%, 20%) 64%, #0a1018);
+}
+
+.bp-event-cover[data-bp-category='mixed_experience'] .bp-event-cover__fallback,
+.bp-event-cover[data-bp-category='general'] .bp-event-cover__fallback {
+  background: linear-gradient(145deg, hsl(var(--bp-event-h), 44%, 34%), hsl(calc(var(--bp-event-h2) + 12), 40%, 22%) 55%, #0b1220);
+}
+
+/* Optional mood: subtle poster-light emphasis (no photo filter). */
+.bp-event-cover[data-bp-mood='neon'] .bp-event-cover__poster-lights,
+.bp-event-cover[data-bp-mood='high_energy'] .bp-event-cover__poster-lights {
+  opacity: 0.96;
+}
+
+.bp-event-cover[data-bp-mood='minimal'] .bp-event-cover__poster-lights,
+.bp-event-cover[data-bp-mood='elegant'] .bp-event-cover__poster-lights {
+  opacity: 0.72;
+}
+
+.bp-event-cover[data-bp-mood='dark'] .bp-event-cover__fallback::before {
+  opacity: 0.22;
+}
+
+@keyframes bpPosterLights {
+  0%,
+  100% {
+    transform: rotate(0deg) scale(1);
+    opacity: 0.78;
+  }
+  50% {
+    transform: rotate(8deg) scale(1.04);
+    opacity: 0.95;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bp-event-cover__poster-lights {
+    animation: none;
+  }
 }
 
 .bp-event-cover__img {
@@ -99,6 +272,12 @@ html[data-theme='light'] .bp-event-cover__fallback {
   background: rgba(2, 6, 23, 0.42);
   border: 1px solid rgba(226, 232, 240, 0.22);
   backdrop-filter: blur(3px);
+}
+
+.bp-event-cover__vibe-tag--editorial {
+  letter-spacing: 0.1em;
+  border-color: color-mix(in srgb, var(--primary-300) 45%, rgba(226, 232, 240, 0.28));
+  background: color-mix(in srgb, rgba(2, 6, 23, 0.55) 70%, rgba(124, 58, 237, 0.18));
 }
 
 /* Feed: event-first artwork without repetitive initials */
@@ -176,7 +355,6 @@ html[data-theme='light'] .bp-event-cover__feed-title-wrap {
   pointer-events: none;
 }
 
-.bp-event-cover__mono--small {
-  font-size: clamp(0.68rem, 2vw, 0.95rem);
-  margin: auto;
+.bp-event-cover__feed-title--faint {
+  opacity: 0.75;
 }

@@ -23,9 +23,11 @@ import '../AvailableEvents.css';
 import '../Common.css';
 import '../ResaleDiscovery.css';
 import './marketplace/MarketplaceBrowseToolbar.css';
-import ExpandingEventCards from './ui/ExpandingEventCards';
+import DiscoveryEventRail from './ui/DiscoveryEventRail';
+import MarketplaceDiscoveryContinuity from './ui/MarketplaceDiscoveryContinuity';
 import ResalePathCard from './ui/ResalePathCard';
 import MarketplaceInsightsPanel from './ui/MarketplaceInsightsPanel';
+import MarketplacePulseStrip from './ui/MarketplacePulseStrip';
 
 const AvailableEvents = ({
   eventDetailBasePath = '/marketplace/event',
@@ -236,6 +238,18 @@ const AvailableEvents = ({
   const statusColor = { pending: 'var(--warning-dark)', approved: 'var(--success-dark)', rejected: 'var(--danger-dark)' };
   const eventsBasePath = eventDetailBasePath.startsWith('/marketplace/') ? '/marketplace/events' : '/events';
   const highPremiumShare = 0;
+  const pulseSignals = useMemo(() => {
+    const timelineLabel =
+      activeFilter === 'upcoming' ? 'Upcoming / ongoing focus' : activeFilter === 'past' ? 'Past / archive focus' : 'All timelines';
+    const organizerFrag =
+      isOrganizer && myDraftEvents.length > 0
+        ? ` · ${myDraftEvents.length} submission${myDraftEvents.length === 1 ? '' : 's'} awaiting review`
+        : '';
+    return [
+      `${displayedEvents.length} visible · ${upcomingCount} upcoming · ${pastCount} past${organizerFrag}`,
+      `${timelineLabel}`,
+    ];
+  }, [displayedEvents.length, upcomingCount, pastCount, activeFilter, isOrganizer, myDraftEvents.length]);
   const activeAdvancedEventFilterCount =
     (mode === 'all' && lifecycleSegment !== 'all' ? 1 : 0) +
     ((mode === 'upcoming' || mode === 'past' || (mode === 'chooser' && hasFocusedEvent)) &&
@@ -402,7 +416,7 @@ High-premium share: ${highPremiumShare.toFixed(1)}%`;
       {error && <div className="error-message">{error}</div>}
 
       <MarketplaceInsightsPanel
-        title="Resale Discovery Intelligence"
+        title="Event Snapshot"
         subtitle={
           mode === 'past'
             ? 'Past-event timeline intelligence and archived market scope.'
@@ -410,12 +424,9 @@ High-premium share: ${highPremiumShare.toFixed(1)}%`;
               ? 'Upcoming and ongoing event market scope.'
               : 'Event market scope and timeline intelligence.'
         }
-        badgeText="Event market intelligence"
+        badgeText="Live market snapshot"
         headerRight={
           <div className="resale-benchmark-actions" style={{ marginTop: 0 }}>
-            <button type="button" className="btn btn-secondary" onClick={() => navigate(eventsBasePath)}>
-              Share view
-            </button>
             <button type="button" className="btn btn-outline" onClick={handleCopyEventSnapshot}>
               Copy snapshot
             </button>
@@ -427,7 +438,7 @@ High-premium share: ${highPremiumShare.toFixed(1)}%`;
         primary={{
           label: 'All Events',
           value: `${events.length}`,
-          sub: 'Events in scope',
+          sub: 'Live event universe',
           pill: (
             <>
               <CalendarDays size={14} strokeWidth={1.8} style={{ marginRight: 4 }} aria-hidden="true" />
@@ -493,6 +504,7 @@ High-premium share: ${highPremiumShare.toFixed(1)}%`;
           </>
         }
       />
+      <MarketplacePulseStrip items={pulseSignals} ariaLabel="Events marketplace pulse" />
 
       {/* NEW: Organizer's Pending/Rejected Events section */}
       {isOrganizer && myDraftEvents.length > 0 && pendingPanelVisible && (
@@ -656,15 +668,16 @@ High-premium share: ${highPremiumShare.toFixed(1)}%`;
             </div>
           ) : (
             <div>
-              <div style={{ marginBottom: '1rem' }}>
-                <ExpandingEventCards
-                  items={displayedEvents.map((event) =>
-                    buildExpandingEventCardItem(event, { metricsContext: 'browse', now })
-                  )}
-                  defaultButtonLabel="Description"
-                  onSelect={(item) => navigate(`${eventDetailBasePath.replace(/\/$/, '')}/${item.eventId}`)}
-                />
-              </div>
+              <DiscoveryEventRail
+                heading={mode === 'past' ? 'Archive discovery' : mode === 'upcoming' ? 'Live & upcoming' : 'Event discovery'}
+                subheading="Large-format cards — scroll the rail or let it drift slowly. Select a show to open its marketplace page."
+                items={displayedEvents.map((event) =>
+                  buildExpandingEventCardItem(event, { metricsContext: 'browse', now })
+                )}
+                defaultButtonLabel="Event details"
+                onSelect={(item) => navigate(`${eventDetailBasePath.replace(/\/$/, '')}/${item.eventId}`)}
+              />
+              {isMarketplacePage && displayedEvents.length > 0 ? <MarketplaceDiscoveryContinuity /> : null}
             </div>
           )}
         </>
