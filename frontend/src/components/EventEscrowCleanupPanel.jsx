@@ -4,8 +4,9 @@ import blockchainService, { MARKETPLACE_MAX_CANCEL_BATCH } from '../services/blo
 import { Store, RefreshCw, AlertTriangle, CheckCircle2 } from 'lucide-react';
 
 /**
- * Organizer/admin: batch return escrowed marketplace tickets after event cancellation.
- * Sellers: batch-cancel own listings (same wallet) via "Delist selected".
+ * Post-cancellation recovery tools.
+ * Organizer/admin: return listed tickets to sellers.
+ * Seller: remove your own active listings in batches.
  */
 export default function EventEscrowCleanupPanel({
   eventId,
@@ -150,7 +151,7 @@ export default function EventEscrowCleanupPanel({
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <Store size={18} strokeWidth={1.8} aria-hidden />
-          <strong>Marketplace escrow cleanup</strong>
+          <strong>Return listed tickets to sellers</strong>
         </div>
         <button type="button" className="btn btn-outline" onClick={load} disabled={loading || busy} style={{ fontSize: '0.8rem' }}>
           <RefreshCw size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden />
@@ -159,24 +160,22 @@ export default function EventEscrowCleanupPanel({
       </div>
 
       <p style={{ margin: '8px 0 10px', fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.55 }}>
-        After an event is <strong>cancelled on-chain</strong>, the organizer (or NFT admin) can batch-return escrowed tickets to
-        their listing sellers. Sellers can also <strong>delist selected</strong> tickets they still control in one or more
-        transactions (up to {MARKETPLACE_MAX_CANCEL_BATCH} per batch). Requires an updated marketplace contract with batch delist.
+        If an event is cancelled, use this panel to send listed tickets back to sellers. You can also remove your own active
+        listings in batches (up to {MARKETPLACE_MAX_CANCEL_BATCH} per transaction).
       </p>
 
       {!batchCancelSupported && (
         <p className="error-message" style={{ marginBottom: 10, fontSize: '0.85rem' }}>
-          Connected marketplace does not expose <code>MAX_CANCEL_BATCH</code>. Deploy the latest <code>Marketplace.sol</code> from this
-          repo and update addresses.
+          Current marketplace contract does not support bulk removal. Upgrade marketplace deployment to enable batch actions.
         </p>
       )}
 
       {loading ? (
-        <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-muted)' }}>Loading indexed escrow listings…</p>
+        <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-muted)' }}>Loading active listed tickets…</p>
       ) : tokenIds.length === 0 ? (
         <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
           <CheckCircle2 size={14} strokeWidth={1.8} style={{ display: 'inline', verticalAlign: 'middle', marginRight: 6 }} aria-hidden />
-          No active marketplace listings found for indexed tickets of this event.
+          No active listings currently need recovery for this event.
         </p>
       ) : (
         <>
@@ -196,8 +195,8 @@ export default function EventEscrowCleanupPanel({
             >
               <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden />
               <span>
-                On-chain event is still marked <strong>active</strong>. Organizer scoped return only works after{' '}
-                <strong>cancelEvent</strong>. Sellers can still delist their own listings below.
+                This event is still active. Seller-return actions unlock after event cancellation. Sellers can still remove their own
+                listings below.
               </span>
             </div>
           )}
@@ -229,9 +228,9 @@ export default function EventEscrowCleanupPanel({
                 className="btn btn-primary"
                 disabled={busy || !batchCancelSupported || tokenIds.length === 0 || !chainEventInactive}
                 onClick={runOrganizerReturnAll}
-                title={!chainEventInactive ? 'Cancel the event on-chain first' : 'Return all escrowed tickets to listing sellers'}
+                title={!chainEventInactive ? 'Cancel the event first' : 'Return all listed tickets to sellers'}
               >
-                Return all escrowed ({tokenIds.length})
+                Return all listed tickets ({tokenIds.length})
               </button>
               <button
                 type="button"
@@ -252,17 +251,17 @@ export default function EventEscrowCleanupPanel({
                 disabled={busy || !batchCancelSupported || selectedList.length === 0}
                 onClick={runSellerDelistSelected}
               >
-                Delist selected (seller wallet)
+                Remove selected listings
               </button>
               <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                Only succeeds for listings where your wallet is the on-chain seller.
+                Works only for listings created by your connected wallet.
               </span>
             </div>
           )}
 
           {progress && (
             <p style={{ margin: '10px 0 0', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-              Batch {progress.current} / {progress.total} ({progress.phase === 'organizer' ? 'organizer cleanup' : 'seller delist'})…
+              Batch {progress.current} / {progress.total} ({progress.phase === 'organizer' ? 'seller return' : 'listing removal'})…
             </p>
           )}
         </>
@@ -276,8 +275,8 @@ export default function EventEscrowCleanupPanel({
 
       {lastResult?.ok && (
         <p style={{ marginTop: 10, marginBottom: 0, fontSize: '0.85rem', color: '#16a34a' }}>
-          Success: {lastResult.batchCount ?? lastResult.hashes?.length ?? 0} transaction(s).{' '}
-          {lastResult.kind === 'organizer' ? 'NFTs returned to listing sellers.' : 'Your listings were removed.'}
+          Done: {lastResult.batchCount ?? lastResult.hashes?.length ?? 0} transaction(s).{' '}
+          {lastResult.kind === 'organizer' ? 'Tickets were returned to sellers.' : 'Selected listings were removed.'}
         </p>
       )}
     </div>

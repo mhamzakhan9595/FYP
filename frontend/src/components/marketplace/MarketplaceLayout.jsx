@@ -8,7 +8,6 @@ import {
   ListOrdered,
   Radio,
 } from 'lucide-react';
-import { useAuth } from '../../contexts/AuthContext';
 import './MarketplaceLayout.css';
 import MarketplaceWalletInfo from './MarketplaceWalletInfo';
 import MarketplaceChromeBar from './MarketplaceChromeBar';
@@ -35,7 +34,6 @@ const nav = [
  * Redirects legacy ?tab=sell on /marketplace to /marketplace/sell.
  */
 const MarketplaceLayout = () => {
-  const { backendStatus } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -81,19 +79,6 @@ const MarketplaceLayout = () => {
             ))}
           </div>
           <MarketplaceWalletInfo />
-        </div>
-
-        <div className="mp-subnav-footer">
-          <div
-            className={`connection-status mp-api-status${backendStatus ? ' mp-api-status--ok' : ' mp-api-status--offline'}`}
-            role="status"
-            aria-live="polite"
-          >
-            <div className={`status-dot ${backendStatus ? 'connected' : 'error'}`} />
-            <span className="status-text">
-              {backendStatus ? 'Connected' : 'Backend Offline'}
-            </span>
-          </div>
         </div>
 
         <MarketplaceChromeBar chrome={chrome} />

@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useMarketplaceChrome } from '../hooks/useMarketplaceChrome.js';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
@@ -37,12 +38,14 @@ import {
   BarChart3,
   CalendarDays,
   CircleDollarSign,
+  SlidersHorizontal,
 } from 'lucide-react';
 import '../EventManagement.css';
 import "../AvailableEvents.css";
 import "../Common.css";
 import "../TicketDesignSystem.css";
 import "../ResaleDiscovery.css";
+import './marketplace/MarketplaceBrowseToolbar.css';
 import ExpandingEventCards from './ui/ExpandingEventCards';
 import { buildExpandingEventCardItem } from '../utils/eventCardPresentation.js';
 import ResalePathCard from './ui/ResalePathCard';
@@ -71,7 +74,7 @@ const SellTickets = ({
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [realBalance, setRealBalance] = useState('');
-  const [filter, setFilter] = useState('available'); // 'available', 'listed', 'all'
+  const [filter, setFilter] = useState('all'); // kept for scoped filtering logic
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [priceInputs, setPriceInputs] = useState({});
   const [priceErrors, setPriceErrors] = useState({});
@@ -96,6 +99,9 @@ const SellTickets = ({
   const [eventDetailsMap, setEventDetailsMap] = useState({});
   const [selectedEventKey, setSelectedEventKey] = useState('');
   const [sellTimelineSegment, setSellTimelineSegment] = useState('all');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const closeBtnRef = useRef(null);
+  const openBtnRef = useRef(null);
   const isEventMode = mode === 'event' && Boolean(routeEventId);
   const isChooserMode = mode === 'chooser';
   const isUnifiedHub = mode === 'all';
@@ -103,7 +109,7 @@ const SellTickets = ({
   const { mergeChrome } = useMarketplaceChrome();
 
   const sellChrome = useMemo(() => {
-    let title = 'Sell tickets';
+    let title = '';
     let subtitle = null;
     let backFallback = '/marketplace';
 
@@ -114,7 +120,7 @@ const SellTickets = ({
       subtitle = 'List and manage resale for this event';
       backFallback = sellBackFromNav || '/marketplace/sell';
     } else if (mode === 'all') {
-      subtitle = 'Unified inventory — narrow by timeline, then open an event to list.';
+      subtitle = null;
     } else if (mode === 'upcoming') {
       title = 'Sell tickets · Upcoming';
       subtitle = 'Active and upcoming events';
@@ -131,6 +137,31 @@ const SellTickets = ({
   useEffect(() => {
     setSellTimelineSegment('all');
   }, [mode, routeEventId]);
+
+  useEffect(() => {
+    if (!filtersOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setFiltersOpen(false);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [filtersOpen]);
+
+  useEffect(() => {
+    if (filtersOpen) {
+      const t = window.setTimeout(() => closeBtnRef.current?.focus(), 50);
+      return () => window.clearTimeout(t);
+    }
+    return undefined;
+  }, [filtersOpen]);
+
+  const closeFiltersDrawer = () => {
+    setFiltersOpen(false);
+    window.setTimeout(() => openBtnRef.current?.focus(), 0);
+  };
 
   useEffect(() => {
     if (!isMarketplaceRoute) return;
@@ -566,16 +597,12 @@ const SellTickets = ({
     [isEventMode, routeEventId, mode, sellTimelineSegment, eventDetailsMap]
   );
 
-  const filteredTickets = useMemo(
-    () =>
-      tickets.filter((ticket) => {
-        if (filter === 'available') return !ticket.isUsed && !ticket.isListed;
-        if (filter === 'listed') return ticket.isListed;
-        if (filter === 'used') return ticket.isUsed;
-        return true;
-      }),
-    [tickets, filter]
-  );
+  const filteredTickets = useMemo(() => {
+    if (filter === 'available') return tickets.filter((ticket) => !ticket.isUsed && !ticket.isListed);
+    if (filter === 'listed') return tickets.filter((ticket) => ticket.isListed);
+    if (filter === 'used') return tickets.filter((ticket) => ticket.isUsed);
+    return tickets;
+  }, [tickets, filter]);
 
   const scopedTickets = useMemo(
     () => tickets.filter(ticketMatchesDiscoveryScope),
@@ -962,6 +989,69 @@ const SellTickets = ({
                 thirdValue: discoveryStats.used,
               };
 
+  const sellFiltersActiveCount = filter !== 'all' ? 1 : 0;
+  const sellFilterDrawer = filtersOpen
+    ? createPortal(
+        <>
+          <div
+            className="mp-browse-drawer-overlay mp-browse-drawer-overlay--open"
+            role="presentation"
+            aria-hidden={!filtersOpen}
+            onClick={closeFiltersDrawer}
+          />
+          <div
+            className="mp-browse-drawer mp-browse-drawer--open"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="sell-filters-title"
+          >
+            <div className="mp-browse-drawer__head">
+              <div>
+                <h2 id="sell-filters-title">Refine sell inventory</h2>
+                <p>Optional filters for ticket state in your current timeline scope.</p>
+              </div>
+              <button
+                type="button"
+                ref={closeBtnRef}
+                className="mp-browse-drawer__close"
+                aria-label="Close filters"
+                onClick={closeFiltersDrawer}
+              >
+                <X size={20} strokeWidth={1.8} aria-hidden />
+              </button>
+            </div>
+            <div className="mp-browse-drawer__body">
+              <section className="mp-browse-drawer__section" aria-labelledby="sell-drawer-state">
+                <h3 id="sell-drawer-state" className="mp-browse-drawer__section-title">
+                  Ticket state
+                </h3>
+                <label className="mp-browse-toolbar__field" htmlFor="sell-ticket-state">
+                  <span className="mp-browse-toolbar__sort" style={{ marginBottom: 4 }}>
+                    Show
+                  </span>
+                  <select id="sell-ticket-state" value={filter} onChange={(e) => setFilter(e.target.value)}>
+                    <option value="all">All tickets</option>
+                    <option value="available">Available to list</option>
+                    <option value="listed">Listed tickets</option>
+                    <option value="used">Used tickets</option>
+                  </select>
+                </label>
+              </section>
+            </div>
+            <div className="mp-browse-drawer__footer">
+              <button type="button" className="btn btn-outline btn-compact" onClick={() => setFilter('all')}>
+                Reset filters
+              </button>
+              <button type="button" className="btn btn-secondary btn-compact" onClick={closeFiltersDrawer}>
+                Done
+              </button>
+            </div>
+          </div>
+        </>,
+        document.body
+      )
+    : null;
+
   if (loading && tickets.length === 0) {
     return (
       <div className="loading-container">
@@ -1181,7 +1271,7 @@ const SellTickets = ({
       <>
           {isUnifiedHub && (
             <div className="filter-tabs card" style={{ marginTop: 14 }}>
-              <div className="tabs" style={{ flexWrap: 'wrap', gap: 8 }}>
+              <div className="tabs" style={{ flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
                 {[
                   { id: 'all', label: 'All timelines' },
                   { id: 'upcoming', label: 'Upcoming / ongoing' },
@@ -1203,107 +1293,58 @@ const SellTickets = ({
                 >
                   Classic timeline
                 </button>
+                <button
+                  type="button"
+                  ref={openBtnRef}
+                  className="btn btn-outline btn-sm"
+                  style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                  aria-expanded={filtersOpen}
+                  onClick={() => setFiltersOpen(true)}
+                >
+                  <SlidersHorizontal size={14} strokeWidth={1.8} aria-hidden />
+                  More filters
+                  {sellFiltersActiveCount > 0 ? (
+                    <span className="mp-browse-toolbar__badge" style={{ marginLeft: 4 }}>{sellFiltersActiveCount}</span>
+                  ) : null}
+                </button>
               </div>
             </div>
           )}
-          <div className="filter-tabs card">
-            <div className="tabs">
-              <button 
-                className={`tab-btn ${filter === 'available' ? 'active' : ''}`}
-                onClick={() => setFilter('available')}
-              >
-                <span className="tab-icon"><Ticket size={14} strokeWidth={1.8} aria-hidden="true" /></span>
-                Available ({discoveryStats.available})
-              </button>
-              <button 
-                className={`tab-btn ${filter === 'listed' ? 'active' : ''}`}
-                onClick={() => setFilter('listed')}
-              >
-                <span className="tab-icon"><Wallet size={14} strokeWidth={1.8} aria-hidden="true" /></span>
-                Listed ({discoveryStats.listed})
-              </button>
-              <button 
-                className={`tab-btn ${filter === 'used' ? 'active' : ''}`}
-                onClick={() => setFilter('used')}
-              >
-                <span className="tab-icon"><CheckCircle2 size={14} strokeWidth={1.8} aria-hidden="true" /></span>
-                Used ({discoveryStats.used})
-              </button>
-              <button 
-                className={`tab-btn ${filter === 'all' ? 'active' : ''}`}
-                onClick={() => setFilter('all')}
-              >
-                <span className="tab-icon"><List size={14} strokeWidth={1.8} aria-hidden="true" /></span>
-                All ({discoveryStats.total})
-              </button>
-              {isEventMode && (
-                <button className="tab-btn" onClick={() => navigate('/marketplace/sell')}>
-                  Sell Home
-                </button>
-              )}
-            </div>
-          </div>
-
       <div className="sell-tickets-section">
         <div className="section-header">
           <h3>
             {isEventMode
               ? `Sell Tickets · ${eventNameMap[String(routeEventId)] || `Event #${routeEventId}`}`
-              : filter === 'available'
-                ? 'Tickets Available for Sale'
-                : filter === 'listed'
-                  ? 'Your Active Listings'
-                  : filter === 'used'
-                    ? 'Used Tickets'
-                    : 'All Your Tickets'}
-            <span className="badge">{timelineTickets.length}</span>
+              : 'Sell tickets'}
           </h3>
           <div className="section-actions">
-            <button 
-              className="btn btn-outline"
-              onClick={fetchTickets}
-              disabled={selling}
-            >
-              {selling ? (
-                <>
-                  <span className="loading-spinner" />
-                  Updating...
-                </>
-              ) : (
-                <>
-                  <span className="btn-icon"><RefreshCw size={14} strokeWidth={1.8} aria-hidden="true" /></span>
-                  Refresh
-                </>
-              )}
-            </button>
+            {!isUnifiedHub && (
+              <button
+                type="button"
+                ref={openBtnRef}
+                className="btn btn-outline"
+                aria-expanded={filtersOpen}
+                onClick={() => setFiltersOpen(true)}
+              >
+                <SlidersHorizontal size={14} strokeWidth={1.8} aria-hidden />
+                More filters
+                {sellFiltersActiveCount > 0 ? (
+                  <span className="mp-browse-toolbar__badge" style={{ marginLeft: 6 }}>{sellFiltersActiveCount}</span>
+                ) : null}
+              </button>
+            )}
           </div>
         </div>
         
         {timelineTickets.length === 0 ? (
           <div className="empty-state card ticket-empty-state">
             <div className="empty-icon">
-              {filter === 'available' ? <Ticket size={34} strokeWidth={1.8} aria-hidden="true" /> : 
-               filter === 'listed' ? <Wallet size={34} strokeWidth={1.8} aria-hidden="true" /> : 
-               filter === 'used' ? <CheckCircle2 size={34} strokeWidth={1.8} aria-hidden="true" /> : <List size={34} strokeWidth={1.8} aria-hidden="true" />}
+              <Ticket size={34} strokeWidth={1.8} aria-hidden="true" />
             </div>
-            <p className="empty-title">
-              {filter === 'available' ? 'No tickets available for sale' :
-               filter === 'listed' ? 'No active listings' :
-               filter === 'used' ? 'No used tickets' : 'No tickets found'}
-            </p>
+            <p className="empty-title">No tickets found in this timeline</p>
             <p className="empty-description">
-              {filter === 'available' ? 'Purchase tickets from events to list them here' :
-               filter === 'listed' ? 'List some tickets to see them here' :
-               filter === 'used' ? 'Your used tickets will appear here' : 'Your tickets will appear here'}
+              Try another timeline filter or open tickets from upcoming events to list inventory.
             </p>
-            {filter === 'available' && discoveryStats.total > 0 && (
-              <button 
-                className="btn btn-secondary"
-                onClick={() => setFilter('all')}
-              >
-                View All Tickets
-              </button>
-            )}
           </div>
         ) : (
           <div>
@@ -2061,6 +2102,7 @@ const SellTickets = ({
         onPrepareBatch={handleListedPriceModalPrepareBatch}
         onApplySequential={handleListedPriceModalSequential}
       />
+      {sellFilterDrawer}
     </motion.div>
   );
 };

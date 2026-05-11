@@ -5,6 +5,23 @@
 
 const URL_FIELDS = ['imageUrl', 'coverImage', 'image', 'posterUrl', 'bannerUrl', 'heroImage', 'photoUrl'];
 
+const CATEGORY_KEYWORDS = [
+  { id: 'concert', words: ['concert', 'gig', 'live', 'music', 'dj', 'tour', 'band'] },
+  { id: 'festival', words: ['festival', 'carnival', 'rave', 'edm'] },
+  { id: 'sports', words: ['sport', 'match', 'league', 'cup', 'vs', 'stadium', 'final'] },
+  { id: 'conference', words: ['conference', 'summit', 'expo', 'meetup', 'workshop', 'forum'] },
+  { id: 'theater', words: ['theatre', 'theater', 'opera', 'ballet', 'stage', 'play', 'drama'] },
+];
+
+const CATEGORY_THEME = {
+  concert: { h1Shift: 0, h2Shift: 32, vibe: 'Live energy' },
+  festival: { h1Shift: 18, h2Shift: 62, vibe: 'Festival vibes' },
+  sports: { h1Shift: -22, h2Shift: 14, vibe: 'High intensity' },
+  conference: { h1Shift: -40, h2Shift: -8, vibe: 'Professional spotlight' },
+  theater: { h1Shift: 42, h2Shift: 70, vibe: 'Cinematic night' },
+  general: { h1Shift: 0, h2Shift: 28, vibe: 'Featured event' },
+};
+
 /** @param {object|null|undefined} event */
 export function getEventImageUrlFromPayload(event) {
   if (!event || typeof event !== 'object') return null;
@@ -43,4 +60,34 @@ export function getEventMonogram(eventName) {
   }
   const w = parts[0] || eventName.trim();
   return w.slice(0, 2).toUpperCase() || 'BP';
+}
+
+/** @param {object|null|undefined} event */
+export function inferEventCategory(event) {
+  if (!event || typeof event !== 'object') return 'general';
+  const raw = [event.category, event.type, event.name, event.description, event.venue]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+  for (const c of CATEGORY_KEYWORDS) {
+    if (c.words.some((w) => raw.includes(w))) return c.id;
+  }
+  return 'general';
+}
+
+/** Stable themed fallback config per event/category */
+export function getEventVisualTheme(event) {
+  const eventId = event?.eventId ?? event?.id ?? '0';
+  const baseH = getEventCoverHue(eventId);
+  const secSeed = getSecondaryHueFromString(String(event?.name || eventId));
+  const category = inferEventCategory(event);
+  const cfg = CATEGORY_THEME[category] || CATEGORY_THEME.general;
+  const hue = (baseH + cfg.h1Shift + 360) % 360;
+  const hue2 = (secSeed + cfg.h2Shift + 360) % 360;
+  return {
+    category,
+    vibeLabel: cfg.vibe,
+    hue,
+    hue2,
+  };
 }

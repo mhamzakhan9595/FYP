@@ -11,6 +11,8 @@ const ResaleBenchmarkCard = ({
   benchmarkScope,
   onScopeChange,
   disableScopeSelect = false,
+  /** When false, scope is driven elsewhere (e.g. main inventory filter); header shows actions only. */
+  showScopeSelect = true,
   benchmarkTotal,
   benchmarkAvgPrice,
   benchmarkHighPremiumRate,
@@ -29,22 +31,24 @@ const ResaleBenchmarkCard = ({
       badgeText="Pricing intelligence"
       headerRight={
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          <select
-            className="filter-select"
-            value={benchmarkScope}
-            onChange={(e) => onScopeChange(e.target.value)}
-            disabled={disableScopeSelect}
-            aria-label="Benchmark scope"
-            style={{
-              background: 'var(--bp-form-input-bg)',
-              color: 'var(--bp-form-input-fg)',
-              borderColor: 'var(--bp-form-input-border)',
-            }}
-          >
-            <option value="all">All Listings</option>
-            <option value="official">Official Only</option>
-            <option value="resale">Resale Only</option>
-          </select>
+          {showScopeSelect ? (
+            <select
+              className="filter-select"
+              value={benchmarkScope}
+              onChange={(e) => onScopeChange(e.target.value)}
+              disabled={disableScopeSelect}
+              aria-label="Benchmark scope"
+              style={{
+                background: 'var(--bp-form-input-bg)',
+                color: 'var(--bp-form-input-fg)',
+                borderColor: 'var(--bp-form-input-border)',
+              }}
+            >
+              <option value="all">All Listings</option>
+              <option value="official">Official Only</option>
+              <option value="resale">Resale Only</option>
+            </select>
+          ) : null}
           <button type="button" className="btn btn-outline" onClick={onShareView}>
             <Share2 size={14} strokeWidth={1.8} aria-hidden="true" />
             Share view

@@ -25,8 +25,8 @@ export function defaultChromeForPath(pathname) {
   if (pathname === '/marketplace/browse') {
     return {
       ...base,
-      title: 'Browse tickets',
-      subtitle: 'Official inventory and community resale',
+      title: '',
+      subtitle: null,
     };
   }
 
@@ -63,16 +63,16 @@ export function defaultChromeForPath(pathname) {
   if (pathname === '/marketplace/my-listings') {
     return {
       ...base,
-      title: 'Your listings',
-      subtitle: 'On-chain listings from your wallet',
+      title: '',
+      subtitle: null,
     };
   }
 
   if (pathname.startsWith('/marketplace/my-listings/event/')) {
     return {
       ...base,
-      title: 'Your listings',
-      subtitle: 'Event-scoped inventory',
+      title: '',
+      subtitle: null,
       backFallback: '/marketplace/my-listings',
       showBack: true,
     };
@@ -81,8 +81,8 @@ export function defaultChromeForPath(pathname) {
   if (pathname === '/marketplace/sell') {
     return {
       ...base,
-      title: 'Sell tickets',
-      subtitle: 'Unified inventory — filter timeline, then list',
+      title: '',
+      subtitle: null,
     };
   }
 
@@ -129,8 +129,8 @@ export function defaultChromeForPath(pathname) {
   if (pathname === '/marketplace/events') {
     return {
       ...base,
-      title: 'Discover events',
-      subtitle: 'Browse drops, venues, and resale in one flow',
+      title: '',
+      subtitle: null,
     };
   }
 

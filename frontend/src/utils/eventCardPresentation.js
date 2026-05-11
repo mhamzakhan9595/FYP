@@ -3,7 +3,7 @@
  * Keeps routing/filter logic in parents; this module only derives presentation.
  */
 
-import { getEventImageUrlFromPayload } from './eventCoverArt.js';
+import { getEventImageUrlFromPayload, inferEventCategory } from './eventCoverArt.js';
 
 /** @param {object} event */
 export function eventIsCancelled(event) {
@@ -160,6 +160,25 @@ export function buildExpandingEventCardItem(event, opts) {
     lowestListingPriceEth: opts.lowestListingPriceEth,
   });
 
+  const now = opts?.now instanceof Date ? opts.now : new Date();
+  const eventDate = event?.date ? new Date(event.date) : null;
+  const msToEvent = eventDate && !Number.isNaN(eventDate.getTime()) ? eventDate.getTime() - now.getTime() : null;
+  const isSoon = msToEvent != null && msToEvent > 0 && msToEvent <= 1000 * 60 * 60 * 24 * 7;
+  const listedCount = Number(opts?.listedCount || 0);
+  const scarcitySeats = Number(event?.maxTickets || 0);
+  const category = inferEventCategory(event);
+  const excitementBadge = isSoon
+    ? { key: 'soon', label: 'Selling soon' }
+    : listedCount >= 8
+      ? { key: 'trending', label: 'Trending now' }
+      : scarcitySeats > 0 && scarcitySeats <= 120
+        ? { key: 'limited', label: 'Limited seats' }
+        : null;
+  const categoryBadge =
+    category && category !== 'general'
+      ? { key: 'category', label: category.charAt(0).toUpperCase() + category.slice(1) }
+      : null;
+
   return {
     id: String(event.eventId ?? event.id),
     eventId: event.eventId,
@@ -171,6 +190,14 @@ export function buildExpandingEventCardItem(event, opts) {
     lifecycleLabel: meta.label,
     lifecycleIcon: meta.icon,
     ticketLine,
+    category,
+    atmosphericLine:
+      listedCount > 0
+        ? `${listedCount} active market listing${listedCount === 1 ? '' : 's'}`
+        : isSoon
+          ? 'Upcoming drop window'
+          : 'Event destination',
+    extraBadges: [excitementBadge, categoryBadge].filter(Boolean),
     coverImageUrl: getEventImageUrlFromPayload(event),
   };
 }

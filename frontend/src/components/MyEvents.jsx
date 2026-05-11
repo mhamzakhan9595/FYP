@@ -427,7 +427,7 @@ Pending refund requests: ${opsAggregate.refundsPending}`;
             <span>Pending holder requests across events</span>
           </div>
         </div>
-        <div className="resale-benchmark-actions">
+        {/* <div className="resale-benchmark-actions">
           <button type="button" className="btn btn-secondary" onClick={() => navigate(myEventsBasePath)}>
             Share view
           </button>
@@ -437,7 +437,7 @@ Pending refund requests: ${opsAggregate.refundsPending}`;
           <button type="button" className="btn btn-outline" onClick={fetchEvents}>
             <RefreshCw size={14} strokeWidth={1.8} aria-hidden="true" />Refresh
           </button>
-        </div>
+        </div> */}
       </div>
 
       {mode !== 'chooser' && (
@@ -617,7 +617,7 @@ Pending refund requests: ${opsAggregate.refundsPending}`;
               )}
             </div>
           )}
-          <div className="section-header">
+          {/* <div className="section-header">
             <h3>
               {mode === 'upcoming' ? 'My Upcoming / Ongoing Events' : mode === 'past' ? 'My Past Events' : 'My Events'}
               <span className="badge">{displayedEvents.length}</span>
@@ -625,7 +625,7 @@ Pending refund requests: ${opsAggregate.refundsPending}`;
             <button className="btn btn-outline" onClick={fetchEvents}>
               <span className="btn-icon"><RefreshCw size={14} strokeWidth={1.8} aria-hidden="true" /></span> Refresh
             </button>
-          </div>
+          </div> */}
 
           {displayedEvents.length === 0 ? (
             <div className="empty-state card">

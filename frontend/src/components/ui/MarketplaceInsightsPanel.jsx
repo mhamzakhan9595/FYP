@@ -14,10 +14,14 @@ const MarketplaceInsightsPanel = React.memo(function MarketplaceInsightsPanel({
   miniCards = [],
   footerLeft,
   footerRight,
+  compact = true,
 }) {
+  const featuredSignals = compact ? (miniCards || []).slice(0, 2) : (miniCards || []).slice(0, 3);
+  const supportingSignals = compact ? [] : (miniCards || []).slice(3);
+
   return (
     <motion.section
-      className="resale-insights-panel"
+      className={`resale-insights-panel ${compact ? 'resale-insights-panel--compact' : ''}`}
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, ease: 'easeOut' }}
@@ -40,7 +44,7 @@ const MarketplaceInsightsPanel = React.memo(function MarketplaceInsightsPanel({
           </div>
         </div>
 
-        <div className="resale-insights-grid">
+        <div className="resale-insights-featured">
           <div className="resale-insights-main-metric">
             <div className="resale-insights-main-metric-header">
               <div>
@@ -48,35 +52,44 @@ const MarketplaceInsightsPanel = React.memo(function MarketplaceInsightsPanel({
                 <div className="resale-insights-main-value">{primary?.value}</div>
                 {primary?.sub ? <div className="resale-insights-main-sub">{primary.sub}</div> : null}
               </div>
-              {primary?.pill ? <div className="resale-insights-main-pill">{primary.pill}</div> : null}
+              {!compact && primary?.pill ? <div className="resale-insights-main-pill">{primary.pill}</div> : null}
             </div>
 
             {(primary?.footLeft || primary?.footRight) && (
               <div className="resale-insights-main-foot">
-                <span>{primary?.footLeft}</span>
-                {primary?.footRight ? (
-                  <span className="resale-insights-main-foot-chip">{primary.footRight}</span>
-                ) : (
-                  <span />
-                )}
+                {primary?.footLeft ? <span>{primary.footLeft}</span> : null}
+                {primary?.footRight ? <span>{primary.footRight}</span> : null}
               </div>
             )}
           </div>
 
-          <div className="resale-insights-secondary-grid">
-            {miniCards.map((c, idx) => (
-              <div key={idx} className="resale-insights-mini-card">
-                <div className="resale-insights-mini-label">
-                  {c.icon ? c.icon : null}
-                  {c.label}
-                  {c.pill ? <span className="resale-insights-mini-pill">{c.pill}</span> : null}
+          {featuredSignals.length > 0 ? (
+            <div className="resale-insights-secondary">
+              {featuredSignals.map((c, idx) => (
+                <div key={idx} className="resale-insights-mini-card">
+                  <div className="resale-insights-mini-label">
+                    {c.icon ? c.icon : null}
+                    {c.label}
+                    {c.pill ? <span className="resale-insights-mini-pill">{c.pill}</span> : null}
+                  </div>
+                  <div className="resale-insights-mini-value">{c.value}</div>
+                  {c.meta ? <div className="resale-insights-mini-meta">{c.meta}</div> : null}
                 </div>
-                <div className="resale-insights-mini-value">{c.value}</div>
-                {c.meta ? <div className="resale-insights-mini-meta">{c.meta}</div> : null}
+              ))}
+            </div>
+          ) : null}
+        </div>
+
+        {supportingSignals.length > 0 ? (
+          <div className="resale-insights-status-row" role="status" aria-label="Marketplace supporting signals">
+            {supportingSignals.map((c, idx) => (
+              <div key={idx} className="resale-insights-status-pill">
+                <span className="resale-insights-status-pill__label">{c.label}</span>
+                <span className="resale-insights-status-pill__value">{c.value}</span>
               </div>
             ))}
           </div>
-        </div>
+        ) : null}
 
         {(footerLeft || footerRight) && (
           <div className="resale-insights-footer">

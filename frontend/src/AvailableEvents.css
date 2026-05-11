@@ -41,6 +41,201 @@
   gap: 0.75rem;
 }
 
+/* Premium discovery toolbar (simple-first + progressive disclosure) */
+.ae-discover-toolbar {
+  margin-bottom: 1.15rem;
+  padding: 1rem 1.05rem;
+  border-radius: 14px;
+}
+
+.ae-discover-toolbar__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.ae-discover-toolbar__search {
+  flex: 1 1 320px;
+  min-width: 240px;
+}
+
+.ae-discover-toolbar__search label,
+.ae-discover-toolbar__field label {
+  display: block;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+  margin-bottom: 0.2rem;
+}
+
+.ae-discover-toolbar__search-input,
+.ae-discover-toolbar__select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.58rem 0.72rem;
+  border-radius: 10px;
+  border: 1px solid var(--bp-form-input-border, var(--border-medium));
+  background: var(--bp-form-input-bg, var(--surface-secondary));
+  color: var(--bp-form-input-fg, var(--text-primary));
+  font-size: 0.84rem;
+}
+
+.ae-discover-toolbar__controls {
+  flex: 1 1 auto;
+  min-width: 340px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.65rem;
+}
+
+.ae-discover-toolbar__field {
+  flex: 0 1 10.5rem;
+  min-width: 9.75rem;
+}
+
+.ae-discover-toolbar__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--primary-500, #6366f1);
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 800;
+}
+
+.ae-discover-toolbar__advanced {
+  margin-top: 0.8rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--border-light);
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.ae-discover-toolbar__chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.ae-discover-toolbar__chip-label {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  min-width: 4.5rem;
+}
+
+.ae-discover-toolbar__advanced-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.ae-pending-panel {
+  margin: 0 0 1.1rem;
+  padding: 0.95rem 1rem;
+  border-radius: 14px;
+  border: 1px solid var(--border-light);
+  background: linear-gradient(145deg, var(--surface-primary), var(--surface-secondary));
+}
+
+.ae-pending-panel__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.8rem;
+  margin-bottom: 0.75rem;
+}
+
+.ae-pending-panel__head h3 {
+  margin: 0;
+  font-size: 0.98rem;
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.ae-pending-panel__head p {
+  margin: 0.2rem 0 0;
+  font-size: 0.8rem;
+  color: var(--text-tertiary);
+}
+
+.ae-pending-panel__close {
+  width: 1.95rem;
+  height: 1.95rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.ae-pending-panel__close:hover {
+  border-color: var(--border-light);
+  background: var(--surface-secondary);
+}
+
+.ae-pending-panel__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.ae-pending-item {
+  border-radius: 12px;
+  border: 1px solid var(--border-light);
+  background: var(--surface-primary);
+  padding: 0.72rem 0.8rem;
+}
+
+.ae-pending-item__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.ae-pending-item__row h4 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.ae-pending-item__status {
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-medium);
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+
+.ae-pending-item__meta {
+  margin: 0.35rem 0 0;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.ae-pending-item__reason {
+  margin: 0.3rem 0 0;
+  font-size: 0.78rem;
+  color: var(--danger-dark);
+}
+
 /* Events Controls */
 .events-controls {
   margin-bottom: 1.5rem;
@@ -469,6 +664,14 @@
 
 /* Responsive Design */
 @media (max-width: 768px) {
+  .ae-discover-toolbar__controls {
+    min-width: 100%;
+  }
+
+  .ae-discover-toolbar__field {
+    min-width: 8.75rem;
+  }
+
   .page-header {
     flex-direction: column;
     align-items: stretch;

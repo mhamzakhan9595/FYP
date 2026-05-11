@@ -144,6 +144,23 @@ const MarketplaceHub = () => {
     if (p >= -5) return 'At/Fair price';
     return 'Discount';
   };
+  const eventDemandLabel = (event) => {
+    const d = event?.date ? new Date(event.date) : null;
+    if (d && !Number.isNaN(d.getTime())) {
+      const hours = Math.round((d.getTime() - Date.now()) / (1000 * 60 * 60));
+      if (hours > 0 && hours <= 72) return 'Selling fast';
+      if (hours > 0 && hours <= 24 * 7) return 'This week';
+    }
+    if (Number(event?.maxTickets || 0) > 0 && Number(event?.maxTickets || 0) <= 150) return 'Limited capacity';
+    return 'Popular this week';
+  };
+
+  const listingBuzzLabel = (listing) => {
+    if (listing.marketStatus && !listing.marketStatus.canBuy) return 'Watchlist';
+    if (listing.premiumPercent != null && listing.premiumPercent > 35) return 'High demand';
+    if (Number(listing.resaleCount || 0) >= 2) return 'Active resale';
+    return 'Fresh listing';
+  };
 
   const listingCover = (listing) =>
     getEventImageUrlFromPayload(listing) ||
@@ -201,13 +218,13 @@ const MarketplaceHub = () => {
         <div className="mp-hub-hero-inner">
           <div>
             <p className="mp-hub-kicker">Marketplace</p>
-            <h1 className="mp-hub-title">Buy, sell, and transfer tickets securely</h1>
+            <h1 className="mp-hub-title">Find your next live moment</h1>
             <p className="mp-hub-desc">
-              Discover events, shop official and community resale, and manage listings in one place on BlockPass.
+              Discover immersive events, jump into hot resale activity, and collect tickets that feel like experiences.
             </p>
             <div className="mp-hub-stat-row">
               <span className="mp-hub-pill"><ShieldCheck size={14} strokeWidth={1.8} /> On-chain verified</span>
-              <span className="mp-hub-pill"><Store size={14} strokeWidth={1.8} /> {listingCount} active listings</span>
+              <span className="mp-hub-pill"><Store size={14} strokeWidth={1.8} /> {listingCount} live listings</span>
               <span className="mp-hub-pill"><CalendarDays size={14} strokeWidth={1.8} /> {events.length} events</span>
             </div>
           </div>
@@ -295,10 +312,15 @@ const MarketplaceHub = () => {
                       imageUrl={getEventImageUrlFromPayload(event)}
                       eventId={event.eventId}
                       eventName={event.name}
+                      category={event.category}
+                      showVibeTag
                       alt=""
                     />
                   </div>
                   <div className="mp-event-body">
+                    <div className="mp-event-top-row">
+                      <span className="mp-event-buzz">{eventDemandLabel(event)}</span>
+                    </div>
                     <h4 className="mp-event-title" title={event.name}>
                       {event.name}
                     </h4>
@@ -323,7 +345,7 @@ const MarketplaceHub = () => {
                         className="btn btn-primary btn-compact"
                         onClick={() => navigate(`/marketplace/browse?eventId=${event.eventId}`)}
                       >
-                        Browse tickets
+                        Explore tickets
                       </button>
                       <button
                         type="button"
@@ -371,6 +393,7 @@ const MarketplaceHub = () => {
                         imageUrl={listingCover(listing)}
                         eventId={listing.eventId}
                         eventName={listing.eventName}
+                        category={eventMapById[String(listing.eventId)]?.category}
                         alt=""
                       />
                     </div>
@@ -389,6 +412,7 @@ const MarketplaceHub = () => {
                     </div>
                     <div className="mp-ticket-price">
                       <span className="eth">{formatEth(listing.price)} ETH</span>
+                      <span className="mp-ticket-buzz">{listingBuzzLabel(listing)}</span>
                       <span className="badge">Official Seller</span>
                       <button
                         type="button"
@@ -417,6 +441,7 @@ const MarketplaceHub = () => {
                         imageUrl={listingCover(listing)}
                         eventId={listing.eventId}
                         eventName={listing.eventName}
+                        category={eventMapById[String(listing.eventId)]?.category}
                         alt=""
                       />
                     </div>
@@ -446,6 +471,7 @@ const MarketplaceHub = () => {
                     </div>
                     <div className="mp-ticket-price">
                       <span className="eth">{formatEth(listing.price)} ETH</span>
+                      <span className="mp-ticket-buzz">{listingBuzzLabel(listing)}</span>
                       <span className="badge">Resale</span>
                       <button
                         type="button"
@@ -481,6 +507,7 @@ const MarketplaceHub = () => {
                         imageUrl={getEventImageUrlFromPayload(event)}
                         eventId={event.eventId}
                         eventName={event.name}
+                        category={event.category}
                         alt=""
                       />
                     </div>

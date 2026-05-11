@@ -32,7 +32,7 @@ const ProfessionalNavbar = () => {
   }, []);
 
   const navItems = [
-    { id: 'dashboard', label: 'Dashboard', icon: BarChart3, path: '/dashboard', roles: ['user', 'organizer', 'admin'] },
+    { id: 'dashboard', label: 'Home', icon: BarChart3, path: '/dashboard', roles: ['user', 'organizer', 'admin'] },
     { id: 'browse-events', label: 'Browse events', icon: CalendarRange, path: '/marketplace/events', roles: ['user', 'organizer', 'admin'] },
     { id: 'organizer', label: 'Organizer Hub', icon: Briefcase, path: '/organizer', roles: ['organizer', 'admin'] },
     { id: 'tickets', label: 'My Tickets', icon: Ticket, path: '/tickets', roles: ['user', 'organizer', 'admin'] },

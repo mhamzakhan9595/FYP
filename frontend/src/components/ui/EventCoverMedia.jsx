@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { getEventCoverHue, getEventMonogram, getSecondaryHueFromString } from '../../utils/eventCoverArt.js';
+import { getEventMonogram, getEventVisualTheme } from '../../utils/eventCoverArt.js';
 import './EventCoverMedia.css';
 
 function truncateTitle(name, max = 48) {
@@ -17,18 +17,24 @@ function truncateTitle(name, max = 48) {
  * @param {string} [props.className]
  * @param {string} [props.alt]
  * @param {'default'|'feed'} [props.variant]
+ * @param {string|null|undefined} [props.category]
+ * @param {boolean} [props.showVibeTag]
  */
 export default function EventCoverMedia({
   imageUrl,
   eventId,
   eventName,
+  category,
   className = '',
   alt = '',
   variant = 'default',
+  showVibeTag = false,
 }) {
   const [imgFailed, setImgFailed] = useState(false);
-  const h = getEventCoverHue(eventId);
-  const h2 = useMemo(() => getSecondaryHueFromString(eventName || String(eventId ?? '')), [eventName, eventId]);
+  const theme = useMemo(
+    () => getEventVisualTheme({ eventId, name: eventName, category }),
+    [eventId, eventName, category]
+  );
   const mono = getEventMonogram(eventName);
   const showImg = Boolean(imageUrl && !imgFailed);
   const feedTitle = truncateTitle(eventName || '');
@@ -36,9 +42,10 @@ export default function EventCoverMedia({
   return (
     <div
       className={`bp-event-cover ${variant === 'feed' ? 'bp-event-cover--feed' : ''} ${className}`.trim()}
-      style={{ ['--bp-event-h']: String(h), ['--bp-event-h2']: String(h2) }}
+      style={{ ['--bp-event-h']: String(theme.hue), ['--bp-event-h2']: String(theme.hue2) }}
     >
       <div className="bp-event-cover__fallback">
+        {showVibeTag ? <span className="bp-event-cover__vibe-tag">{theme.vibeLabel}</span> : null}
         {variant === 'feed' ? (
           <>
             <div className="bp-event-cover__feed-noise" aria-hidden />

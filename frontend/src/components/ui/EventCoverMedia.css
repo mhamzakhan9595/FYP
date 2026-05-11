@@ -26,6 +26,16 @@
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border-medium) 55%, transparent);
 }
 
+.bp-event-cover__fallback::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 130% 90% at 15% 8%, hsla(var(--bp-event-h2), 76%, 66%, 0.26), transparent 52%),
+    radial-gradient(circle at 84% 20%, hsla(calc(var(--bp-event-h) + 24), 80%, 62%, 0.22), transparent 42%);
+  pointer-events: none;
+}
+
 html[data-theme='light'] .bp-event-cover__fallback {
   background: linear-gradient(
     145deg,
@@ -72,6 +82,23 @@ html[data-theme='light'] .bp-event-cover__fallback {
     linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
   background-size: 14px 14px;
   pointer-events: none;
+}
+
+.bp-event-cover__vibe-tag {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
+  padding: 0.2rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.92);
+  background: rgba(2, 6, 23, 0.42);
+  border: 1px solid rgba(226, 232, 240, 0.22);
+  backdrop-filter: blur(3px);
 }
 
 /* Feed: event-first artwork without repetitive initials */

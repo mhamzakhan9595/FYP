@@ -30,7 +30,7 @@ const ProfessionalSidebar = ({ isCollapsed = false, onToggleCollapse }) => {
   const [stats, setStats] = useState({ tickets: 0, balance: '0.00' });
 
   const ALL_MENU_ITEMS = [
-    { id: 'dashboard', icon: BarChart3, label: 'Dashboard', path: '/dashboard', roles: ['user', 'organizer', 'admin'] },
+    { id: 'dashboard', icon: BarChart3, label: 'Home', path: '/dashboard', roles: ['user', 'organizer', 'admin'] },
     { id: 'analytics', icon: Activity, label: 'Analytics', path: '/analytics', roles: ['organizer', 'admin'] },
     { id: 'events', icon: CalendarDays, label: 'Browse events', path: '/marketplace/events', roles: ['user', 'organizer', 'admin'] },
     { id: 'tickets', icon: Ticket, label: 'My Tickets', path: '/tickets', roles: ['user', 'organizer', 'admin'] },

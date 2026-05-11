@@ -4,7 +4,8 @@
 //   • If organizer is viewing, also shows their own pending/rejected events
 //     with status badges so they can track approval state
 //   • No change to the purchase flow (still routes to marketplace)
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   buildExpandingEventCardItem,
   eventPassesDiscoverFilter,
@@ -16,11 +17,12 @@ import { useAuth }     from '../contexts/AuthContext';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion }      from 'framer-motion';
 import { eventsAPI }   from '../services/api.js';
-import { Search, CalendarDays, Clock3, RefreshCw, ShoppingBag, Activity, Archive, BarChart3, Sparkles, TrendingUp } from 'lucide-react';
+import { Search, CalendarDays, Clock3, RefreshCw, ShoppingBag, Activity, Archive, BarChart3, Sparkles, TrendingUp, SlidersHorizontal, X } from 'lucide-react';
 import { MarketplacePageHero } from './ui/AppPageHeader';
 import '../AvailableEvents.css';
 import '../Common.css';
 import '../ResaleDiscovery.css';
+import './marketplace/MarketplaceBrowseToolbar.css';
 import ExpandingEventCards from './ui/ExpandingEventCards';
 import ResalePathCard from './ui/ResalePathCard';
 import MarketplaceInsightsPanel from './ui/MarketplaceInsightsPanel';
@@ -47,18 +49,23 @@ const AvailableEvents = ({
   const [lifecycleSegment, setLifecycleSegment] = useState('all');
   const [sortOrder, setSortOrder] = useState('default');
   const [search, setSearch] = useState('');
+  const [refineOpen, setRefineOpen] = useState(false);
+  const [pendingPanelVisible, setPendingPanelVisible] = useState(true);
+  const closeBtnRef = useRef(null);
+  const openBtnRef = useRef(null);
   const focusedEventId = String(searchParams.get('focus') || searchParams.get('eventId') || '').trim();
   const eventsChrome = useMemo(() => {
     if (!isMarketplacePage) return null;
     const path = location.pathname;
     const isDiscoverIndex = path === '/marketplace/events';
     const subtitle =
-      pageSubtitle ||
-      (mode === 'past'
-        ? 'Past-event timeline and archive scope'
-        : mode === 'upcoming'
-          ? 'Upcoming and ongoing market scope'
-          : 'Browse drops, venues, and resale in one flow');
+      pageSubtitle != null
+        ? pageSubtitle
+        : mode === 'past'
+          ? 'Past-event timeline and archive scope'
+          : mode === 'upcoming'
+            ? 'Upcoming and ongoing market scope'
+            : null;
     return {
       title: pageTitle,
       subtitle,
@@ -79,6 +86,31 @@ const AvailableEvents = ({
     setLifecycleSegment('all');
     setSortOrder('default');
   }, [mode, focusedEventId]);
+
+  useEffect(() => {
+    if (!refineOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setRefineOpen(false);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [refineOpen]);
+
+  useEffect(() => {
+    if (refineOpen) {
+      const t = window.setTimeout(() => closeBtnRef.current?.focus(), 50);
+      return () => window.clearTimeout(t);
+    }
+    return undefined;
+  }, [refineOpen]);
+
+  const closeRefineDrawer = () => {
+    setRefineOpen(false);
+    window.setTimeout(() => openBtnRef.current?.focus(), 0);
+  };
 
   const fetchEvents = async () => {
     try {
@@ -114,12 +146,13 @@ const AvailableEvents = ({
   const now = new Date();
 
   const eventsPageSubtitle =
-    pageSubtitle ||
-    (mode === 'past'
-      ? 'Archive timelines and completed drops.'
-      : mode === 'upcoming'
-        ? 'Live and upcoming experiences.'
-        : 'Browse drops, venues, and tickets across the platform.');
+    pageSubtitle != null
+      ? pageSubtitle
+      : mode === 'past'
+        ? 'Archive timelines and completed drops.'
+        : mode === 'upcoming'
+          ? 'Live and upcoming experiences.'
+          : null;
 
   const activeFilter = mode === 'upcoming' || mode === 'past' ? mode : filter;
   const filteredEvents = events.filter((event) => {
@@ -203,6 +236,133 @@ const AvailableEvents = ({
   const statusColor = { pending: 'var(--warning-dark)', approved: 'var(--success-dark)', rejected: 'var(--danger-dark)' };
   const eventsBasePath = eventDetailBasePath.startsWith('/marketplace/') ? '/marketplace/events' : '/events';
   const highPremiumShare = 0;
+  const activeAdvancedEventFilterCount =
+    (mode === 'all' && lifecycleSegment !== 'all' ? 1 : 0) +
+    ((mode === 'upcoming' || mode === 'past' || (mode === 'chooser' && hasFocusedEvent)) &&
+    segmentFilter !== 'all'
+      ? 1
+      : 0);
+
+  const eventFilterDrawer = refineOpen
+    ? createPortal(
+        <>
+          <div
+            className="mp-browse-drawer-overlay mp-browse-drawer-overlay--open"
+            role="presentation"
+            aria-hidden={!refineOpen}
+            onClick={closeRefineDrawer}
+          />
+          <div
+            className="mp-browse-drawer mp-browse-drawer--open"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ae-filters-title"
+          >
+            <div className="mp-browse-drawer__head">
+              <div>
+                <h2 id="ae-filters-title">Refine events</h2>
+                <p>Optional filters for lifecycle and status visibility.</p>
+              </div>
+              <button
+                type="button"
+                ref={closeBtnRef}
+                className="mp-browse-drawer__close"
+                aria-label="Close filters"
+                onClick={closeRefineDrawer}
+              >
+                <X size={20} strokeWidth={1.8} aria-hidden />
+              </button>
+            </div>
+
+            <div className="mp-browse-drawer__body">
+              {mode === 'all' && (
+                <section className="mp-browse-drawer__section" aria-labelledby="ae-drawer-lifecycle">
+                  <h3 id="ae-drawer-lifecycle" className="mp-browse-drawer__section-title">
+                    Lifecycle
+                  </h3>
+                  <div className="ae-discover-toolbar__chip-row">
+                    {[
+                      { id: 'all', label: 'All' },
+                      { id: 'active', label: 'Active' },
+                      { id: 'cancelled', label: 'Cancelled' },
+                      { id: 'past_ended', label: 'Ended' },
+                    ].map((chip) => (
+                      <button
+                        key={chip.id}
+                        type="button"
+                        onClick={() => setLifecycleSegment(chip.id)}
+                        className={`btn ${lifecycleSegment === chip.id ? 'btn-primary' : 'btn-outline'}`}
+                        style={{ fontSize: '12px', padding: '5px 11px' }}
+                      >
+                        {chip.label}
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {(mode === 'upcoming' || mode === 'past' || (mode === 'chooser' && hasFocusedEvent)) && (
+                <section className="mp-browse-drawer__section" aria-labelledby="ae-drawer-status">
+                  <h3 id="ae-drawer-status" className="mp-browse-drawer__section-title">
+                    Status
+                  </h3>
+                  <div className="ae-discover-toolbar__chip-row">
+                    {(mode === 'upcoming'
+                      ? [
+                          { id: 'all', label: 'All' },
+                          { id: 'active', label: 'Active' },
+                          { id: 'cancelled', label: 'Cancelled' },
+                        ]
+                      : mode === 'past'
+                        ? [
+                            { id: 'all', label: 'All' },
+                            { id: 'ongoing', label: 'Ongoing' },
+                            { id: 'ended', label: 'Ended' },
+                            { id: 'cancelled', label: 'Cancelled' },
+                          ]
+                        : [
+                            { id: 'all', label: 'All' },
+                            { id: 'ongoing', label: 'Ongoing' },
+                            { id: 'upcoming', label: 'Upcoming' },
+                            { id: 'past', label: 'Past' },
+                            { id: 'cancelled', label: 'Cancelled' },
+                          ]
+                    ).map((chip) => (
+                      <button
+                        key={chip.id}
+                        type="button"
+                        className={`btn ${segmentFilter === chip.id ? 'btn-primary' : 'btn-outline'}`}
+                        style={{ fontSize: '12px', padding: '5px 11px' }}
+                        onClick={() => setSegmentFilter(chip.id)}
+                      >
+                        {chip.label}
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </div>
+
+            <div className="mp-browse-drawer__footer">
+              <button
+                type="button"
+                className="btn btn-outline btn-compact"
+                onClick={() => {
+                  setLifecycleSegment('all');
+                  setSegmentFilter('all');
+                }}
+              >
+                Reset filters
+              </button>
+              <button type="button" className="btn btn-secondary btn-compact" onClick={closeRefineDrawer}>
+                Done
+              </button>
+            </div>
+          </div>
+        </>,
+        document.body
+      )
+    : null;
 
   const handleCopyEventSnapshot = async () => {
     try {
@@ -335,195 +495,101 @@ High-premium share: ${highPremiumShare.toFixed(1)}%`;
       />
 
       {/* NEW: Organizer's Pending/Rejected Events section */}
-      {isOrganizer && myDraftEvents.length > 0 && (
-        <div style={{ marginBottom: '32px' }}>
-          <h3 style={{ color: 'var(--text-primary)', marginBottom: '12px', fontSize: '1rem' }}>
-            <Clock3 size={16} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />Your Pending Events
-          </h3>
-          <p style={{ color: 'var(--text-tertiary)', fontSize: '13px', margin: '0 0 16px' }}>
-            These events are awaiting admin approval before they become visible to users.
-          </p>
-          {myDraftEvents.map(event => (
-            <div key={event.eventId} style={{
-              background: 'var(--bp-ticket-meta-bg)',
-              border: `1px solid color-mix(in srgb, ${statusColor[event.status]} 42%, var(--border-medium))`,
-              borderRadius: '12px', padding: '16px 20px',
-              marginBottom: '10px', display: 'flex',
-              justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px',
-            }}>
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '4px' }}>
-                  <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{event.name}</span>
-                  <span style={{
-                    padding: '2px 10px', borderRadius: '999px', fontSize: '11px', fontWeight: 700,
-                    background: `color-mix(in srgb, ${statusColor[event.status]} 18%, transparent)`,
-                    color: statusColor[event.status],
-                  }}>
+      {isOrganizer && myDraftEvents.length > 0 && pendingPanelVisible && (
+        <section className="ae-pending-panel">
+          <div className="ae-pending-panel__head">
+            <div>
+              <h3>
+                <Clock3 size={16} strokeWidth={1.8} aria-hidden="true" />
+                Your Pending Events
+              </h3>
+              <p>Awaiting approval before going live in marketplace discovery.</p>
+            </div>
+            <button
+              type="button"
+              className="ae-pending-panel__close"
+              aria-label="Hide pending events"
+              onClick={() => setPendingPanelVisible(false)}
+            >
+              <X size={16} strokeWidth={1.9} aria-hidden />
+            </button>
+          </div>
+          <div className="ae-pending-panel__list">
+            {myDraftEvents.map((event) => (
+              <article key={event.eventId} className="ae-pending-item">
+                <div className="ae-pending-item__row">
+                  <h4>{event.name}</h4>
+                  <span
+                    className="ae-pending-item__status"
+                    style={{
+                      background: `color-mix(in srgb, ${statusColor[event.status]} 14%, transparent)`,
+                      color: statusColor[event.status],
+                      borderColor: `color-mix(in srgb, ${statusColor[event.status]} 42%, var(--border-medium))`,
+                    }}
+                  >
                     {event.status.toUpperCase()}
                   </span>
                 </div>
-                <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
+                <p className="ae-pending-item__meta">
                   {event.venue} · {new Date(event.date).toLocaleDateString()} · {event.ticketPrice} ETH
-                </div>
-                {event.rejectedReason && (
-                  <div style={{ color: 'var(--danger-dark)', fontSize: '13px', marginTop: '4px' }}>
-                    Reason: {event.rejectedReason}
-                  </div>
-                )}
-              </div>
-              <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                Submitted {new Date(event.createdAt).toLocaleDateString()}
-              </div>
-            </div>
-          ))}
-        </div>
+                </p>
+                {event.rejectedReason ? (
+                  <p className="ae-pending-item__reason">Reason: {event.rejectedReason}</p>
+                ) : null}
+              </article>
+            ))}
+          </div>
+        </section>
       )}
 
       {mode !== 'chooser' && (
-        <div style={{ display: 'flex', gap: '12px', marginBottom: '20px', flexWrap: 'wrap', alignItems: 'center' }}>
-          {mode === 'all' && (
-            <>
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-                <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Timeline:</span>
-                {['all', 'upcoming', 'past'].map((f) => (
-                  <button
-                    key={f}
-                    type="button"
-                    onClick={() => setFilter(f)}
-                    className={`btn ${filter === f ? 'btn-primary' : 'btn-outline'}`}
-                    style={{ fontSize: '13px', padding: '6px 14px' }}
-                    title={
-                      f === 'past'
-                        ? 'Events whose date is in the past (by schedule)'
-                        : undefined
-                    }
-                  >
-                    {f === 'all'
-                      ? `All (${events.length})`
-                      : f === 'upcoming'
-                        ? `Upcoming (${upcomingCount})`
-                        : `Archive · by date (${pastCount})`}
-                  </button>
-                ))}
-              </div>
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-                <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Status:</span>
-                {[
-                  { id: 'all', label: 'All' },
-                  { id: 'active', label: 'Active' },
-                  { id: 'cancelled', label: 'Cancelled' },
-                  { id: 'past_ended', label: 'Past', title: 'Ended or completed events (not cancelled)' },
-                ].map((chip) => (
-                  <button
-                    key={chip.id}
-                    type="button"
-                    title={chip.title}
-                    onClick={() => setLifecycleSegment(chip.id)}
-                    className={`btn ${lifecycleSegment === chip.id ? 'btn-primary' : 'btn-outline'}`}
-                    style={{ fontSize: '12px', padding: '5px 12px' }}
-                  >
-                    {chip.label}
-                  </button>
-                ))}
-              </div>
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-                <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Sort:</span>
-                {[
-                  { id: 'default', label: 'Default' },
-                  { id: 'new', label: 'New', title: 'Newest created first' },
-                  { id: 'old', label: 'Old', title: 'Oldest created first' },
-                ].map((chip) => (
-                  <button
-                    key={chip.id}
-                    type="button"
-                    title={chip.title}
-                    onClick={() => setSortOrder(chip.id)}
-                    className={`btn ${sortOrder === chip.id ? 'btn-primary' : 'btn-outline'}`}
-                    style={{ fontSize: '12px', padding: '5px 12px' }}
-                  >
-                    {chip.label}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-          {(mode === 'upcoming' || mode === 'past' || (mode === 'chooser' && hasFocusedEvent)) && (
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-              <span style={{ fontSize: '12px', color: 'var(--text-muted)', marginRight: 4 }}>View:</span>
-              {mode === 'upcoming' &&
-                [
-                  { id: 'all', label: 'All' },
-                  { id: 'active', label: 'Active' },
-                  { id: 'cancelled', label: 'Cancelled' },
-                ].map((chip) => (
-                  <button
-                    key={chip.id}
-                    type="button"
-                    className={`btn ${segmentFilter === chip.id ? 'btn-primary' : 'btn-outline'}`}
-                    style={{ fontSize: '12px', padding: '5px 12px' }}
-                    onClick={() => setSegmentFilter(chip.id)}
-                  >
-                    {chip.label}
-                  </button>
-                ))}
-              {mode === 'past' &&
-                [
-                  { id: 'all', label: 'All' },
-                  { id: 'ongoing', label: 'Ongoing' },
-                  { id: 'ended', label: 'Ended' },
-                  { id: 'cancelled', label: 'Cancelled' },
-                ].map((chip) => (
-                  <button
-                    key={chip.id}
-                    type="button"
-                    className={`btn ${segmentFilter === chip.id ? 'btn-primary' : 'btn-outline'}`}
-                    style={{ fontSize: '12px', padding: '5px 12px' }}
-                    onClick={() => setSegmentFilter(chip.id)}
-                  >
-                    {chip.label}
-                  </button>
-                ))}
-              {mode === 'chooser' &&
-                hasFocusedEvent &&
-                [
-                  { id: 'all', label: 'All' },
-                  { id: 'ongoing', label: 'Ongoing' },
-                  { id: 'upcoming', label: 'Upcoming' },
-                  { id: 'past', label: 'Past' },
-                  { id: 'cancelled', label: 'Cancelled' },
-                ].map((chip) => (
-                  <button
-                    key={chip.id}
-                    type="button"
-                    className={`btn ${segmentFilter === chip.id ? 'btn-primary' : 'btn-outline'}`}
-                    style={{ fontSize: '12px', padding: '5px 12px' }}
-                    onClick={() => setSegmentFilter(chip.id)}
-                  >
-                    {chip.label}
-                  </button>
-                ))}
+        <div className="ae-discover-toolbar card">
+          <div className="ae-discover-toolbar__row">
+            <div className="ae-discover-toolbar__search">
+              <label htmlFor="ae-discover-search">Search</label>
+              <input
+                id="ae-discover-search"
+                type="search"
+                placeholder="Search by name, venue, or description…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="ae-discover-toolbar__search-input"
+              />
             </div>
-          )}
-          <div style={{ position: 'relative', flex: 1, maxWidth: '300px' }}>
-            <input
-              type="text"
-              placeholder="Search events..."
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              style={{
-                width: '100%', padding: '8px 14px',
-                background: 'var(--bp-form-input-bg)',
-                border: '1px solid var(--bp-form-input-border)',
-                borderRadius: '8px', color: 'var(--bp-form-input-fg)', fontSize: '13px',
-                boxSizing: 'border-box',
-              }}
-            />
-          </div>
-          {search && (
-            <button onClick={() => setSearch('')} className="btn btn-outline" style={{ fontSize: '13px', padding: '6px 12px' }}>
-              Clear Search
+            <div className="ae-discover-toolbar__controls">
+            <div className="ae-discover-toolbar__field">
+              <label htmlFor="ae-sort">Sort</label>
+              <select
+                id="ae-sort"
+                className="ae-discover-toolbar__select"
+                value={sortOrder}
+                onChange={(e) => setSortOrder(e.target.value)}
+              >
+                <option value="default">Recommended</option>
+                <option value="new">Newest added</option>
+                <option value="old">Oldest added</option>
+              </select>
+            </div>
+            <button
+              type="button"
+              ref={openBtnRef}
+              className="btn btn-outline btn-compact"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginLeft: 'auto' }}
+              aria-expanded={refineOpen}
+              onClick={() => setRefineOpen(true)}
+            >
+              <SlidersHorizontal size={15} strokeWidth={1.8} aria-hidden />
+                More filters
+                {activeAdvancedEventFilterCount > 0 && (
+                <span
+                  className="ae-discover-toolbar__badge"
+                >
+                    {activeAdvancedEventFilterCount}
+                </span>
+              )}
             </button>
-          )}
+            </div>
+          </div>
         </div>
       )}
 
@@ -583,21 +649,6 @@ High-premium share: ${highPremiumShare.toFixed(1)}%`;
               </div>
             </div>
           )}
-          <div style={{ color: 'var(--text-muted)', fontSize: '13px', marginBottom: '16px' }}>
-            {mode === 'all'
-              ? `Showing ${displayedEvents.length} event${displayedEvents.length === 1 ? '' : 's'}`
-              : `${activeFilter === 'upcoming' ? 'Upcoming / Ongoing Events' : activeFilter === 'past' ? 'Past Events' : 'All Events'} (${displayedEvents.length})`}
-          </div>
-
-          {mode === 'all' && (
-            <p style={{ margin: '0 0 12px', fontSize: '12px', color: 'var(--text-tertiary)' }}>
-              Prefer the two-step timeline?{' '}
-              <button type="button" className="btn btn-outline btn-sm" onClick={() => navigate(`${eventsBasePath}/timeline`)}>
-                Open classic timeline picker
-              </button>
-            </p>
-          )}
-
           {displayedEvents.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '48px', color: 'var(--text-muted)' }}>
               <div style={{ fontSize: '3rem', marginBottom: '12px' }}><CalendarDays size={44} strokeWidth={1.8} aria-hidden="true" /></div>
@@ -605,11 +656,6 @@ High-premium share: ${highPremiumShare.toFixed(1)}%`;
             </div>
           ) : (
             <div>
-              <p style={{ margin: '0 0 14px', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-                {hasFocusedEvent
-                  ? 'Focused from Organizer Hub — open the card for full event details and lifecycle state.'
-                  : 'Select an event card above to view ticket and event details.'}
-              </p>
               <div style={{ marginBottom: '1rem' }}>
                 <ExpandingEventCards
                   items={displayedEvents.map((event) =>
@@ -623,6 +669,7 @@ High-premium share: ${highPremiumShare.toFixed(1)}%`;
           )}
         </>
       )}
+      {eventFilterDrawer}
     </motion.div>
   );
 };

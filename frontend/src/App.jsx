@@ -127,7 +127,7 @@ function App() {
                 </MainLayout>
               }>
                 <Route index element={<MarketplaceHub />} />
-                <Route path="browse" element={<BrowseListings showSegmentChooser />} />
+                <Route path="browse" element={<Navigate to="/marketplace/browse/official" replace />} />
                 <Route path="browse/official" element={<BrowseListings forcedListingType="official" />} />
                 <Route path="browse/official/event/:eventId" element={<BrowseListings forcedListingType="official" />} />
                 <Route path="browse/resale" element={<BrowseListings forcedListingType="resale" />} />
@@ -139,7 +139,7 @@ function App() {
                   <AvailableEvents
                     eventDetailBasePath="/marketplace/event"
                     pageTitle="Discover events"
-                    pageSubtitle="Browse drops, venues, and resale in one connected flow."
+                    pageSubtitle={null}
                     mode="all"
                   />
                 } />
@@ -155,7 +155,7 @@ function App() {
                   <AvailableEvents
                     eventDetailBasePath="/marketplace/event"
                     pageTitle="Discover events · Upcoming / Ongoing"
-                    pageSubtitle="Browse drops, venues, and resale in one connected flow."
+                    pageSubtitle={null}
                     mode="upcoming"
                   />
                 } />
@@ -163,7 +163,7 @@ function App() {
                   <AvailableEvents
                     eventDetailBasePath="/marketplace/event"
                     pageTitle="Discover events · Past Archive"
-                    pageSubtitle="Browse drops, venues, and resale in one connected flow."
+                    pageSubtitle={null}
                     mode="past"
                   />
                 } />

@@ -88,6 +88,8 @@ const ExpandingEventCards = ({
                 imageUrl={item.coverImageUrl}
                 eventId={item.eventId}
                 eventName={item.eventName}
+                category={item.category}
+                showVibeTag
                 alt=""
               />
             </div>
@@ -124,6 +126,9 @@ const ExpandingEventCards = ({
                     <Ticket size={14} strokeWidth={1.8} aria-hidden="true" /> {ticketLine}
                   </span>
                 </div>
+                {item.atmosphericLine ? (
+                  <p className="expanding-event-atmosphere">{item.atmosphericLine}</p>
+                ) : null}
                 {renderActions ? (
                   <div onClick={(e) => e.stopPropagation()}>{renderActions(item)}</div>
                 ) : (

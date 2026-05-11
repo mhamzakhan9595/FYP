@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { useNavigate, useSearchParams, useParams, useLocation } from 'react-router-dom';
+import { useNavigate, useSearchParams, useParams, useLocation, Link, NavLink } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { eventsAPI, marketplaceAPI, ticketsAPI } from '../services/api.js';
 import blockchainService, {
@@ -30,7 +30,6 @@ import {
   ShieldCheck,
   MapPin,
   Sparkles,
-  SlidersHorizontal,
   TrendingUp,
   CircleDollarSign,
 } from 'lucide-react';
@@ -39,7 +38,13 @@ import "../Common.css";
 import "../TicketDesignSystem.css";
 import "../ResaleDiscovery.css";
 import ResaleBenchmarkCard from './ui/ResaleBenchmarkCard';
-import ResalePathCard from './ui/ResalePathCard';
+import {
+  getDefaultBrowseFilters,
+  countAdvancedFilterDrift,
+} from '../utils/marketplaceBrowseFilters.js';
+import MarketplaceBrowseToolbar, {
+  listingSortIsAdvanced,
+} from './marketplace/MarketplaceBrowseToolbar.jsx';
 import ExpandingEventCards from './ui/ExpandingEventCards';
 import { buildExpandingEventCardItem } from '../utils/eventCardPresentation.js';
 import MarketplaceInsightsPanel from './ui/MarketplaceInsightsPanel';
@@ -74,27 +79,27 @@ const BrowseListings = ({
   const initialHighlight =
     searchParams.get('tokenId') || searchParams.get('listing') || '';
   const [search, setSearch] = useState(initialHighlight);
-  const [sortBy, setSortBy] = useState('newest'); // 'newest', 'oldest', 'price-low', 'price-high'
-  const defaultFilters = {
-    // Do not silently hide higher priced resale listings.
-    priceRange: [0, Number.POSITIVE_INFINITY],
-    // On My Listings we should show all of your on-chain listed tickets by default,
-    // even if one item is temporarily not marked verified in UI enrichment.
-    verifiedOnly: myListingsOnly ? false : true,
-    // For \"My listings\" we want to show everything the user has listed,
-    // even if an on-chain check temporarily marks it inactive.
-    activeOnly: myListingsOnly ? false : true,
-    listingType: forcedListingType || 'all', // all | official | resale
-    maxPremiumPercent: 1000
-  };
-  const [filters, setFilters] = useState(defaultFilters);
+  const [sortBy, setSortBy] = useState(() =>
+    myListingsOnly || pastMemoriesMode ? 'newest' : 'recommended'
+  );
+  const defaultFilters = useMemo(
+    () => getDefaultBrowseFilters(myListingsOnly, forcedListingType),
+    [myListingsOnly, forcedListingType]
+  );
+  const [filters, setFilters] = useState(() =>
+    getDefaultBrowseFilters(myListingsOnly, forcedListingType)
+  );
   const [lockedEventTitle, setLockedEventTitle] = useState('');
   const [selectedEventKey, setSelectedEventKey] = useState('');
-  const [benchmarkScope, setBenchmarkScope] = useState('all');
   const [pastEventsCatalog, setPastEventsCatalog] = useState([]);
   const isResaleChooserPage = Boolean(
     !myListingsOnly && showSegmentChooser && !forcedListingType && !lockedEventId
   );
+  const discoveryMode = pastMemoriesMode || myListingsOnly ? 'managed' : 'public';
+  const benchmarkScopeEffective = useMemo(() => {
+    if (forcedListingType) return forcedListingType;
+    return filters.listingType === 'all' ? 'all' : filters.listingType;
+  }, [forcedListingType, filters.listingType]);
   const isEventResultPage = Boolean(!myListingsOnly && forcedListingType && lockedEventId);
   const isMyListingsEventPage = Boolean(myListingsOnly && lockedEventId);
   const isMarketplaceRoute = location.pathname.startsWith('/marketplace');
@@ -107,10 +112,10 @@ const BrowseListings = ({
 
     if (myListingsOnly) {
       if (lockedEventId) {
-        title = `Your listings${lockedEventTitle ? ` · ${lockedEventTitle}` : ''}`;
+        title = lockedEventTitle || '';
         backFallback = '/marketplace/my-listings';
       } else {
-        title = 'Your listings';
+        title = '';
       }
     } else if (pastMemoriesMode) {
       if (lockedEventId) {
@@ -134,8 +139,8 @@ const BrowseListings = ({
       subtitle = 'Peer-to-peer verified listings';
       backFallback = '/marketplace/browse';
     } else {
-      title = 'Browse tickets';
-      subtitle = 'Official inventory and community resale';
+      title = '';
+      subtitle = null;
     }
 
     const showBack = Boolean(lockedEventId);
@@ -188,14 +193,6 @@ const BrowseListings = ({
   useEffect(() => {
     if (!forcedListingType) return;
     setFilters((prev) => ({ ...prev, listingType: forcedListingType }));
-  }, [forcedListingType]);
-
-  useEffect(() => {
-    if (forcedListingType) {
-      setBenchmarkScope(forcedListingType);
-    } else {
-      setBenchmarkScope('all');
-    }
   }, [forcedListingType]);
 
   useEffect(() => {
@@ -658,15 +655,50 @@ const BrowseListings = ({
   }).sort((a, b) => {
     const priceA = parseFloat(a.price);
     const priceB = parseFloat(b.price);
-    
     const timeA = new Date(a.createdAt || a.updatedAt || a.eventDate || 0).getTime();
     const timeB = new Date(b.createdAt || b.updatedAt || b.eventDate || 0).getTime();
+    const eventTime = (l) => {
+      const t = new Date(l.eventDate || 0).getTime();
+      return Number.isFinite(t) ? t : Number.POSITIVE_INFINITY;
+    };
+    const now = Date.now();
     switch (sortBy) {
-      case 'price-low': return priceA - priceB;
-      case 'price-high': return priceB - priceA;
-      case 'newest': return timeB - timeA;
-      case 'oldest': return timeA - timeB;
-      default: return 0;
+      case 'price-low':
+        return priceA - priceB;
+      case 'price-high':
+        return priceB - priceA;
+      case 'newest':
+        return timeB - timeA;
+      case 'oldest':
+        return timeA - timeB;
+      case 'event-soon': {
+        const d = eventTime(a) - eventTime(b);
+        return d !== 0 ? d : timeB - timeA;
+      }
+      case 'recommended': {
+        if (pastMemoriesMode) {
+          const ea = eventTime(a);
+          const eb = eventTime(b);
+          const invA = ea === Number.POSITIVE_INFINITY;
+          const invB = eb === Number.POSITIVE_INFINITY;
+          if (invA !== invB) return invA ? 1 : -1;
+          if (ea !== eb) return eb - ea;
+          return timeB - timeA;
+        }
+        const rank = (l) => {
+          const et = eventTime(l);
+          if (et === Number.POSITIVE_INFINITY) return 2;
+          if (et > now) return 0;
+          return 1;
+        };
+        const ra = rank(a);
+        const rb = rank(b);
+        if (ra !== rb) return ra - rb;
+        if (ra === 0) return eventTime(a) - eventTime(b);
+        return timeB - timeA;
+      }
+      default:
+        return timeB - timeA;
     }
   });
 
@@ -757,7 +789,7 @@ const BrowseListings = ({
   })();
 
   const benchmarkPool = (selectedGroup?.items || filteredListings).filter((l) =>
-    benchmarkScope === 'all' ? true : l.listingType === benchmarkScope
+    benchmarkScopeEffective === 'all' ? true : l.listingType === benchmarkScopeEffective
   );
   const benchmarkTotal = benchmarkPool.length;
   const benchmarkAvgPrice = benchmarkTotal
@@ -774,7 +806,7 @@ const BrowseListings = ({
   const handleCopyResaleSnapshot = async () => {
     try {
       const text = `Resale Snapshot
-Scope: ${benchmarkScope}
+Scope: ${benchmarkScopeEffective}
 Listings: ${benchmarkTotal}
 Floor: ${discoveryStats.floor} ETH
 Ceiling: ${discoveryStats.ceiling} ETH
@@ -786,11 +818,31 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
     }
   };
 
-  const hasActiveFilters = Boolean(
-    search ||
-    filters.verifiedOnly !== defaultFilters.verifiedOnly ||
-    filters.activeOnly !== defaultFilters.activeOnly
-  );
+  const advancedFilterBadgeCount =
+    countAdvancedFilterDrift(filters, defaultFilters) +
+    (listingSortIsAdvanced(sortBy, discoveryMode) ? 1 : 0);
+
+  const handleResetBrowseAll = useCallback(() => {
+    setSearch('');
+    setSortBy(discoveryMode === 'public' ? 'recommended' : 'newest');
+    setFilters({
+      ...getDefaultBrowseFilters(myListingsOnly, forcedListingType),
+      listingType: forcedListingType || 'all',
+    });
+  }, [discoveryMode, myListingsOnly, forcedListingType]);
+
+  const handleResetBrowseAdvanced = useCallback(() => {
+    setFilters((prev) => ({
+      ...prev,
+      verifiedOnly: defaultFilters.verifiedOnly,
+      activeOnly: defaultFilters.activeOnly,
+      maxPremiumPercent: defaultFilters.maxPremiumPercent,
+      priceRange: [...defaultFilters.priceRange],
+    }));
+    if (listingSortIsAdvanced(sortBy, discoveryMode)) {
+      setSortBy(discoveryMode === 'public' ? 'recommended' : 'newest');
+    }
+  }, [defaultFilters, sortBy, discoveryMode]);
 
   const renderListingCard = (listing) => {
     const isOwnListing =
@@ -1170,21 +1222,6 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
         </div>
       )}
 
-      {!myListingsOnly && (
-        <ResaleBenchmarkCard
-          benchmarkScope={benchmarkScope}
-          onScopeChange={setBenchmarkScope}
-          disableScopeSelect={Boolean(forcedListingType)}
-          benchmarkTotal={benchmarkTotal}
-          benchmarkAvgPrice={benchmarkAvgPrice}
-          benchmarkHighPremiumRate={benchmarkHighPremiumRate}
-          maxForBar={maxForBar}
-          discoveryStats={discoveryStats}
-          onShareView={() => navigate('/marketplace/browse')}
-          onCopySnapshot={handleCopyResaleSnapshot}
-        />
-      )}
-
       {myListingsOnly && myResaleInsights && (
         <MarketplaceInsightsPanel
           title="My Resale Insights"
@@ -1266,120 +1303,68 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
         />
       )}
 
-      {!myListingsOnly && showSegmentChooser && !lockedEventId && !forcedListingType && (
-        <div className="resale-discovery-panel card" style={{ marginTop: 14 }}>
-          <div className="resale-discovery-head">
-            <div>
-              <h3>Choose Your Buying Path</h3>
-              <p>
-                Start with official primary inventory or go directly to community resale.
-              </p>
-            </div>
-          </div>
-          <div className="resale-destination-grid">
-            <ResalePathCard
-              variant="official"
-              title="Official Tickets"
-              subtitle="Organizer/Admin"
-              description="Base pricing and highest trust priority"
-              ctaLabel="Explore official"
-              onClick={() => navigate('/marketplace/browse/official')}
-            />
-            <ResalePathCard
-              variant="resale"
-              title="Community Resale"
-              subtitle="User-to-User"
-              description="Secondary market with premium/discount insight"
-              ctaLabel="Explore resale"
-              onClick={() => navigate('/marketplace/browse/resale')}
-            />
-            <ResalePathCard
-              variant="resale"
-              title="Past Event Memories"
-              subtitle="Collectibles"
-              description="Treasure tickets from completed events for memory collections"
-              ctaLabel="Explore memories"
-              onClick={() => navigate('/marketplace/browse/memories')}
-            />
-          </div>
-        </div>
+      {!myListingsOnly && (
+        <nav className="mp-mode-tabs" aria-label="Marketplace discovery modes">
+          <NavLink to="/marketplace/browse/official" className={({ isActive }) => (isActive ? 'active' : '')}>
+            Official primary
+          </NavLink>
+          <NavLink to="/marketplace/browse/resale" className={({ isActive }) => (isActive ? 'active' : '')}>
+            Community resale
+          </NavLink>
+          <NavLink to="/marketplace/browse/memories" className={({ isActive }) => (isActive ? 'active' : '')}>
+            Past memories
+          </NavLink>
+        </nav>
       )}
 
-      {/* Search and Filters */}
       {!isResaleChooserPage && !isEventResultPage && (
-      <div className="marketplace-controls card">
-        <div className="controls-grid">
-          <div className="search-box">
-            <input
-              type="text"
-              placeholder="Search by ticket ID, event, or seller..."
-              value={search}
-              onChange={(e) => setSearch(sanitizeText(e.target.value, { maxLength: 80 }))}
-              className="search-input"
-            />
-            <span className="search-icon"><Search size={14} strokeWidth={1.8} aria-hidden="true" /></span>
-          </div>
-          
-          <div className="filters-row">
-            <div className="filter-group">
-              <label>Sort by:</label>
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
-                className="filter-select"
-              >
-                <option value="newest">Newest First</option>
-                <option value="oldest">Oldest First</option>
-                <option value="price-low">Price: Low to High</option>
-                <option value="price-high">Price: High to Low</option>
-              </select>
-            </div>
-            
-            <div className="filter-group">
-              <label className="checkbox-label">
-                <input
-                  type="checkbox"
-                  checked={filters.verifiedOnly}
-                  onChange={(e) => setFilters({...filters, verifiedOnly: e.target.checked})}
-                />
-                <span>Verified Only</span>
-              </label>
-            </div>
-            
-            <div className="filter-group">
-              <label className="checkbox-label">
-                <input
-                  type="checkbox"
-                  checked={filters.activeOnly}
-                  onChange={(e) => setFilters({...filters, activeOnly: e.target.checked})}
-                />
-                <span>Active Only</span>
-              </label>
-            </div>
-          </div>
-        </div>
-        {hasActiveFilters && (
-          <div className="resale-active-filter-note">
-            <span>Custom filters are enabled.</span>
-            <button
-              className="btn btn-secondary"
-              onClick={() => {
-                setSearch('');
-                setFilters({ ...defaultFilters, listingType: forcedListingType || defaultFilters.listingType });
-                setSortBy('newest');
-              }}
-            >
-              Reset Filters
-            </button>
-          </div>
-        )}
-      </div>
+        <MarketplaceBrowseToolbar
+          search={search}
+          onSearchChange={(v) => setSearch(sanitizeText(v, { maxLength: 80 }))}
+          searchPlaceholder="Search events, ticket ref, or seller…"
+          sortBy={sortBy}
+          onSortChange={setSortBy}
+          discoveryMode={discoveryMode}
+          showListingType={!forcedListingType && !pastMemoriesMode}
+          listingType={filters.listingType}
+          onListingTypeChange={(v) =>
+            setFilters((prev) => ({
+              ...prev,
+              listingType: v,
+            }))
+          }
+          listingTypeDisabled={Boolean(forcedListingType)}
+          filters={filters}
+          onFiltersChange={setFilters}
+          defaultFilters={defaultFilters}
+          advancedActiveCount={advancedFilterBadgeCount}
+          onResetAll={handleResetBrowseAll}
+          onResetAdvanced={handleResetBrowseAdvanced}
+          sortResetDefault={discoveryMode === 'public' ? 'recommended' : 'newest'}
+          insightsSlot={
+            !myListingsOnly ? (
+              <ResaleBenchmarkCard
+                benchmarkScope={benchmarkScopeEffective}
+                onScopeChange={() => {}}
+                showScopeSelect={false}
+                disableScopeSelect
+                benchmarkTotal={benchmarkTotal}
+                benchmarkAvgPrice={benchmarkAvgPrice}
+                benchmarkHighPremiumRate={benchmarkHighPremiumRate}
+                maxForBar={maxForBar}
+                discoveryStats={discoveryStats}
+                onShareView={() => navigate('/marketplace/browse')}
+                onCopySnapshot={handleCopyResaleSnapshot}
+              />
+            ) : null
+          }
+        />
       )}
 
       {/* Listings Grid */}
       {!isResaleChooserPage && (
       <div className="listings-section">
-        <div className="section-header">
+        {/* <div className="section-header">
           <h3>
             {pastMemoriesMode && !lockedEventId
               ? 'Past events archive'
@@ -1413,7 +1398,7 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
               )}
             </button>
           </div>
-        </div>
+        </div> */}
 
         {showListingManageToolbar && (
           <div
@@ -1517,24 +1502,26 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
         ) : filteredListings.length === 0 ? (
           <div className="empty-state card ticket-empty-state">
             <div className="empty-icon">
-              {search || Object.values(filters).some(f => f !== true) ? <Search size={34} strokeWidth={1.8} aria-hidden="true" /> : <Store size={34} strokeWidth={1.8} aria-hidden="true" />}
+              {search || advancedFilterBadgeCount > 0 ? (
+                <Search size={34} strokeWidth={1.8} aria-hidden="true" />
+              ) : (
+                <Store size={34} strokeWidth={1.8} aria-hidden="true" />
+              )}
             </div>
             <p className="empty-title">
-              {search ? 'No listings match your search' : 'No tickets available'}
+              {search || advancedFilterBadgeCount > 0
+                ? 'Nothing matches yet'
+                : 'No tickets here right now'}
             </p>
             <p className="empty-description">
-              {search ? 'Try different search terms or adjust filters' : 'Check back later or list your own tickets'}
+              {search || advancedFilterBadgeCount > 0
+                ? 'Try a wider search, reset optional filters, or switch inventory type.'
+                : 'New listings appear as organizers and fans publish them. You can list your own tickets anytime.'}
             </p>
             <div className="empty-actions">
-              {(search || !filters.verifiedOnly || !filters.activeOnly) && (
-                <button 
-                  className="btn btn-secondary"
-                  onClick={() => {
-                    setSearch('');
-                    setFilters(defaultFilters);
-                  }}
-                >
-                  Clear Filters
+              {(search || advancedFilterBadgeCount > 0) && (
+                <button type="button" className="btn btn-secondary" onClick={handleResetBrowseAll}>
+                  Reset search & filters
                 </button>
               )}
               {user && (
@@ -1653,9 +1640,8 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
         onConfirm={handlePriceBatchGasConfirmExecute}
       />
 
-      {/* Marketplace Tips */}
-      <div className="marketplace-tips card">
-        <h4>Marketplace Tips</h4>
+      <details className="mp-tips-disclosure card">
+        <summary>How buying on BlockPass works</summary>
         <div className="tips-grid">
           <div className="tip-item">
             <div className="tip-icon"><CheckCircle2 size={16} strokeWidth={1.8} aria-hidden="true" /></div>
@@ -1686,7 +1672,7 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
             </div>
           </div>
         </div>
-      </div>
+      </details>
     </motion.div>
   );
 };
