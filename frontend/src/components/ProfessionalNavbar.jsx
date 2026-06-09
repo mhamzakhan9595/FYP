@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -12,8 +12,10 @@ import {
   LogOut,
 } from 'lucide-react';
 import ThemeToggle from './ui/ThemeToggle';
+import BlockPassLogo from './ui/BlockPassLogo';
 import NotificationBell from './NotificationBell.jsx';
 import SupportReportModal from './SupportReportModal.jsx';
+import { useMarketplaceNavScroll } from '../hooks/useMarketplaceNavScroll.js';
 
 const ProfessionalNavbar = () => {
   const { user, logout, backendStatus, userRole } = useAuth();
@@ -22,13 +24,32 @@ const ProfessionalNavbar = () => {
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
+  const navRef = useRef(null);
+  const isMarketplace = location.pathname.startsWith('/marketplace');
+
+  useMarketplaceNavScroll(isMarketplace);
 
   useEffect(() => {
-    const handleScroll = () => {
-      setScrolled(window.scrollY > 10);
-    };
-    window.addEventListener('scroll', handleScroll);
+    const handleScroll = () => setScrolled(window.scrollY > 10);
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    handleScroll();
     return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  useEffect(() => {
+    const el = navRef.current;
+    if (!el) return undefined;
+    const setHeight = () => {
+      document.documentElement.style.setProperty('--main-nav-height', `${el.offsetHeight}px`);
+    };
+    setHeight();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(setHeight) : null;
+    ro?.observe(el);
+    window.addEventListener('resize', setHeight);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', setHeight);
+    };
   }, []);
 
   const navItems = [
@@ -75,35 +96,24 @@ const ProfessionalNavbar = () => {
   return (
     <>
     
-      <nav className={`navbar ${scrolled ? 'navbar-scrolled' : ''}`}>
+      <nav
+        ref={navRef}
+        className={`navbar ${scrolled ? 'navbar-scrolled' : ''} ${isMarketplace ? 'navbar--marketplace' : ''}`}
+      >
         <div className="container">
           <div className="navbar-inner">
             {/* Logo */}
             <div className="navbar-brand">
-              <motion.div 
-                className="logo"
+              <motion.div
                 initial={{ opacity: 0, x: -20 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ duration: 0.3 }}
-                onClick={() => navigate('/dashboard')}
-                style={{ cursor: 'pointer' }}
               >
-                <div className="logo-icon"  >
-                  <span className="icon-chip icon-chip--ticket icon-chip--on-dark">
-                    <Ticket size={14} strokeWidth={1.8} aria-hidden="true" />
-                  </span>
-                  {backendStatus ? (
-                    <div className="logo-pulse connected"></div>
-                  ) : (
-                    <div className="logo-pulse error"></div>
-                  )}
-                </div>
-                <div className="logo-text">
-                  <span className="logo-title">BlockPass</span>
-                  <p className="logo-subtitle">
-                    {backendStatus ? 'NFT Ticketing Platform' : 'Backend Offline'}
-                  </p>
-                </div>
+                <BlockPassLogo
+                  connected={backendStatus}
+                  subtitle={backendStatus ? 'NFT Ticketing' : 'Backend Offline'}
+                  onClick={() => navigate('/dashboard')}
+                />
               </motion.div>
               
               <div className="navbar-brand-actions">

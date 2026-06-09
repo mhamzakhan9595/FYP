@@ -316,9 +316,18 @@
   z-index: 100;
   background: var(--chrome-surface);
   border-bottom: 1px solid var(--chrome-border);
-  transition: all var(--transition-base);
+  transition:
+    transform 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow var(--transition-base),
+    border-color var(--transition-base);
   backdrop-filter: blur(var(--chrome-blur));
   box-shadow: 0 1px 0 rgba(129, 140, 248, 0.06);
+}
+
+html.nav-main-hidden .navbar.navbar--marketplace {
+  transform: translateY(-100%);
+  pointer-events: none;
+  box-shadow: none;
 }
 
 .navbar-scrolled {
@@ -1576,7 +1585,7 @@
 .navbar {
   position: sticky;
   top: 0;
-  z-index: 30;
+  z-index: 100;
   /*margin-left: 280px;  Match sidebar width */
   transition: margin-left var(--transition-base);
 }
@@ -1645,7 +1654,7 @@
 .navbar {
   position: sticky;
   top: 0;
-  z-index: 30;
+  z-index: 100;
   width: 100%;
 }
 

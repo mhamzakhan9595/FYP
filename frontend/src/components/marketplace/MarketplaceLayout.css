@@ -56,12 +56,17 @@
 
 .mp-subnav-wrap {
   position: sticky;
-  top: 0;
-  z-index: 5;
+  top: var(--main-nav-height, 72px);
+  z-index: 40;
   margin: 0 0 1rem;
   padding: 0.5rem 0 0.35rem;
   background: var(--mp-subnav-scrim);
   backdrop-filter: blur(10px);
+  transition: top 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+html.nav-main-hidden .mp-subnav-wrap {
+  top: 0;
 }
 
 /* Shared page chrome (title + back + actions) */

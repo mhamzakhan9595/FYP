@@ -263,6 +263,10 @@ const BrowseListings = ({
               eventOrganizer: eventDetails.organizer || null,
               eventFaceValueEth: eventDetails.ticketPrice ?? null,
               organizerMaxListingEth: eventDetails.maxResalePrice ?? null,
+              coverImageUrl: eventDetails.coverImageUrl || '',
+              category: eventDetails.category || '',
+              visualMood: eventDetails.visualMood || '',
+              maxTickets: eventDetails.maxTickets ?? null,
               verified: true,
               onChainData: onChainListing,
               createdAt: onChainListing.createdAt || ticket.createdAt,
@@ -321,6 +325,10 @@ const BrowseListings = ({
                 eventOrganizer: eventDetails.organizer || listing.organizer || null,
                 eventFaceValueEth: eventDetails.ticketPrice ?? listing.eventFaceValueEth ?? null,
                 organizerMaxListingEth: eventDetails.maxResalePrice ?? listing.organizerMaxListingEth ?? null,
+                coverImageUrl: eventDetails.coverImageUrl || listing.coverImageUrl || '',
+                category: eventDetails.category || listing.category || '',
+                visualMood: eventDetails.visualMood || listing.visualMood || '',
+                maxTickets: eventDetails.maxTickets ?? listing.maxTickets ?? null,
                 verified: true,
                 onChainData: onChainListing || { active: listing.active },
               };
@@ -728,6 +736,10 @@ const BrowseListings = ({
         eventName: listing.eventName || `Event #${listing.eventId || 'N/A'}`,
         eventVenue: listing.eventVenue || null,
         eventDate: listing.eventDate || null,
+        coverImageUrl: listing.coverImageUrl || '',
+        category: listing.category || '',
+        visualMood: listing.visualMood || '',
+        maxTickets: listing.maxTickets ?? null,
         items: [],
       };
     }
@@ -1151,9 +1163,11 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
   };
 
   const handleEventCardSelect = (item) => {
-    const key = item.id;
-    const group = groupedListings[key];
-    if (!group) return;
+    const entry = Object.entries(groupedListings).find(
+      ([k, g]) => String(g.eventId) === String(item.eventId) || k === item.id
+    );
+    if (!entry) return;
+    const [key, group] = entry;
     if (myListingsOnly && group.eventId != null) {
       navigate(`/marketplace/my-listings/event/${group.eventId}`);
       return;
@@ -1580,7 +1594,10 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
                   name: group.eventName,
                   venue: group.eventVenue || sample.eventVenue,
                   date: group.eventDate || sample.eventDate,
-                  maxTickets: sample.maxTickets,
+                  maxTickets: group.maxTickets ?? sample.maxTickets,
+                  coverImageUrl: group.coverImageUrl || sample.coverImageUrl || '',
+                  category: group.category || sample.category || '',
+                  visualMood: group.visualMood || sample.visualMood || '',
                   isActive:
                     ms?.code === 'event_cancelled' || ms?.code === 'event_ended'
                       ? false

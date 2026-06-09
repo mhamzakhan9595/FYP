@@ -192,6 +192,31 @@
   line-height: 1.6;
 }
 
+.edp-section .event-details {
+  background: color-mix(in srgb, var(--surface-secondary) 88%, var(--primary-50) 12%);
+  border-color: var(--border-medium);
+}
+
+.edp-section .detail-label {
+  color: var(--text-tertiary);
+}
+
+.edp-section .detail-value {
+  color: var(--text-primary);
+}
+
+.edp-section .detail-value.price {
+  color: var(--primary-500);
+}
+
+html[data-theme='dark'] .edp-section .event-details {
+  background: color-mix(in srgb, var(--surface-secondary) 90%, rgba(99, 102, 241, 0.1));
+}
+
+html[data-theme='dark'] .edp-section .detail-value.price {
+  color: var(--primary-400);
+}
+
 .edp-grid {
   display: grid;
   gap: 0.85rem;
