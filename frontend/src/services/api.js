@@ -142,6 +142,24 @@ export const adminAPI = {
 
 };
 
+// ── Uploads ───────────────────────────────────────────────────────────────────
+export const uploadsAPI = {
+  uploadEventCover: async (file) => {
+    const formData = new FormData();
+    formData.append('cover', file);
+    const token = localStorage.getItem('token');
+    try {
+      const response = await axios.post(`${API_BASE}/uploads/event-cover`, formData, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        timeout: 30000,
+      });
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || { error: error.message || 'Upload failed' };
+    }
+  },
+};
+
 // ── Health ────────────────────────────────────────────────────────────────────
 // '/health' → baseURL + '/health' = http://localhost:3001/api/health ✓
 export const checkHealth = () => apiClient.get('/health');

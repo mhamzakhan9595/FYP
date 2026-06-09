@@ -11,6 +11,7 @@ import {
   MARKETPLACE_MAX_CANCEL_BATCH,
 } from '../services/eventDelistingService.js';
 import { summarizeEventRefunds } from '../services/refundService.js';
+import { coverImageUrlError } from '../utils/coverImageUrl.js';
 
 const EVENT_CATEGORY_ENUM = new Set([
     'concert', 'festival', 'sports', 'theater', 'conference', 'comedy', 'gaming',
@@ -179,8 +180,9 @@ export const createEvent = async (req, res) => {
         }
 
         let cover = coverImageUrl == null ? '' : String(coverImageUrl).trim().slice(0, 2000);
-        if (cover && !/^https:\/\//i.test(cover)) {
-            return res.status(400).json({ error: 'Cover image must be an https:// URL (or leave blank)' });
+        const coverErr = coverImageUrlError(cover);
+        if (coverErr) {
+            return res.status(400).json({ error: coverErr });
         }
 
         const eventId = await getNextEventId();

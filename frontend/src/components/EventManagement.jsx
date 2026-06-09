@@ -9,7 +9,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useAuth }                     from '../contexts/AuthContext';
 import { useNavigate, useLocation }    from 'react-router-dom';
 import { motion }                      from 'framer-motion';
-import { eventsAPI }                   from '../services/api.js';
+import { eventsAPI, uploadsAPI }                   from '../services/api.js';
 import blockchainService               from '../services/blockchain.js';
 import {
   buildEventFormErrors,
@@ -19,6 +19,7 @@ import {
   sanitizeText,
   trimCollapseSpaces,
 } from '../utils/formValidation.js';
+import { resolveCoverImageUrl } from '../utils/eventCoverArt.js';
 import { percentInputToBps } from '../utils/royaltyDisplay.js';
 import {
   Plus,
@@ -37,6 +38,9 @@ import {
   Ban,
   Eye,
   Banknote,
+  ImagePlus,
+  Upload,
+  X,
 } from 'lucide-react';
 import { WorkspaceHeader } from './ui/AppPageHeader';
 import CancelEventConfirmModal from './CancelEventConfirmModal.jsx';
@@ -103,6 +107,10 @@ const EventManagement = () => {
   const [cancelBusy, setCancelBusy] = useState(false);
   const [cancelErr, setCancelErr] = useState('');
   const [cancelOk, setCancelOk] = useState('');
+  const [coverUploadBusy, setCoverUploadBusy] = useState(false);
+  const [coverUploadError, setCoverUploadError] = useState('');
+  const [coverPreviewUrl, setCoverPreviewUrl] = useState('');
+  const coverFileInputRef = useRef(null);
 
   // Read tab + eventId + highlight from URL (?tab=mint&eventId=5 | ?tab=myevents&highlightEventId=5)
   useEffect(() => {
@@ -114,6 +122,10 @@ const EventManagement = () => {
     else if (highlightEventId) setActiveTab('myevents');
     if (eventId) setMintForm((prev) => ({ ...prev, eventId }));
   }, [location.search]);
+
+  useEffect(() => () => {
+    if (coverPreviewUrl?.startsWith('blob:')) URL.revokeObjectURL(coverPreviewUrl);
+  }, [coverPreviewUrl]);
 
   // Drop mint selection if that event is approved but still not on-chain (after events load).
   useEffect(() => {
@@ -314,6 +326,11 @@ const EventManagement = () => {
       setLoading(true);
       setMessage('');
 
+      if (coverUploadBusy) {
+        setMessage('❌ Please wait for the cover image upload to finish.');
+        return;
+      }
+
       const localErrors = buildEventFormErrors(eventForm);
       setEventTouched({
         name: true,
@@ -398,6 +415,7 @@ const EventManagement = () => {
         royaltyPercent: '5',
         maxResales: '3',
       });
+      resetCoverImage();
       setEventTouched({});
       await loadMyEvents();
     } catch (err) {
@@ -582,6 +600,57 @@ const handleRegisterOnChain = async (event) => {
   const handleBlur = (form, field) => {
     if (form === 'event') setEventTouched(prev => ({ ...prev, [field]: true }));
     else setMintTouched(prev => ({ ...prev, [field]: true }));
+  };
+
+  const resetCoverImage = () => {
+    if (coverPreviewUrl?.startsWith('blob:')) URL.revokeObjectURL(coverPreviewUrl);
+    setCoverPreviewUrl('');
+    setCoverUploadError('');
+    setEventForm(prev => ({ ...prev, coverImageUrl: '' }));
+    if (coverFileInputRef.current) coverFileInputRef.current.value = '';
+  };
+
+  const handleCoverFileSelect = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setCoverUploadError('');
+    setEventTouched(prev => ({ ...prev, coverImageUrl: true }));
+
+    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/pjpeg', 'image/png', 'image/x-png', 'image/webp', 'image/gif'];
+    const ext = file.name.split('.').pop()?.toLowerCase() || '';
+    const allowedExt = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
+    if (!allowedTypes.includes(file.type) && !allowedExt.includes(ext)) {
+      setCoverUploadError('Please choose a JPEG, PNG, WebP, or GIF image.');
+      e.target.value = '';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setCoverUploadError('Image must be 5 MB or smaller.');
+      e.target.value = '';
+      return;
+    }
+
+    if (coverPreviewUrl?.startsWith('blob:')) URL.revokeObjectURL(coverPreviewUrl);
+    const localPreview = URL.createObjectURL(file);
+    setCoverPreviewUrl(localPreview);
+
+    try {
+      setCoverUploadBusy(true);
+      const result = await uploadsAPI.uploadEventCover(file);
+      if (!result?.success || !result.url) throw new Error(result?.error || 'Upload failed');
+      setEventForm(prev => ({ ...prev, coverImageUrl: result.url }));
+      setCoverPreviewUrl(result.url);
+    } catch (err) {
+      console.error('Cover upload error:', err);
+      setCoverUploadError(err?.error || err?.message || 'Failed to upload image.');
+      if (coverPreviewUrl?.startsWith('blob:')) URL.revokeObjectURL(coverPreviewUrl);
+      setCoverPreviewUrl('');
+      setEventForm(prev => ({ ...prev, coverImageUrl: '' }));
+    } finally {
+      setCoverUploadBusy(false);
+      e.target.value = '';
+    }
   };
 
   const approvedEvents = myEvents.filter(e => e.status === 'approved');
@@ -787,25 +856,101 @@ const handleRegisterOnChain = async (event) => {
               <summary className="organizer-event-details__summary">Visual identity (optional)</summary>
               <div className="web3-form-grid" style={{ marginTop: '0.75rem' }}>
                 <div className="web3-form-group web3-form-group--full">
-                  <label className="web3-form-label" htmlFor="event-field-coverImageUrl">Cover / poster image URL</label>
-                  <input
-                    id="event-field-coverImageUrl"
-                    type="url"
-                    inputMode="url"
-                    autoComplete="off"
-                    placeholder="https://your-cdn.com/poster.jpg"
-                    value={eventForm.coverImageUrl}
-                    onChange={(e) => handleChange('event', 'coverImageUrl', e.target.value)}
-                    onBlur={() => handleBlur('event', 'coverImageUrl')}
-                    aria-invalid={Boolean(eventTouched.coverImageUrl && eventErrors.coverImageUrl)}
-                    aria-describedby={
-                      eventTouched.coverImageUrl && eventErrors.coverImageUrl ? 'coverImageUrl-error' : 'coverImageUrl-hint'
-                    }
-                    className={`web3-form-input ${eventTouched.coverImageUrl && eventErrors.coverImageUrl ? 'web3-form-input--error' : ''}`}
-                  />
+                  <label className="web3-form-label" htmlFor="event-field-coverImageUrl">Cover / poster image</label>
+
+                  <div className="cover-image-upload">
+                    <input
+                      ref={coverFileInputRef}
+                      id="event-field-coverFile"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      className="cover-image-upload__input"
+                      onChange={handleCoverFileSelect}
+                      disabled={coverUploadBusy || loading}
+                      aria-describedby="coverImageUrl-hint"
+                    />
+                    <div className="cover-image-upload__actions">
+                      <button
+                        type="button"
+                        className="cover-image-upload__btn"
+                        onClick={() => coverFileInputRef.current?.click()}
+                        disabled={coverUploadBusy || loading}
+                      >
+                        {coverUploadBusy ? (
+                          <>Uploading…</>
+                        ) : (
+                          <>
+                            <Upload size={16} aria-hidden />
+                            Upload from device
+                          </>
+                        )}
+                      </button>
+                      <span className="cover-image-upload__or">or paste URL</span>
+                    </div>
+
+                    <input
+                      id="event-field-coverImageUrl"
+                      type="text"
+                      inputMode="url"
+                      autoComplete="off"
+                      placeholder="https://your-cdn.com/poster.jpg"
+                      value={eventForm.coverImageUrl}
+                      onChange={(e) => {
+                        handleChange('event', 'coverImageUrl', e.target.value);
+                        setCoverUploadError('');
+                        const next = e.target.value.trim();
+                        if (next) setCoverPreviewUrl(next);
+                        else if (coverPreviewUrl && !coverPreviewUrl.startsWith('blob:')) setCoverPreviewUrl('');
+                      }}
+                      onBlur={() => handleBlur('event', 'coverImageUrl')}
+                      aria-invalid={Boolean(eventTouched.coverImageUrl && eventErrors.coverImageUrl)}
+                      aria-describedby={
+                        eventTouched.coverImageUrl && eventErrors.coverImageUrl ? 'coverImageUrl-error' : 'coverImageUrl-hint'
+                      }
+                      className={`web3-form-input ${eventTouched.coverImageUrl && eventErrors.coverImageUrl ? 'web3-form-input--error' : ''}`}
+                    />
+
+                    {(coverPreviewUrl || eventForm.coverImageUrl) && (() => {
+                      const raw = coverPreviewUrl || eventForm.coverImageUrl;
+                      const displaySrc = raw.startsWith('blob:') ? raw : (resolveCoverImageUrl(raw) || raw);
+                      return (
+                      <div className="cover-image-upload__preview">
+                        <img
+                          src={displaySrc}
+                          alt="Cover preview"
+                          className="cover-image-upload__preview-img"
+                          onError={() => {
+                            if (!raw.startsWith('blob:')) {
+                              setCoverUploadError('Could not load cover image preview.');
+                            }
+                          }}
+                        />
+                        <button
+                          type="button"
+                          className="cover-image-upload__remove"
+                          onClick={resetCoverImage}
+                          aria-label="Remove cover image"
+                        >
+                          <X size={14} aria-hidden />
+                        </button>
+                      </div>
+                      );
+                    })()}
+
+                    {!coverPreviewUrl && !eventForm.coverImageUrl && (
+                      <div className="cover-image-upload__placeholder" aria-hidden>
+                        <ImagePlus size={28} />
+                        <span>No cover selected — upload or paste a URL</span>
+                      </div>
+                    )}
+                  </div>
+
                   <p className="web3-form-hint" id="coverImageUrl-hint">
-                    HTTPS link to artwork you host (Imgur, Cloudinary, IPFS gateway, etc.). When set, marketplace cards use this image first.
+                    Upload JPEG, PNG, WebP, or GIF (max 5 MB), or paste an HTTPS link. When set, marketplace cards use this image first.
                   </p>
+                  {coverUploadError && (
+                    <div className="web3-form-error">{coverUploadError}</div>
+                  )}
                   {eventTouched.coverImageUrl && eventErrors.coverImageUrl && (
                     <div id="coverImageUrl-error" className="web3-form-error">{eventErrors.coverImageUrl}</div>
                   )}

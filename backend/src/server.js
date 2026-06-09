@@ -16,6 +16,7 @@ import adminRoutes from './routes/admin.js';
 import notificationRoutes from './routes/notifications.js';
 import supportRoutes from './routes/support.js';
 import refundRoutes from './routes/refunds.js';
+import uploadRoutes from './routes/uploads.js';
 import { reconcileTicketBatch } from './services/reconcileFromChain.js';
 import User from './models/User.js';
 import blockchainListener from './services/blockchainListener.js';
@@ -57,6 +58,11 @@ const app = express();
 const PORT = process.env.PORT || 3001;
 
 import recoveryService from './services/recoveryService.js';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const UPLOADS_DIR = path.join(__dirname, '../uploads/event-covers');
 
 const start = async () => {
     await validateEnv();
@@ -135,6 +141,12 @@ const start = async () => {
     }));
 
     app.use(express.json({ limit: '10kb' }));
+    app.use('/api/uploads/event-covers', express.static(UPLOADS_DIR, {
+        maxAge: '7d',
+        setHeaders: (res) => {
+            res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+        },
+    }));
 // Add rate limit headers explicitly
 const rl = (windowMs, max, msg) => rateLimit({
     windowMs, max, standardHeaders: true, legacyHeaders: true,  // Enable both
@@ -157,6 +169,7 @@ const rl = (windowMs, max, msg) => rateLimit({
     app.use('/api/notifications', rl(60 * 1000, 120, 'Too many requests'), notificationRoutes);
     app.use('/api/support', rl(60 * 1000, 30, 'Too many requests'), supportRoutes);
     app.use('/api/refunds', rl(60 * 1000, 120, 'Too many refund requests'), refundRoutes);
+    app.use('/api/uploads', rl(60 * 1000, 20, 'Too many upload requests'), uploadRoutes);
     app.use('/api/qr', rl(60 * 1000, 30, 'Too many QR requests'), qrRoutes);
 
     app.get('/api/health', (_req, res) => res.json({ status: 'OK', timestamp: new Date().toISOString() }));

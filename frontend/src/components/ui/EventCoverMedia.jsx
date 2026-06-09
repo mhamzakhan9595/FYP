@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { getEventVisualTheme, getEventImageUrlFromPayload } from '../../utils/eventCoverArt.js';
+import { getEventVisualTheme, getEventImageUrlFromPayload, resolveCoverImageUrl } from '../../utils/eventCoverArt.js';
 import './EventCoverMedia.css';
 
 function truncateTitle(name, max = 48) {
@@ -51,9 +51,14 @@ export default function EventCoverMedia({
   }, [dnaEvent, eventId, eventName, category, visualMood]);
 
   const resolvedUrl = useMemo(() => {
-    if (imageUrl && String(imageUrl).trim()) return String(imageUrl).trim();
-    if (dnaEvent && typeof dnaEvent === 'object') return getEventImageUrlFromPayload(dnaEvent);
-    return null;
+    const raw = imageUrl && String(imageUrl).trim()
+      ? String(imageUrl).trim()
+      : dnaEvent && typeof dnaEvent === 'object'
+        ? getEventImageUrlFromPayload(dnaEvent)
+        : null;
+    if (!raw) return null;
+    if (String(raw).startsWith('blob:')) return raw;
+    return resolveCoverImageUrl(raw);
   }, [imageUrl, dnaEvent]);
 
   const showImg = Boolean(resolvedUrl && !imgFailed);

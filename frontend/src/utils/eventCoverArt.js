@@ -5,6 +5,7 @@
  */
 
 import { EVENT_CATEGORY_IDS } from '../constants/eventIdentity.js';
+import { CONFIG } from '../config.js';
 
 const URL_FIELDS = [
   'coverImageUrl',
@@ -69,6 +70,38 @@ const MOOD_SHIFTS = {
   atmospheric: { h1: 2, h2: 26 },
 };
 
+/**
+ * Normalize stored cover URLs for display.
+ * Dev: route backend uploads through the Vite `/api` proxy (same-origin, CSP-safe).
+ */
+export function resolveCoverImageUrl(url) {
+  if (!url || typeof url !== 'string') return null;
+  const t = url.trim();
+  if (!t) return null;
+
+  if (t.startsWith('/api/uploads/')) {
+    if (import.meta.env.DEV) return t;
+    const base = CONFIG.backendUrl.replace(/\/api\/?$/, '');
+    return `${base}${t}`;
+  }
+
+  if (import.meta.env.DEV) {
+    try {
+      const u = new URL(t);
+      if (
+        (u.hostname === 'localhost' || u.hostname === '127.0.0.1') &&
+        u.pathname.startsWith('/api/uploads/')
+      ) {
+        return u.pathname;
+      }
+    } catch {
+      /* keep absolute URL */
+    }
+  }
+
+  return t;
+}
+
 /** @param {object|null|undefined} event */
 export function getEventImageUrlFromPayload(event) {
   if (!event || typeof event !== 'object') return null;
@@ -77,7 +110,9 @@ export function getEventImageUrlFromPayload(event) {
     if (typeof v !== 'string') continue;
     const t = v.trim();
     if (!t) continue;
-    if (/^https?:\/\//i.test(t)) return t;
+    if (/^https?:\/\//i.test(t) || t.startsWith('/api/uploads/')) {
+      return resolveCoverImageUrl(t);
+    }
   }
   return null;
 }

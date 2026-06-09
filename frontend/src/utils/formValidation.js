@@ -37,6 +37,16 @@ export const isFutureDateTime = (dateValue) => {
   return timestamp > Date.now();
 };
 
+export const isValidCoverImageUrl = (url) => {
+  const trimmed = trimCollapseSpaces(url || '');
+  if (!trimmed) return true;
+  if (trimmed.length > 2000) return false;
+  if (/^https:\/\//i.test(trimmed)) return true;
+  if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(trimmed)) return true;
+  if (/^\/api\/uploads\/event-covers\/[a-z0-9-]+\.(jpe?g|png|webp|gif)$/i.test(trimmed)) return true;
+  return false;
+};
+
 export const buildEventFormErrors = (form) => {
   const errors = {};
   const name = trimCollapseSpaces(form.name);
@@ -63,10 +73,8 @@ export const buildEventFormErrors = (form) => {
 
   const cover = trimCollapseSpaces(form.coverImageUrl || '');
   if (cover) {
-    if (!/^https:\/\//i.test(cover)) {
-      errors.coverImageUrl = 'Cover image must be an https:// link (or leave blank).';
-    } else if (cover.length > 2000) {
-      errors.coverImageUrl = 'URL is too long (max 2000 characters).';
+    if (!isValidCoverImageUrl(cover)) {
+      errors.coverImageUrl = 'Cover image must be an https:// link, a local upload, or leave blank.';
     }
   }
 
