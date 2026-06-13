@@ -11,7 +11,7 @@ import {
     approveApplication,
     rejectApplication,
 } from '../controllers/admin.js';
-import { listSupportReportsAdmin } from '../controllers/support.js';
+import { listSupportReportsAdmin, updateSupportReportStatusAdmin } from '../controllers/support.js';
 import { approveEvent, rejectEvent, getPendingEvents } from '../controllers/events.js';
 import { requireAdmin, requireAuth, requireSuperAdmin } from '../middleware/authMiddleware.js';
 
@@ -45,6 +45,7 @@ router.get('/analytics', getAnalytics);
 
 // Support / moderation inbox
 router.get('/support-reports', listSupportReportsAdmin);
+router.patch('/support-reports/:id/status', updateSupportReportStatusAdmin);
 
 export default router;
 

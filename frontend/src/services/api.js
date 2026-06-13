@@ -140,6 +140,9 @@ export const adminAPI = {
   approveApplication: (id, notes) => apiClient.patch(`/admin/applications/${id}/approve`, { notes }),
   rejectApplication: (id, notes) => apiClient.patch(`/admin/applications/${id}/reject`, { notes }),
 
+  // Support Reports
+  getSupportReports: (params = {}) => apiClient.get('/admin/support-reports', { params }),
+  updateSupportReportStatus: (id, status) => apiClient.patch(`/admin/support-reports/${id}/status`, { status }),
 };
 
 // ── Uploads ───────────────────────────────────────────────────────────────────

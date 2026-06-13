@@ -44,3 +44,29 @@ export const listSupportReportsAdmin = async (req, res) => {
     res.status(500).json({ error: 'Internal' });
   }
 };
+
+export const updateSupportReportStatusAdmin = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+    const allowed = ['open', 'reviewed', 'closed'];
+    if (!allowed.includes(status)) {
+      return res.status(400).json({ error: 'Invalid status value' });
+    }
+
+    const report = await SupportReport.findByIdAndUpdate(
+      id,
+      { status },
+      { new: true }
+    );
+
+    if (!report) {
+      return res.status(404).json({ error: 'Support report not found' });
+    }
+
+    res.json({ success: true, report });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: 'Internal' });
+  }
+};

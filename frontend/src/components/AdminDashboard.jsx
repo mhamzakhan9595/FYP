@@ -7,7 +7,7 @@ import { useToast }   from '../contexts/ToastContext.jsx';
 import { readableError } from '../utils/feedback.js';
 import { adminAPI }   from '../services/api.js';
 import { motion }     from 'framer-motion';
-import { Settings, BarChart3, CalendarDays, FileText, Users, CheckCircle2, Clock3, XCircle, Ticket, ShoppingBag, ShieldCheck, RefreshCw, Lock } from 'lucide-react';
+import { Settings, BarChart3, CalendarDays, FileText, Users, CheckCircle2, Clock3, XCircle, Ticket, ShoppingBag, ShieldCheck, RefreshCw, Lock, AlertCircle } from 'lucide-react';
 import './admin-dashboard.css';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -65,6 +65,7 @@ const AdminDashboard = () => {
           { id: 'events', label: 'Event Approvals' },
           { id: 'applications', label: 'Organizer Applications' },
           { id: 'users', label: 'Users' },
+          { id: 'support', label: 'Support Reports' },
         ].map(tab => (
           <button
             key={tab.id}
@@ -76,6 +77,7 @@ const AdminDashboard = () => {
             {tab.id === 'events' && <CalendarDays size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />}
             {tab.id === 'applications' && <FileText size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />}
             {tab.id === 'users' && <Users size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />}
+            {tab.id === 'support' && <AlertCircle size={14} strokeWidth={1.8} style={{ marginRight: 6 }} aria-hidden="true" />}
             {tab.label}
           </button>
         ))}
@@ -83,9 +85,10 @@ const AdminDashboard = () => {
 
       {/* Tab Content */}
       {activeTab === 'analytics'    && <AnalyticsTab />}
-{activeTab === 'events'       && <EventsTab       showToast={showToast} />}
-{activeTab === 'applications' && <ApplicationsTab showToast={showToast} />}
-{activeTab === 'users'        && <UsersTab        showToast={showToast} currentAdmin={user?.wallet} />}
+      {activeTab === 'events'       && <EventsTab       showToast={showToast} />}
+      {activeTab === 'applications' && <ApplicationsTab showToast={showToast} />}
+      {activeTab === 'users'        && <UsersTab        showToast={showToast} currentAdmin={user?.wallet} />}
+      {activeTab === 'support'      && <SupportTab      showToast={showToast} />}
     </div>
   );
 };
@@ -756,6 +759,197 @@ const ApplicationsTab = ({ showToast }) => {
           </div>
         </div>
       ))}
+    </div>
+  );
+};
+
+
+// ══════════════════════════════════════════════════════════════════════════════
+// SUPPORT REPORTS TAB
+// ══════════════════════════════════════════════════════════════════════════════
+const supportStatusColor = {
+  open: 'var(--warning-dark)',
+  reviewed: 'var(--primary-dark)',
+  closed: 'var(--text-tertiary)',
+};
+
+const SupportTab = ({ showToast }) => {
+  const { showToast: notify } = useToast();
+  const [reports, setReports] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [actionLoading, setActionLoading] = useState(null);
+  const [filterStatus, setFilterStatus] = useState('open');
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const limit = 10;
+
+  const loadReports = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params = { page, limit };
+      if (filterStatus !== 'all') {
+        params.status = filterStatus;
+      }
+      const r = await adminAPI.getSupportReports(params);
+      setReports(r.reports || []);
+      setTotal(r.total || 0);
+    } catch (e) {
+      console.error('Load support reports error:', e);
+    } finally {
+      setLoading(false);
+    }
+  }, [filterStatus, page]);
+
+  useEffect(() => {
+    loadReports();
+  }, [loadReports]);
+
+  // Reset page when filter changes
+  useEffect(() => {
+    setPage(1);
+  }, [filterStatus]);
+
+  const handleStatusChange = async (id, status) => {
+    setActionLoading(id);
+    try {
+      await adminAPI.updateSupportReportStatus(id, status);
+      showToast(`Status updated to ${status}`);
+      loadReports();
+    } catch (e) {
+      notify(readableError(e, 'Could not update report status.'), { variant: 'error', duration: 5500 });
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const formatTargetId = (id) => (id && id.startsWith('0x') && id.length === 42) ? fmt(id) : id;
+
+  return (
+    <div>
+      {/* Filters and Metadata */}
+      <div className="admin-dashboard__filter-row">
+        {['open', 'reviewed', 'closed', 'all'].map(s => (
+          <button
+            key={s}
+            type="button"
+            onClick={() => setFilterStatus(s)}
+            className="admin-dashboard__filter-btn"
+            style={{
+              background: filterStatus === s
+                ? (supportStatusColor[s] || 'var(--primary)')
+                : undefined,
+              color: filterStatus === s ? 'var(--text-on-primary)' : undefined,
+              borderColor: filterStatus === s ? 'transparent' : undefined,
+            }}
+          >
+            {s.charAt(0).toUpperCase() + s.slice(1)}
+          </button>
+        ))}
+        <span style={{ marginLeft: 'auto', color: 'var(--text-tertiary)', fontSize: '13px', padding: '6px 0' }}>
+          Total Reports: {total}
+        </span>
+      </div>
+
+      {loading && <LoadingSpinner label="Loading support reports..." />}
+      {!loading && reports.length === 0 && (
+        <EmptyState msg={`No ${filterStatus === 'all' ? '' : filterStatus + ' '}reports found.`} />
+      )}
+
+      {!loading && reports.map(report => (
+        <motion.div
+          key={report._id}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="admin-dashboard__list-card admin-dashboard__support-item"
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
+            <div style={{ flex: 1, minWidth: '280px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
+                <span style={{ fontWeight: 700, fontSize: '1rem' }}>
+                  Reporter: <span style={{ fontFamily: 'monospace', fontSize: '13px' }}>{fmt(report.reporterWallet)}</span>
+                </span>
+                <Badge text={report.status} color={supportStatusColor[report.status] || 'var(--text-tertiary)'} />
+              </div>
+
+              <div className="admin-dashboard__app-meta-grid">
+                <div>Type: <strong style={{ textTransform: 'capitalize' }}>{report.targetType}</strong></div>
+                {report.targetId && (
+                  <div>Reference ID: <span style={{ fontFamily: 'monospace', fontSize: '12px' }}>{formatTargetId(report.targetId)}</span></div>
+                )}
+              </div>
+
+              <div className="admin-dashboard__app-quote" style={{ marginTop: '12px', whiteSpace: 'pre-wrap' }}>
+                <strong>Details:</strong> {report.message}
+              </div>
+
+              <div style={{ marginTop: '12px', fontSize: '11px', color: 'var(--text-muted)' }}>
+                Submitted: {new Date(report.createdAt).toLocaleString()}
+                {report.updatedAt !== report.createdAt && ` · Updated: ${new Date(report.updatedAt).toLocaleString()}`}
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div style={{ display: 'flex', gap: '8px', flexShrink: 0, marginTop: '4px' }}>
+              {report.status !== 'reviewed' && (
+                <button
+                  type="button"
+                  className="admin-dashboard__btn admin-dashboard__btn--primary admin-dashboard__btn--sm"
+                  onClick={() => handleStatusChange(report._id, 'reviewed')}
+                  disabled={actionLoading === report._id}
+                >
+                  Mark Reviewed
+                </button>
+              )}
+              {report.status !== 'closed' && (
+                <button
+                  type="button"
+                  className="admin-dashboard__btn admin-dashboard__btn--danger admin-dashboard__btn--sm"
+                  onClick={() => handleStatusChange(report._id, 'closed')}
+                  disabled={actionLoading === report._id}
+                >
+                  Close Issue
+                </button>
+              )}
+              {report.status !== 'open' && (
+                <button
+                  type="button"
+                  className="admin-dashboard__btn admin-dashboard__btn--secondary admin-dashboard__btn--sm"
+                  onClick={() => handleStatusChange(report._id, 'open')}
+                  disabled={actionLoading === report._id}
+                >
+                  Re-open
+                </button>
+              )}
+            </div>
+          </div>
+        </motion.div>
+      ))}
+
+      {/* Pagination Controls */}
+      {totalPages > 1 && (
+        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '16px', marginTop: '24px' }}>
+          <button
+            type="button"
+            className="admin-dashboard__btn admin-dashboard__btn--secondary admin-dashboard__btn--sm"
+            onClick={() => setPage(p => Math.max(1, p - 1))}
+            disabled={page === 1}
+          >
+            &larr; Previous
+          </button>
+          <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
+            Page <strong>{page}</strong> of <strong>{totalPages}</strong>
+          </span>
+          <button
+            type="button"
+            className="admin-dashboard__btn admin-dashboard__btn--secondary admin-dashboard__btn--sm"
+            onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+            disabled={page === totalPages}
+          >
+            Next &rarr;
+          </button>
+        </div>
+      )}
     </div>
   );
 };

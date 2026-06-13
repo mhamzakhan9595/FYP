@@ -361,3 +361,12 @@ html[data-theme="dark"] .admin-dashboard__pill--primary {
 .admin-dashboard__app-link:hover {
   text-decoration: underline;
 }
+
+/* Support Reports styling */
+.admin-dashboard__support-item {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.admin-dashboard__support-item:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
