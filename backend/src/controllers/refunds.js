@@ -39,12 +39,21 @@ export const postRefundRequest = async (req, res) => {
 export const getMyRefunds = async (req, res) => {
   try {
     const w = req.wallet?.toLowerCase();
-    const [records, tickets] = await Promise.all([
-      RefundRecord.find({ holderWallet: w }).sort({ updatedAt: -1 }).limit(200).lean(),
-      Ticket.find({ owner: w })
-        .select('tokenId eventId refundState ticketState isUsed')
-        .lean(),
-    ]);
+    const records = await RefundRecord.find({ holderWallet: w }).sort({ updatedAt: -1 }).limit(200).lean();
+    
+    const allTickets = await Ticket.find({ owner: w })
+      .select('tokenId eventId refundState ticketState isUsed')
+      .lean();
+      
+    const eventIds = [...new Set(allTickets.map(t => t.eventId))];
+    const organizerEvents = await Event.find({ 
+      eventId: { $in: eventIds }, 
+      organizer: w 
+    }).select('eventId').lean();
+    
+    const organizerEventIds = new Set(organizerEvents.map(e => e.eventId));
+    const tickets = allTickets.filter(t => !organizerEventIds.has(t.eventId));
+
     res.json({ success: true, records, tickets });
   } catch (e) {
     res.status(500).json({ error: e.message || 'Internal' });

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
 import { refundsAPI, eventsAPI } from '../services/api.js';
 import { motion } from 'framer-motion';
 import { RefreshCw, Ticket, AlertCircle } from 'lucide-react';
@@ -16,6 +17,7 @@ const REFUND_LABEL = {
 };
 
 export default function RefundCenter() {
+  const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
   const [records, setRecords] = useState([]);
@@ -101,6 +103,11 @@ export default function RefundCenter() {
         <h4 style={{ marginTop: 0 }}>Eligible tickets</h4>
         {!eligibleTickets.length && (
           <p className="ticket-subtle">No tickets are currently in a refundable state for your wallet.</p>
+        )}
+        {Object.values(eventMap).some(e => e.organizer?.toLowerCase() === user?.wallet?.toLowerCase()) && (
+          <p className="ticket-subtle" style={{ marginTop: 4, fontStyle: 'italic' }}>
+            * Some tickets are managed through the Organizer Hub and are not listed here.
+          </p>
         )}
         <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
           {eligibleTickets.map((t) => {

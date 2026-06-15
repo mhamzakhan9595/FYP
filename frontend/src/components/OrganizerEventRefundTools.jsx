@@ -145,7 +145,7 @@ export default function OrganizerEventRefundTools({ myEvents, onReloadMyEvents }
         >
           {eligible.map((ev) => (
             <option key={ev.eventId} value={String(ev.eventId)}>
-              [{ev.eventId}] {ev.name || 'Untitled'}
+              [Event #{ev.localEventId}] {ev.name || 'Untitled'}
             </option>
           ))}
         </select>
@@ -155,18 +155,30 @@ export default function OrganizerEventRefundTools({ myEvents, onReloadMyEvents }
         <>
           <OrganizerRefundPanel
             eventId={selectedId}
-            onUpdate={() => {
-              reloadEventContext();
-            }}
+            onUpdate={reloadEventContext}
           />
 
           {organizerOps && (
-            <div className="card" style={{ marginBottom: '1rem', padding: '0.85rem 1rem' }}>
-              <h4 style={{ margin: '0 0 0.5rem', fontSize: '1rem' }}>Operational snapshot</h4>
-              <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
-                Tickets indexed: {organizerOps.ticketsIndexed} · Check-ins: {organizerOps.checkIns} · Active listings:{' '}
-                {organizerOps.activeListings} · Unique holders: {organizerOps.uniqueHolders}
-              </p>
+            <div className="card" style={{ marginBottom: '1rem', padding: '1rem' }}>
+              <h4 style={{ margin: '0 0 1rem', fontSize: '1rem' }}>Operational snapshot</h4>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
+                <div style={{ padding: '0.75rem', background: 'var(--surface-secondary)', border: '1px solid var(--border-light)', borderRadius: '0.5rem' }}>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: 4 }}>Tickets indexed</div>
+                  <div style={{ fontSize: '1.25rem', fontWeight: 600 }}>{organizerOps.ticketsIndexed}</div>
+                </div>
+                <div style={{ padding: '0.75rem', background: 'var(--surface-secondary)', border: '1px solid var(--border-light)', borderRadius: '0.5rem' }}>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: 4 }}>Checked-in attendees</div>
+                  <div style={{ fontSize: '1.25rem', fontWeight: 600 }}>{organizerOps.checkIns}</div>
+                </div>
+                <div style={{ padding: '0.75rem', background: 'var(--surface-secondary)', border: '1px solid var(--border-light)', borderRadius: '0.5rem' }}>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: 4 }}>Active listings</div>
+                  <div style={{ fontSize: '1.25rem', fontWeight: 600 }}>{organizerOps.activeListings}</div>
+                </div>
+                <div style={{ padding: '0.75rem', background: 'var(--surface-secondary)', border: '1px solid var(--border-light)', borderRadius: '0.5rem' }}>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: 4 }}>Unique holders</div>
+                  <div style={{ fontSize: '1.25rem', fontWeight: 600 }}>{organizerOps.uniqueHolders}</div>
+                </div>
+              </div>
             </div>
           )}
 

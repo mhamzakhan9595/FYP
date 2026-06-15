@@ -60,7 +60,12 @@ const ProfessionalNavbar = () => {
     { id: 'marketplace', label: 'Marketplace', icon: ShoppingBag, path: '/marketplace', roles: ['user', 'organizer', 'admin'] },
   ];
 
-  const visibleNavItems = navItems.filter((item) => !userRole || item.roles.includes(userRole));
+  const visibleNavItems = navItems.filter((item) => {
+    if (!user) {
+      return item.id === 'marketplace';
+    }
+    return !userRole || item.roles.includes(userRole);
+  });
 
   const getActiveTab = () => {
     const p = location.pathname;
@@ -165,7 +170,7 @@ const ProfessionalNavbar = () => {
               )}
 
               {/* Wallet Section */}
-              {user && (
+              {user ? (
                 <motion.div 
                   className="wallet-section"
                   initial={{ opacity: 0, scale: 0.9 }}
@@ -199,6 +204,27 @@ const ProfessionalNavbar = () => {
                     </span>
                   </motion.button>
                 </motion.div>
+              ) : (
+                <motion.button
+                  className="disconnect-btn connect-btn"
+                  onClick={() => navigate(`/connect?from=${encodeURIComponent(location.pathname + location.search)}`)}
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  style={{
+                    background: 'var(--gradient-primary, linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%))',
+                    color: 'white',
+                    border: 'none',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.5rem',
+                    boxShadow: 'var(--shadow-sm), var(--shadow-glow-primary)',
+                  }}
+                >
+                  <span className="icon-chip icon-chip--sm" style={{ background: 'rgba(255,255,255,0.2)', color: 'white' }}>
+                    <QrCode size={12} strokeWidth={1.8} aria-hidden="true" />
+                  </span>
+                  <span>Connect Wallet</span>
+                </motion.button>
               )}
             </div>
           </div>
@@ -239,7 +265,7 @@ const ProfessionalNavbar = () => {
                   </button>
                 ))}
                 
-                {user && (
+                {user ? (
                   <div className="mobile-wallet-section">
                     <div className="mobile-wallet-info">
                       <div className="connection-status">
@@ -253,6 +279,24 @@ const ProfessionalNavbar = () => {
                         Logout
                       </button>
                     </div>
+                  </div>
+                ) : (
+                  <div className="mobile-wallet-section">
+                    <button 
+                      className="mobile-disconnect-btn"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        navigate(`/connect?from=${encodeURIComponent(location.pathname + location.search)}`);
+                      }}
+                      style={{
+                        background: 'var(--gradient-primary, linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%))',
+                        color: 'white',
+                        border: 'none',
+                        width: '100%',
+                      }}
+                    >
+                      Connect Wallet
+                    </button>
                   </div>
                 )}
               </div>

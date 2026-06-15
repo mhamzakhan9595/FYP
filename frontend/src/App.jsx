@@ -56,20 +56,79 @@ function App() {
           <Routes>
 
             {/* ── Public ───────────────────────────────────────── */}
-            <Route path="/connect" element={
-              <div className="auth-page">
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.5 }}
-                  className="auth-container"
-                >
-                  <WalletConnect />
-                </motion.div>
-              </div>
-            } />
+            <Route path="/connect" element={<WalletConnect />} />
 
-            <Route path="/" element={<Navigate to="/connect" replace />} />
+            <Route path="/" element={<Navigate to="/marketplace/events" replace />} />
+
+            {/* Legacy /events URLs → canonical marketplace discovery (bookmarks still work) */}
+            <Route path="/events" element={<Navigate to="/marketplace/events" replace />} />
+            <Route path="/events/upcoming" element={<Navigate to="/marketplace/events/upcoming" replace />} />
+            <Route path="/events/past" element={<Navigate to="/marketplace/events/past" replace />} />
+            <Route path="/events/:eventId" element={<LegacyEventDetailRedirect />} />
+
+            {/* Ticket Economy Hub — nested marketplace (legacy flat routes below stay compatible) */}
+            <Route path="/marketplace" element={
+              <MainLayout isSidebarCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar}>
+                <MarketplaceLayout />
+              </MainLayout>
+            }>
+              <Route index element={<MarketplaceHub />} />
+              <Route path="browse" element={<Navigate to="/marketplace/browse/official" replace />} />
+              <Route path="browse/official" element={<BrowseListings forcedListingType="official" />} />
+              <Route path="browse/official/event/:eventId" element={<BrowseListings forcedListingType="official" />} />
+              <Route path="browse/resale" element={<BrowseListings forcedListingType="resale" />} />
+              <Route path="browse/resale/event/:eventId" element={<BrowseListings forcedListingType="resale" />} />
+              <Route path="browse/memories" element={<BrowseListings pastMemoriesMode />} />
+              <Route path="browse/memories/event/:eventId" element={<BrowseListings pastMemoriesMode />} />
+              <Route path="listings" element={<Navigate to="/marketplace/browse" replace />} />
+              <Route path="events" element={
+                <AvailableEvents
+                  eventDetailBasePath="/marketplace/event"
+                  pageTitle="Discover events"
+                  pageSubtitle={null}
+                  mode="all"
+                />
+              } />
+              <Route path="events/timeline" element={
+                <AvailableEvents
+                  eventDetailBasePath="/marketplace/event"
+                  pageTitle="Discover events · Timeline"
+                  pageSubtitle="Jump to upcoming or past listings (classic picker)."
+                  mode="chooser"
+                />
+              } />
+              <Route path="events/upcoming" element={
+                <AvailableEvents
+                  eventDetailBasePath="/marketplace/event"
+                  pageTitle="Discover events · Upcoming / Ongoing"
+                  pageSubtitle={null}
+                  mode="upcoming"
+                />
+              } />
+              <Route path="events/past" element={
+                <AvailableEvents
+                  eventDetailBasePath="/marketplace/event"
+                  pageTitle="Discover events · Past Archive"
+                  pageSubtitle={null}
+                  mode="past"
+                />
+              } />
+              <Route path="event/:eventId" element={<EventDetailPage />} />
+
+              {/* Protected marketplace routes */}
+              <Route element={<ProtectedRoute />}>
+                <Route path="sell" element={<SellTickets mode="all" />} />
+                <Route path="sell/timeline" element={<SellTickets mode="chooser" />} />
+                <Route path="sell/upcoming" element={<SellTickets mode="upcoming" />} />
+                <Route path="sell/past" element={<SellTickets mode="past" />} />
+                <Route path="sell/event/:eventId" element={<SellTickets mode="event" />} />
+                <Route path="my-listings" element={<BrowseListings myListingsOnly />} />
+                <Route path="my-listings/event/:eventId" element={<BrowseListings myListingsOnly />} />
+              </Route>
+
+              <Route path="activity" element={<MarketplaceActivity />} />
+              <Route path="analytics" element={<Navigate to="/analytics" replace />} />
+            </Route>
 
             {/* ── Protected (any authenticated user) ───────────── */}
             <Route element={<ProtectedRoute />}>
@@ -114,76 +173,12 @@ function App() {
                 </MainLayout>
               } />
 
-              {/* Legacy /events URLs → canonical marketplace discovery (bookmarks still work) */}
-              <Route path="/events" element={<Navigate to="/marketplace/events" replace />} />
-              <Route path="/events/upcoming" element={<Navigate to="/marketplace/events/upcoming" replace />} />
-              <Route path="/events/past" element={<Navigate to="/marketplace/events/past" replace />} />
-              <Route path="/events/:eventId" element={<LegacyEventDetailRedirect />} />
-
-              {/* Ticket Economy Hub — nested marketplace (legacy flat routes below stay compatible) */}
-              <Route path="/marketplace" element={
+              <Route path="/apply-organizer" element={
                 <MainLayout isSidebarCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar}>
-                  <MarketplaceLayout />
+                  <OrganizerApplication />
                 </MainLayout>
-              }>
-                <Route index element={<MarketplaceHub />} />
-                <Route path="browse" element={<Navigate to="/marketplace/browse/official" replace />} />
-                <Route path="browse/official" element={<BrowseListings forcedListingType="official" />} />
-                <Route path="browse/official/event/:eventId" element={<BrowseListings forcedListingType="official" />} />
-                <Route path="browse/resale" element={<BrowseListings forcedListingType="resale" />} />
-                <Route path="browse/resale/event/:eventId" element={<BrowseListings forcedListingType="resale" />} />
-                <Route path="browse/memories" element={<BrowseListings pastMemoriesMode />} />
-                <Route path="browse/memories/event/:eventId" element={<BrowseListings pastMemoriesMode />} />
-                <Route path="listings" element={<Navigate to="/marketplace/browse" replace />} />
-                <Route path="events" element={
-                  <AvailableEvents
-                    eventDetailBasePath="/marketplace/event"
-                    pageTitle="Discover events"
-                    pageSubtitle={null}
-                    mode="all"
-                  />
-                } />
-                <Route path="events/timeline" element={
-                  <AvailableEvents
-                    eventDetailBasePath="/marketplace/event"
-                    pageTitle="Discover events · Timeline"
-                    pageSubtitle="Jump to upcoming or past listings (classic picker)."
-                    mode="chooser"
-                  />
-                } />
-                <Route path="events/upcoming" element={
-                  <AvailableEvents
-                    eventDetailBasePath="/marketplace/event"
-                    pageTitle="Discover events · Upcoming / Ongoing"
-                    pageSubtitle={null}
-                    mode="upcoming"
-                  />
-                } />
-                <Route path="events/past" element={
-                  <AvailableEvents
-                    eventDetailBasePath="/marketplace/event"
-                    pageTitle="Discover events · Past Archive"
-                    pageSubtitle={null}
-                    mode="past"
-                  />
-                } />
-                <Route path="event/:eventId" element={<EventDetailPage />} />
-                <Route path="sell" element={<SellTickets mode="all" />} />
-                <Route path="sell/timeline" element={<SellTickets mode="chooser" />} />
-                <Route path="sell/upcoming" element={<SellTickets mode="upcoming" />} />
-                <Route path="sell/past" element={<SellTickets mode="past" />} />
-                <Route path="sell/event/:eventId" element={<SellTickets mode="event" />} />
-                <Route path="my-listings" element={<BrowseListings myListingsOnly />} />
-                <Route path="my-listings/event/:eventId" element={<BrowseListings myListingsOnly />} />
-                <Route path="activity" element={<MarketplaceActivity />} />
-                <Route path="analytics" element={<Navigate to="/analytics" replace />} />
-              </Route>
+              } />
 
-<Route path="/apply-organizer" element={
-  <MainLayout isSidebarCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar}>
-    <OrganizerApplication />
-  </MainLayout>
-} />
               {/* ── Organizer+ only ─────────────────────────────── */}
               <Route path="/organizer" element={
                 <MainLayout isSidebarCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar}>

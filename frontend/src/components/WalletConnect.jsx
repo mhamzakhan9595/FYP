@@ -13,13 +13,13 @@
 
 import React, { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import AnimatedWalletSignIn from './ui/animated-sign-in';
 
 const WalletConnect = () => {
   const { login, loading, backendStatus } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [error, setError] = useState('');
 
   const connectWallet = async () => {
@@ -28,7 +28,12 @@ const WalletConnect = () => {
       const result = await login();
 
       if (result.success) {
-        navigate('/dashboard');
+        const from = searchParams.get('from');
+        if (from && from.startsWith('/')) {
+          navigate(from);
+        } else {
+          navigate('/dashboard');
+        }
       } else {
         setError(result.error || 'Authentication failed');
       }
@@ -44,26 +49,19 @@ const WalletConnect = () => {
       : 'Use the network your wallet prompts for';
 
   return (
-    <motion.div
-      initial={{ opacity: 0, scale: 0.9 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ duration: 0.5 }}
-      className="wallet-connect"
-    >
-      <AnimatedWalletSignIn
-        title="BlockPass Wallet Login"
-        subtitle="Connect your wallet to continue to your dashboard"
-        connectLabel="Connect MetaMask Wallet"
-        connectingLabel="Connecting wallet..."
-        onConnect={connectWallet}
-        loading={loading}
-        hasWallet={Boolean(window.ethereum)}
-        backendStatus={backendStatus}
-        error={error}
-        walletName="MetaMask"
-        networkLabel={networkLabel}
-      />
-    </motion.div>
+    <AnimatedWalletSignIn
+      title="BlockPass Wallet Login"
+      subtitle="Connect your wallet to continue to your dashboard"
+      connectLabel="Connect MetaMask Wallet"
+      connectingLabel="Connecting wallet..."
+      onConnect={connectWallet}
+      loading={loading}
+      hasWallet={Boolean(window.ethereum)}
+      backendStatus={backendStatus}
+      error={error}
+      walletName="MetaMask"
+      networkLabel={networkLabel}
+    />
   );
 };
 

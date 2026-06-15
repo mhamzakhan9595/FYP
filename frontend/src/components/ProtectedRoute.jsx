@@ -1,9 +1,10 @@
 import React from 'react';
-import { Navigate, Outlet } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 
 const ProtectedRoute = () => {
   const { isAuthenticated, loading, backendStatus } = useAuth();
+  const location = useLocation();
 
   if (loading) {
     return (
@@ -29,7 +30,8 @@ const ProtectedRoute = () => {
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/connect" replace />;
+    const fromPath = encodeURIComponent(location.pathname + location.search);
+    return <Navigate to={`/connect?from=${fromPath}`} replace />;
   }
 
   return <Outlet />;

@@ -1583,6 +1583,29 @@ async switchToHardhat() {
     return map[sel] || null;
   }
 
+  async getMarketplacePendingWithdrawalEth(address) {
+    try {
+      await this._ensureProvider();
+      const addr = address || this.account;
+      if (!addr) return '0.0000';
+      const balWei = await this.marketplaceContract.pendingWithdrawals(addr);
+      return ethers.formatEther(balWei);
+    } catch (e) {
+      console.error('getMarketplacePendingWithdrawalEth error:', e);
+      return '0.0000';
+    }
+  }
+
+  async withdrawMarketplaceProceeds() {
+    await this._ensureSigner();
+    console.log('Withdrawing marketplace proceeds...');
+    const tx = await this.marketplaceContract.withdraw({ gasLimit: 500000 });
+    console.log('Withdraw tx sent:', tx.hash);
+    const receipt = await tx.wait();
+    console.log('Withdraw tx confirmed');
+    return receipt;
+  }
+
   // ── Error formatting ──────────────────────────────────────
 
   formatError(error) {

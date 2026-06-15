@@ -1,4 +1,5 @@
 import { adminAPI, eventsAPI, marketplaceAPI, ticketsAPI } from './api.js';
+import blockchainService from './blockchain.js';
 
 const toSafeNumber = (value) => {
   const num = Number(value);
@@ -208,5 +209,24 @@ export const analyticsAPI = {
       activeListings: activeListingsResponse.listings || [],
     });
   },
+
+  getOrganizerRevenueAnalytics: async (wallet) => {
+    try {
+      const [apiData, withdrawableBalance] = await Promise.all([
+        eventsAPI.getOrganizerAnalytics(),
+        blockchainService.getMarketplacePendingWithdrawalEth(wallet),
+      ]);
+      return {
+        ...apiData,
+        summary: {
+          ...apiData.summary,
+          withdrawableBalance
+        }
+      };
+    } catch (error) {
+      console.error('getOrganizerRevenueAnalytics error:', error);
+      throw error;
+    }
+  }
 };
 

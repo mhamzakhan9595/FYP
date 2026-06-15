@@ -171,7 +171,9 @@ const BrowseListings = ({
 
   useEffect(() => {
     if (!myListingsOnly) return;
-    if (!user?.wallet) navigate('/connect');
+    if (!user?.wallet) {
+      navigate('/connect?from=/marketplace/my-listings');
+    }
   }, [myListingsOnly, user?.wallet, navigate]);
 
   useEffect(() => {
@@ -365,7 +367,7 @@ const BrowseListings = ({
   const handleBuyTicket = async (listing) => {
     if (!user?.wallet) {
       setError('Please connect your wallet first.');
-      navigate('/connect');
+      navigate(`/connect?from=${encodeURIComponent(location.pathname + location.search)}`);
       return;
     }
 
@@ -1071,10 +1073,9 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
               onClick={() => handleBuyTicket(listing)}
               disabled={
                 (loading && activeListingAction === listing.tokenId) ||
-                !user ||
-                !canPurchase
+                (user && !canPurchase)
               }
-              title={!canPurchase && ms?.buyerHint ? ms.buyerHint : undefined}
+              title={user && !canPurchase && ms?.buyerHint ? ms.buyerHint : undefined}
             >
               {loading && activeListingAction === listing.tokenId ? (
                 <>
@@ -1082,7 +1083,10 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
                   Processing...
                 </>
               ) : !user ? (
-                'Connect Wallet to Buy'
+                <>
+                  <span className="btn-icon"><Zap size={14} strokeWidth={1.8} aria-hidden="true" /></span>
+                  Connect to Buy
+                </>
               ) : !canPurchase ? (
                 <>
                   <span className="btn-icon"><ShoppingBag size={14} strokeWidth={1.8} aria-hidden="true" /></span>
@@ -1258,6 +1262,19 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
 
       {error && <div className="error-message">{error}</div>}
       {success && <div className="success-message">{success}</div>}
+      {!myListingsOnly && (
+        <nav className="mp-mode-tabs" aria-label="Marketplace discovery modes">
+          <NavLink to="/marketplace/browse/official" className={({ isActive }) => (isActive ? 'active' : '')}>
+            Official primary
+          </NavLink>
+          <NavLink to="/marketplace/browse/resale" className={({ isActive }) => (isActive ? 'active' : '')}>
+            Community resale
+          </NavLink>
+          <NavLink to="/marketplace/browse/memories" className={({ isActive }) => (isActive ? 'active' : '')}>
+            Past memories
+          </NavLink>
+        </nav>
+      )}
       {pastMemoriesMode && (
         <div className="card mp-collector-notice" style={{ marginBottom: 12 }}>
           <p className="mp-collector-notice__text">
@@ -1340,19 +1357,7 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
       )}
       <MarketplacePulseStrip items={pulseSignals} ariaLabel="Browse marketplace pulse" />
 
-      {!myListingsOnly && (
-        <nav className="mp-mode-tabs" aria-label="Marketplace discovery modes">
-          <NavLink to="/marketplace/browse/official" className={({ isActive }) => (isActive ? 'active' : '')}>
-            Official primary
-          </NavLink>
-          <NavLink to="/marketplace/browse/resale" className={({ isActive }) => (isActive ? 'active' : '')}>
-            Community resale
-          </NavLink>
-          <NavLink to="/marketplace/browse/memories" className={({ isActive }) => (isActive ? 'active' : '')}>
-            Past memories
-          </NavLink>
-        </nav>
-      )}
+      
 
       {!isResaleChooserPage && !isEventResultPage && (
         <MarketplaceBrowseToolbar
@@ -1691,7 +1696,7 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
         />
       ) : null}
 
-      <details className="mp-tips-disclosure card">
+      {/* <details className="mp-tips-disclosure card">
         <summary>How buying on BlockPass works</summary>
         <div className="tips-grid">
           <div className="tip-item">
@@ -1723,7 +1728,7 @@ Avg Premium: ${benchmarkAvgPremium.toFixed(1)}%`;
             </div>
           </div>
         </div>
-      </details>
+      </details> */}
     </motion.div>
   );
 };

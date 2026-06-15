@@ -437,15 +437,9 @@ html[data-theme="dark"] .theme-toggle__track {
   }
 }
 
-/* Connect / auth route shell */
+/* Connect / auth route shell — passthrough; split layout is self-contained */
 .auth-page {
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2rem 1rem;
-  background: var(--bp-body-bg);
-  background-attachment: fixed;
+  display: contents;
 }
 
 .bp-app-shell {

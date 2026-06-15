@@ -324,9 +324,9 @@ const MyTickets = ({
           </div>
         </div>
         <div className="resale-benchmark-actions">
-          <button type="button" className="btn btn-outline" onClick={fetchTickets}>
+          {/* <button type="button" className="btn btn-outline" onClick={fetchTickets}>
             <RefreshCw size={14} strokeWidth={1.8} aria-hidden="true" />Refresh
-          </button>
+          </button> */}
         </div>
       </div>
 
@@ -434,7 +434,7 @@ const MyTickets = ({
 
           <div className="tickets-section">
             <div className="section-header">
-              <h3>
+              {/* <h3>
                 {isEventMode
                   ? `Tickets for ${eventMap[String(routeEventId)]?.name || `Event #${routeEventId}`}`
                   : mode === 'upcoming'
@@ -445,8 +445,8 @@ const MyTickets = ({
                         ? 'My Tickets'
                         : 'My Tickets'}
                 <span className="badge">{filteredTickets.length}</span>
-              </h3>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              </h3> */}
+              {/* <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {isEventMode && ticketsBackFromNav && (
                   <button
                     type="button"
@@ -463,7 +463,7 @@ const MyTickets = ({
                 >
                   Refresh
                 </button>
-              </div>
+              </div> */}
             </div>
             
             {filteredTickets.length === 0 ? (

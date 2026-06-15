@@ -29,7 +29,12 @@ export default function OrganizerRefundPanel({ eventId, onUpdate }) {
       setData(res);
       if (onUpdate) onUpdate();
     } catch (e) {
-      setErr(e?.error || e?.message || 'Failed to load refund queue');
+  const msg = e?.error || e?.message || '';
+
+  if (msg !== 'Too many refund requests') {
+    setErr(msg || 'Failed to load refund queue');
+  }
+
     } finally {
       setLoading(false);
     }
@@ -122,9 +127,9 @@ export default function OrganizerRefundPanel({ eventId, onUpdate }) {
 
       {summary?.counts && (
         <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', margin: '0.75rem 0' }}>
-          Queue: {summary.counts.pending} pending · {summary.counts.approved} approved (awaiting payout log) ·{' '}
+          Queue: {summary.counts.pending} pending · {summary.counts.approved} approved (Pending payout confirmation) ·{' '}
           {summary.counts.paid} paid · {summary.counts.rejected} rejected · {summary.counts.failed} failed ·{' '}
-          {summary.counts.refundableHolders} holders still eligible
+          {summary.counts.refundableHolders} Eligible ticket holders
         </p>
       )}
 
@@ -139,7 +144,7 @@ export default function OrganizerRefundPanel({ eventId, onUpdate }) {
         <label style={{ fontSize: '0.85rem' }}>
           Refunds open
           <select
-            className="input"
+            className="web3-form-input"
             style={{ width: '100%', marginTop: 4 }}
             value={policy.refundsOpen !== false ? 'yes' : 'no'}
             disabled={policyBusy}
@@ -150,10 +155,34 @@ export default function OrganizerRefundPanel({ eventId, onUpdate }) {
           </select>
         </label>
         <label style={{ fontSize: '0.85rem' }}>
+          Default refund percentage
+          <div style={{ position: 'relative', marginTop: 4 }}>
+            <input
+              className="web3-form-input"
+              type="number"
+              min={0}
+              max={100}
+              placeholder="e.g. 100"
+              style={{ width: '100%', paddingRight: '2rem' }}
+              defaultValue={policy.defaultPartialRefundBps != null ? policy.defaultPartialRefundBps / 100 : 100}
+              disabled={policyBusy}
+              onBlur={(e) => {
+                const val = Number(e.target.value);
+                savePolicy({ defaultPartialRefundBps: Math.round(Math.max(0, Math.min(100, val)) * 100) });
+              }}
+            />
+            <span style={{ position: 'absolute', right: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }}>%</span>
+          </div>
+        </label>
+      </div>
+
+      <div className="card" style={{ padding: '1rem', marginBottom: '1rem', border: '1px solid var(--border-light)', background: 'rgba(255,255,255,0.02)' }}>
+        <h5 style={{ margin: '0 0 0.5rem', fontSize: '0.9rem' }}>Goodwill / Compensation</h5>
+        <label style={{ fontSize: '0.85rem', display: 'block' }}>
           Include used tickets (goodwill)
           <select
-            className="input"
-            style={{ width: '100%', marginTop: 4 }}
+            className="web3-form-input"
+            style={{ width: '100%', maxWidth: 280, marginTop: 4, display: 'block' }}
             value={policy.includeUsedTickets ? 'yes' : 'no'}
             disabled={policyBusy}
             onChange={(e) => savePolicy({ includeUsedTickets: e.target.value === 'yes' })}
@@ -162,25 +191,12 @@ export default function OrganizerRefundPanel({ eventId, onUpdate }) {
             <option value="yes">Yes</option>
           </select>
         </label>
-        <label style={{ fontSize: '0.85rem' }}>
-          Default partial refund (bps)
-          <input
-            className="input"
-            type="number"
-            min={0}
-            max={10000}
-            style={{ width: '100%', marginTop: 4 }}
-            defaultValue={policy.defaultPartialRefundBps ?? 10000}
-            disabled={policyBusy}
-            onBlur={(e) => savePolicy({ defaultPartialRefundBps: Number(e.target.value) })}
-          />
-        </label>
       </div>
 
       <label style={{ fontSize: '0.85rem', display: 'block', marginBottom: 8 }}>
         Compensation / credits message (shown to team & exports)
         <textarea
-          className="input"
+          className="web3-form-input"
           rows={2}
           style={{ width: '100%', marginTop: 4 }}
           defaultValue={policy.compensationMessage || ''}
@@ -192,7 +208,7 @@ export default function OrganizerRefundPanel({ eventId, onUpdate }) {
       <label style={{ fontSize: '0.85rem', display: 'block', marginBottom: 12 }}>
         Replacement event ID (optional)
         <input
-          className="input"
+          className="web3-form-input"
           type="number"
           style={{ width: '100%', maxWidth: 280, marginTop: 4 }}
           defaultValue={policy.replacementEventId ?? ''}
@@ -205,8 +221,12 @@ export default function OrganizerRefundPanel({ eventId, onUpdate }) {
         />
       </label>
 
-      {err && <p className="error-message" style={{ marginBottom: 8 }}>{err}</p>}
-
+      {/* {err && <p className="error-message" style={{ marginBottom: 8 }}>{err}</p>} */}
+{err && err !== 'Too many refund requests' && (
+  <p className="error-message" style={{ marginBottom: 8 }}>
+    {err}
+  </p>
+)}
       <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
         <button type="button" className="btn btn-secondary btn-sm" onClick={batchApprove} disabled={!selected.size}>
           <CheckCircle2 size={14} style={{ marginRight: 6 }} aria-hidden />
@@ -222,7 +242,7 @@ export default function OrganizerRefundPanel({ eventId, onUpdate }) {
               <th style={{ padding: 6 }}>Token</th>
               <th style={{ padding: 6 }}>Holder</th>
               <th style={{ padding: 6 }}>Status</th>
-              <th style={{ padding: 6 }}>Bps</th>
+              <th style={{ padding: 6 }}>Refund %</th>
               <th style={{ padding: 6 }}>Actions</th>
             </tr>
           </thead>
@@ -243,8 +263,14 @@ export default function OrganizerRefundPanel({ eventId, onUpdate }) {
                 <td style={{ padding: 6, fontFamily: 'monospace', fontSize: '0.75rem' }}>
                   {r.holderWallet?.slice(0, 10)}…
                 </td>
-                <td style={{ padding: 6 }}>{r.status}</td>
-                <td style={{ padding: 6 }}>{r.partialRefundBps}</td>
+                <td style={{ padding: 6 }}>
+                  {r.status === 'pending' && <span className="badge warning">pending</span>}
+                  {r.status === 'approved' && <span className="badge info">approved</span>}
+                  {r.status === 'paid' && <span className="badge success">paid</span>}
+                  {r.status === 'rejected' && <span className="badge danger">rejected</span>}
+                  {r.status === 'failed' && <span className="badge danger">failed</span>}
+                </td>
+                <td style={{ padding: 6 }}>{r.partialRefundBps != null ? `${r.partialRefundBps / 100}%` : '100%'}</td>
                 <td style={{ padding: 6 }}>
                   {r.status === 'pending' && (
                     <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -285,7 +311,7 @@ export default function OrganizerRefundPanel({ eventId, onUpdate }) {
                   {r.status === 'approved' && (
                     <span style={{ display: 'flex', flexDirection: 'column', gap: 6, maxWidth: 280 }}>
                       <input
-                        className="input"
+                        className="web3-form-input"
                         placeholder="Payout tx hash (optional)"
                         value={payoutForm[r._id]?.tx || ''}
                         onChange={(e) =>
@@ -296,7 +322,7 @@ export default function OrganizerRefundPanel({ eventId, onUpdate }) {
                         }
                       />
                       <input
-                        className="input"
+                        className="web3-form-input"
                         placeholder="Notes"
                         value={payoutForm[r._id]?.notes || ''}
                         onChange={(e) =>

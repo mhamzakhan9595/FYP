@@ -412,7 +412,13 @@ const EventDetailPage = () => {
             <button
               type="button"
               className="btn btn-outline edp-cta-secondary"
-              onClick={() => navigate(`/tickets/event/${event.eventId}`)}
+              onClick={() => {
+                if (!user) {
+                  navigate(`/connect?from=/tickets/event/${event.eventId}`);
+                } else {
+                  navigate(`/tickets/event/${event.eventId}`);
+                }
+              }}
             >
               My tickets
             </button>
@@ -534,7 +540,17 @@ const EventDetailPage = () => {
               <p style={{ margin: '0 0 8px', color: 'var(--text-secondary)', fontSize: '0.86rem' }}>
                 You hold <strong>{heldCount}</strong> ticket{heldCount === 1 ? '' : 's'} · {heldActive} usable · {heldUsed} used
               </p>
-              <button type="button" className="btn btn-primary btn-sm" onClick={() => navigate(`/tickets/event/${event.eventId}`)}>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => {
+                  if (!user) {
+                    navigate(`/connect?from=/tickets/event/${event.eventId}`);
+                  } else {
+                    navigate(`/tickets/event/${event.eventId}`);
+                  }
+                }}
+              >
                 Open my tickets
               </button>
             </>

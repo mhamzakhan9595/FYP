@@ -1625,10 +1625,9 @@ html.nav-main-hidden .navbar.navbar--marketplace {
   margin-left: 80px;
 }
 
+/* auth-container — passthrough; AnimatedWalletSignIn handles its own full-viewport layout */
 .auth-container {
-  max-width: 480px;
-  margin: 0 auto;
-  padding: 3rem 1rem;
+  display: contents;
 }
 
 /* Responsive adjustments */

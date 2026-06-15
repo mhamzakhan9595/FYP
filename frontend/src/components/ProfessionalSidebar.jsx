@@ -43,7 +43,12 @@ const ProfessionalSidebar = ({ isCollapsed = false, onToggleCollapse }) => {
     { id: 'admin', icon: ShieldCheck, label: 'Admin Panel', path: '/admin', roles: ['admin'] },
   ];
 
-  const menuItems = ALL_MENU_ITEMS.filter((item) => !userRole || item.roles.includes(userRole));
+  const menuItems = ALL_MENU_ITEMS.filter((item) => {
+    if (!user) {
+      return item.id === 'events' || item.id === 'marketplace';
+    }
+    return !userRole || item.roles.includes(userRole);
+  });
 
   useEffect(() => {
     if (user?.wallet) loadData();

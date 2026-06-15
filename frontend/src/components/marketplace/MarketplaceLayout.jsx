@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useAuth } from '../../contexts/AuthContext';
 import {
   LayoutGrid,
   Search,
@@ -36,10 +37,18 @@ const nav = [
  * Redirects legacy ?tab=sell on /marketplace to /marketplace/sell.
  */
 const MarketplaceLayout = () => {
+  const { user } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [chrome, setChrome] = useState(() => defaultChromeForPath(location.pathname));
+
+  const filteredNav = nav.filter((item) => {
+    if (!user) {
+      return item.to !== '/marketplace/sell' && item.to !== '/marketplace/my-listings';
+    }
+    return true;
+  });
 
   useEffect(() => {
     if (location.pathname !== '/marketplace') return;
@@ -64,7 +73,7 @@ const MarketplaceLayout = () => {
       <div className="mp-subnav-wrap">
         <div className="mp-subnav-row">
           <div className="mp-subnav" role="navigation" aria-label="Marketplace">
-            {nav.map(({ to, end, label, icon: Icon, isActivePath }) => (
+            {filteredNav.map(({ to, end, label, icon: Icon, isActivePath }) => (
               <NavLink
                 key={to}
                 to={to}

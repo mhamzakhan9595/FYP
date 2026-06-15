@@ -14,10 +14,14 @@ import {
   getEventBroadcasts,
   postEventBroadcast,
   getEventMarketplaceEscrow,
+  getOrganizerAnalytics,
 } from '../controllers/events.js';
 import { requireAuth, requireOrganizer, requireAdmin } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
+
+// Organizer Analytics (must be before /:eventId routes)
+router.get('/organizer/analytics', requireOrganizer, getOrganizerAnalytics);
 
 // Public — browse approved events
 router.get('/list',        getEvents);

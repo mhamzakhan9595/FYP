@@ -3,6 +3,7 @@ import Counter from '../models/Counter.js';
 import User from '../models/User.js';
 import Ticket from '../models/Ticket.js';
 import Listing from '../models/Listing.js';
+import RefundRecord from '../models/RefundRecord.js';
 import EventBroadcast from '../models/EventBroadcast.js';
 import blockchainService from '../services/blockchainService.js';
 import { notifyMany } from '../services/notificationDispatch.js';
@@ -464,4 +465,156 @@ export const getAllEventsAdmin = async (req, res) => {
         ]);
         res.json({ success: true, events: events.map(formatEvent), page, limit, total });
     } catch (e) { console.error(e); res.status(500).json({ error: 'Internal' }); }
+};
+
+export const getOrganizerAnalytics = async (req, res) => {
+    try {
+        const organizerWallet = req.wallet.toLowerCase();
+        
+        // 1. Get all events for this organizer
+        const events = await Event.find({ organizer: organizerWallet }).sort({ date: 1 });
+        
+        const eventIds = events.map(e => e.eventId);
+        
+        // 2. Fetch all tickets for these events
+        const tickets = await Ticket.find({ eventId: { $in: eventIds } }).lean();
+        
+        // Group tickets by eventId
+        const ticketsByEvent = {};
+        for (const t of tickets) {
+            if (!ticketsByEvent[t.eventId]) {
+                ticketsByEvent[t.eventId] = [];
+            }
+            ticketsByEvent[t.eventId].push(t);
+        }
+        
+        // 3. Fetch all listings for these tickets (to calculate resales)
+        const tokenIds = tickets.map(t => t.tokenId);
+        const listings = await Listing.find({ tokenId: { $in: tokenIds } }).lean();
+        
+        // Group listings by tokenId
+        const listingsByToken = {};
+        for (const l of listings) {
+            if (!listingsByToken[l.tokenId]) {
+                listingsByToken[l.tokenId] = [];
+            }
+            listingsByToken[l.tokenId].push(l);
+        }
+        
+        // 4. Fetch all refund records for these events
+        const refunds = await RefundRecord.find({ eventId: { $in: eventIds } }).lean();
+        
+        // Group refunds by eventId
+        const refundsByEvent = {};
+        for (const r of refunds) {
+            if (!refundsByEvent[r.eventId]) {
+                refundsByEvent[r.eventId] = [];
+            }
+            refundsByEvent[r.eventId].push(r);
+        }
+        
+        // Aggregate statistics per event
+        let totalLifetimeRevenue = 0;
+        let totalTicketsSold = 0;
+        let totalRoyaltyEarnings = 0;
+        let totalActiveListings = 0;
+        let totalRefundImpact = 0;
+        let totalPendingRefunds = 0;
+        
+        const perEventStats = [];
+        
+        for (const ev of events) {
+            const evTickets = ticketsByEvent[ev.eventId] || [];
+            const evRefunds = refundsByEvent[ev.eventId] || [];
+            
+            // Tickets Sold: how many tickets are in DB (since they are minted when bought)
+            const ticketsMinted = evTickets.length;
+            const ticketsSold = ticketsMinted; // Minted upon primary purchase
+            const remainingInventory = Math.max(0, ev.maxTickets - ticketsMinted);
+            
+            // Calculate primary sales revenue
+            const ticketPriceFloat = parseFloat(ev.ticketPrice) || 0;
+            const primaryRevenue = ticketsSold * ticketPriceFloat;
+            
+            // Resale statistics
+            let activeResaleListings = 0;
+            let resaleRoyaltyRevenue = 0;
+            
+            for (const t of evTickets) {
+                const tokenListings = listingsByToken[t.tokenId] || [];
+                for (const l of tokenListings) {
+                    if (l.active) {
+                        activeResaleListings++;
+                    } else if (l.soldAt) {
+                        // Resale transaction: calculate royalty
+                        const priceFloat = parseFloat(l.price) || 0;
+                        const royaltyBps = ev.royaltyBps || 0;
+                        const royalty = priceFloat * (royaltyBps / 10000);
+                        resaleRoyaltyRevenue += royalty;
+                    }
+                }
+            }
+            
+            // Refund statistics
+            let refundImpact = 0;
+            let pendingRefunds = 0;
+            
+            for (const r of evRefunds) {
+                const amountEthFloat = parseFloat(r.amountEth) || 0;
+                const partialRefundRatio = (r.partialRefundBps || 10000) / 10000;
+                const calculatedRefundAmount = amountEthFloat * partialRefundRatio;
+                
+                if (r.status === 'paid' || r.status === 'partially_paid') {
+                    refundImpact += calculatedRefundAmount;
+                } else if (r.status === 'pending' || r.status === 'approved') {
+                    pendingRefunds += calculatedRefundAmount;
+                }
+            }
+            
+            const combinedEarnings = primaryRevenue + resaleRoyaltyRevenue - refundImpact;
+            
+            // Global aggregates
+            totalTicketsSold += ticketsSold;
+            totalRoyaltyEarnings += resaleRoyaltyRevenue;
+            totalActiveListings += activeResaleListings;
+            totalRefundImpact += refundImpact;
+            totalPendingRefunds += pendingRefunds;
+            totalLifetimeRevenue += combinedEarnings;
+            
+            perEventStats.push({
+                eventId: ev.eventId,
+                name: ev.name,
+                status: ev.status,
+                chainLifecycle: ev.chainLifecycle,
+                isActive: ev.isActive,
+                maxTickets: ev.maxTickets,
+                ticketPrice: ev.ticketPrice,
+                ticketsMinted,
+                ticketsSold,
+                remainingInventory,
+                activeResaleListings,
+                primaryRevenue: primaryRevenue.toFixed(4),
+                resaleRoyaltyRevenue: resaleRoyaltyRevenue.toFixed(4),
+                combinedEarnings: combinedEarnings.toFixed(4),
+                refundImpact: refundImpact.toFixed(4),
+                pendingRefunds: pendingRefunds.toFixed(4)
+            });
+        }
+        
+        res.json({
+            success: true,
+            summary: {
+                totalLifetimeRevenue: totalLifetimeRevenue.toFixed(4),
+                totalTicketsSold,
+                totalRoyaltyEarnings: totalRoyaltyEarnings.toFixed(4),
+                totalActiveListings,
+                totalRefundImpact: totalRefundImpact.toFixed(4),
+                totalPendingRefunds: totalPendingRefunds.toFixed(4)
+            },
+            events: perEventStats
+        });
+    } catch (e) {
+        console.error('getOrganizerAnalytics error:', e);
+        res.status(500).json({ error: 'Internal server error' });
+    }
 };

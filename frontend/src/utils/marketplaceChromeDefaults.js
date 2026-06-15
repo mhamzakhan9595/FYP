@@ -30,33 +30,50 @@ export function defaultChromeForPath(pathname) {
     };
   }
 
-  if (pathname.startsWith('/marketplace/browse/official')) {
-    return {
-      ...base,
-      title: 'Official inventory',
-      subtitle: 'Primary listings from organizers',
-      backFallback: '/marketplace/browse',
-      showBack: true,
-    };
-  }
-
+  // if (pathname.startsWith('/marketplace/browse/official')) {
+  //   return {
+  //     ...base,
+  //     title: 'Official inventory',
+  //     subtitle: 'Primary listings from organizers',
+  //     backFallback: '/marketplace/browse',
+  //     showBack: true,
+  //   };
+  // }
+if (pathname.startsWith('/marketplace/browse/official')) {
+  return {
+    ...base,
+    title: '',
+    subtitle: null,
+    backFallback: '/marketplace/browse',
+    showBack: false,
+  };
+}
+  // if (pathname.startsWith('/marketplace/browse/resale')) {
+  //   return {
+  //     ...base,
+  //     title: 'Community resale',
+  //     subtitle: 'Peer-to-peer verified listings',
+  //     backFallback: '/marketplace/browse',
+  //     showBack: true,
+  //   };
+  // }
   if (pathname.startsWith('/marketplace/browse/resale')) {
     return {
       ...base,
-      title: 'Community resale',
-      subtitle: 'Peer-to-peer verified listings',
+      title: '',
+    subtitle: null,
       backFallback: '/marketplace/browse',
-      showBack: true,
+      showBack: false,
     };
   }
 
   if (pathname.startsWith('/marketplace/browse/memories')) {
     return {
       ...base,
-      title: 'Past event memories',
-      subtitle: 'Collectible archive inventory',
+      title: '',
+    subtitle: null,
       backFallback: '/marketplace/browse',
-      showBack: true,
+      showBack: false,
     };
   }
 
@@ -86,16 +103,24 @@ export function defaultChromeForPath(pathname) {
     };
   }
 
-  if (pathname === '/marketplace/sell/timeline') {
-    return {
-      ...base,
-      title: 'Sell tickets · Timeline',
-      subtitle: 'Classic upcoming vs past picker',
-      backFallback: '/marketplace/sell',
-      showBack: true,
-    };
-  }
-
+  // if (pathname === '/marketplace/sell/timeline') {
+  //   return {
+  //     ...base,
+  //     title: 'Sell tickets · Timeline',
+  //     subtitle: 'Classic upcoming vs past picker',
+  //     backFallback: '/marketplace/sell',
+  //     showBack: true,
+  //   };
+  // }
+if (pathname.startsWith('/marketplace/sell/event/')) {
+  return {
+    ...base,
+    title: '',
+    subtitle: null,
+    backFallback: '/marketplace/sell',
+    showBack: false,
+  };
+}
   if (pathname === '/marketplace/sell/upcoming') {
     return {
       ...base,

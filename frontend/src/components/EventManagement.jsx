@@ -311,6 +311,12 @@ const EventManagement = () => {
           };
         })
       );
+      
+      enriched.sort((a, b) => Number(a.eventId) - Number(b.eventId));
+      enriched.forEach((ev, idx) => {
+        ev.localEventId = idx + 1;
+      });
+
       setMyEvents(enriched);
     } catch (err) {
       console.error('Load events error:', err);
@@ -670,7 +676,7 @@ const handleRegisterOnChain = async (event) => {
     const id = mintForm.eventId;
     if (!id) return '';
     const ev = approvedOnChainForMint.find((e) => String(e.eventId) === String(id));
-    return ev ? `[${ev.eventId}] ${ev.name}` : '';
+    return ev ? `[Event #${ev.localEventId}] ${ev.name}` : '';
   })();
 
   const selectedMintEvent = approvedEvents.find(
@@ -1084,7 +1090,7 @@ const handleRegisterOnChain = async (event) => {
                     registerOnlyFiltered.map((ev) => (
                     <li key={ev.eventId} className="mint-register-list__row">
                       <span className="mint-register-list__name">
-                        [{ev.eventId}] {ev.name}
+                        [Event #{ev.localEventId}] {ev.name}
                       </span>
                       <button
                         type="button"
@@ -1185,7 +1191,7 @@ const handleRegisterOnChain = async (event) => {
                                   >
                                     <div className="mint-event-combobox__option-main">
                                       <div className="mint-event-combobox__option-title">
-                                        [{ev.eventId}] {ev.name}
+                                        [Event #{ev.localEventId}] {ev.name}
                                       </div>
                                       <div className="mint-event-combobox__option-meta">
                                         {(ev.venue ? `${ev.venue} · ` : '') +
@@ -1206,7 +1212,7 @@ const handleRegisterOnChain = async (event) => {
                                 >
                                   <div className="mint-event-combobox__option-main">
                                     <div className="mint-event-combobox__option-title">
-                                      [{ev.eventId}] {ev.name}
+                                      [Event #{ev.localEventId}] {ev.name}
                                     </div>
                                     <div className="mint-event-combobox__option-meta">
                                       {(ev.venue ? `${ev.venue} · ` : '') +
@@ -1420,12 +1426,23 @@ const handleRegisterOnChain = async (event) => {
                 <div className="organizer-event-card__top">
                   <div className="organizer-event-card__main">
                     <div className="organizer-event-card__title-row">
-                      <span className="organizer-event-card__title">[{event.eventId}] {event.name}</span>
-                      <span
-                        className={`organizer-status-badge organizer-status-badge--${['pending', 'approved', 'rejected'].includes(event.status) ? event.status : 'pending'}`}
-                      >
-                        {event.status?.toUpperCase()}
-                      </span>
+                      <span className="organizer-event-card__title">[Event #{event.localEventId}] {event.name}</span>
+                      {event.lifecycle?.key === 'cancelled' || event.chainLifecycle === 'cancelled' ? (
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '2px' }}>
+                          <span className="organizer-status-badge organizer-status-badge--rejected" style={{ backgroundColor: 'var(--danger-alpha)' }}>
+                            CANCELLED
+                          </span>
+                          <span style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', textTransform: 'uppercase', fontWeight: 600 }}>
+                            (APPROVED)
+                          </span>
+                        </div>
+                      ) : (
+                        <span
+                          className={`organizer-status-badge organizer-status-badge--${['pending', 'approved', 'rejected'].includes(event.status) ? event.status : 'pending'}`}
+                        >
+                          {event.status?.toUpperCase()}
+                        </span>
+                      )}
                     </div>
                     <div className="organizer-event-card__meta">
                       {event.venue} · {new Date(event.date).toLocaleDateString()} · {event.ticketPrice} ETH

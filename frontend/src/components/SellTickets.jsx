@@ -1393,12 +1393,12 @@ const SellTickets = ({
             {isEventMode || selectedGroup ? (
               <>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '0 0 12px' }}>
-                  <h4 style={{ margin: 0, color: 'var(--text-primary)' }}>
+                  {/* <h4 style={{ margin: 0, color: 'var(--text-primary)' }}>
                     {isEventMode
                       ? (eventNameMap[String(routeEventId)] || `Event #${routeEventId}`)
                       : selectedGroup.eventName}
-                  </h4>
-                  <span className="badge">{isEventMode ? timelineTickets.length : selectedGroup.items.length} tickets</span>
+                  </h4> */}
+                  {/* <span className="badge">{isEventMode ? timelineTickets.length : selectedGroup.items.length} tickets</span> */}
                 </div>
                 {listedInView.length > 0 && (filter === 'listed' || filter === 'all') && (
                   <div className="bulk-inventory-toolbar bulk-inventory-toolbar--listed">
