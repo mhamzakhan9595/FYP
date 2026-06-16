@@ -40,6 +40,7 @@ const formatEvent = (e, extra = {}) => {
         chainLifecycle: o.chainLifecycle || 'unknown',
         chainCancelledBy: o.chainCancelledBy || '',
         chainLastSyncedAt: o.chainLastSyncedAt,
+        validators: o.validators || [],
         refundPolicy: o.refundPolicy || {
             refundsOpen: true,
             includeUsedTickets: false,
@@ -615,6 +616,66 @@ export const getOrganizerAnalytics = async (req, res) => {
         });
     } catch (e) {
         console.error('getOrganizerAnalytics error:', e);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+};
+
+export const addEventValidator = async (req, res) => {
+    try {
+        const eventId = parseInt(req.params.eventId, 10);
+        const { address } = req.body;
+        if (Number.isNaN(eventId) || !address) {
+            return res.status(400).json({ error: 'eventId and address are required' });
+        }
+
+        const event = await Event.findOne({ eventId });
+        if (!event) return res.status(404).json({ error: 'Event not found' });
+
+        // Authorization check: organizer or admin
+        if (event.organizer.toLowerCase() !== req.wallet.toLowerCase() && req.role !== 'admin') {
+            return res.status(403).json({ error: 'Not authorized to manage this event validators' });
+        }
+
+        const normalizedAddress = address.trim().toLowerCase();
+        if (!event.validators) event.validators = [];
+        
+        if (!event.validators.includes(normalizedAddress)) {
+            event.validators.push(normalizedAddress);
+            await event.save();
+        }
+
+        res.json({ success: true, validators: event.validators });
+    } catch (e) {
+        console.error('addEventValidator error:', e);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+};
+
+export const removeEventValidator = async (req, res) => {
+    try {
+        const eventId = parseInt(req.params.eventId, 10);
+        const address = req.params.address;
+        if (Number.isNaN(eventId) || !address) {
+            return res.status(400).json({ error: 'eventId and address are required' });
+        }
+
+        const event = await Event.findOne({ eventId });
+        if (!event) return res.status(404).json({ error: 'Event not found' });
+
+        // Authorization check: organizer or admin
+        if (event.organizer.toLowerCase() !== req.wallet.toLowerCase() && req.role !== 'admin') {
+            return res.status(403).json({ error: 'Not authorized to manage this event validators' });
+        }
+
+        const normalizedAddress = address.trim().toLowerCase();
+        if (event.validators) {
+            event.validators = event.validators.filter(val => val.toLowerCase() !== normalizedAddress);
+            await event.save();
+        }
+
+        res.json({ success: true, validators: event.validators || [] });
+    } catch (e) {
+        console.error('removeEventValidator error:', e);
         res.status(500).json({ error: 'Internal server error' });
     }
 };

@@ -17,7 +17,9 @@ import {
   LogOut,
   ChevronRight,
   ChevronLeft,
+  ScanLine,
 } from 'lucide-react';
+import { validatorAPI } from '../services/api.js';
 import '../AvailableEvents.css';
 import '../Common.css';
 import './ProfessionalSidebar.css';
@@ -28,6 +30,7 @@ const ProfessionalSidebar = ({ isCollapsed = false, onToggleCollapse }) => {
   const location = useLocation();
   const [loading, setLoading] = useState(false);
   const [stats, setStats] = useState({ tickets: 0, balance: '0.00' });
+  const [isValidator, setIsValidator] = useState(false);
 
   const ALL_MENU_ITEMS = [
     { id: 'dashboard', icon: BarChart3, label: 'Home', path: '/dashboard', roles: ['user', 'organizer', 'admin'] },
@@ -41,17 +44,24 @@ const ProfessionalSidebar = ({ isCollapsed = false, onToggleCollapse }) => {
     { id: 'organizer', icon: Briefcase, label: 'Organizer Hub', path: '/organizer', roles: ['organizer', 'admin'] },
     { id: 'marketplace-sell', icon: Wallet, label: 'Sell Tickets', path: '/marketplace/sell', roles: ['user', 'organizer', 'admin'] },
     { id: 'admin', icon: ShieldCheck, label: 'Admin Panel', path: '/admin', roles: ['admin'] },
+    // Validator item is conditionally shown via isValidator state (on-chain check)
+    { id: 'validator', icon: ScanLine, label: 'Validator Panel', path: '/validator', roles: ['user', 'organizer', 'admin'], validatorOnly: true },
   ];
 
   const menuItems = ALL_MENU_ITEMS.filter((item) => {
     if (!user) {
       return item.id === 'events' || item.id === 'marketplace';
     }
+    // Validator item only visible when the user is confirmed as an on-chain validator
+    if (item.validatorOnly) return isValidator;
     return !userRole || item.roles.includes(userRole);
   });
 
   useEffect(() => {
-    if (user?.wallet) loadData();
+    if (user?.wallet) {
+      loadData();
+      checkValidatorStatus();
+    }
   }, [user?.wallet]);
 
   const loadData = async () => {
@@ -68,14 +78,22 @@ const ProfessionalSidebar = ({ isCollapsed = false, onToggleCollapse }) => {
     }
   };
 
+  const checkValidatorStatus = async () => {
+    try {
+      const res = await validatorAPI.getEvents();
+      setIsValidator((res.events || []).length > 0);
+    } catch {
+      setIsValidator(false);
+    }
+  };
+
   const handleNavigation = (path) => {
     navigate(path);
     if (isCollapsed && onToggleCollapse) onToggleCollapse();
   };
 
   const handleLogout = () => {
-    logout();
-    navigate('/connect');
+    logout(true);
   };
 
   const getActiveTab = () => {
@@ -96,6 +114,7 @@ const ProfessionalSidebar = ({ isCollapsed = false, onToggleCollapse }) => {
     if (menuItems.some((i) => i.id === 'analytics') && p.startsWith('/analytics')) return 'analytics';
     if (menuItems.some((i) => i.id === 'apply-organizer') && p.startsWith('/apply-organizer')) return 'apply-organizer';
     if (menuItems.some((i) => i.id === 'admin') && p.startsWith('/admin')) return 'admin';
+    if (menuItems.some((i) => i.id === 'validator') && p.startsWith('/validator')) return 'validator';
     return 'dashboard';
   };
 
@@ -206,7 +225,7 @@ const ProfessionalSidebar = ({ isCollapsed = false, onToggleCollapse }) => {
           <button
             key={item.id}
             type="button"
-            className={`professional-sidebar__nav-btn ${activeId === item.id ? 'professional-sidebar__nav-btn--active' : ''} ${item.id === 'admin' && activeId !== 'admin' ? 'professional-sidebar__nav-btn--admin-hint' : ''}`}
+            className={`professional-sidebar__nav-btn ${activeId === item.id ? 'professional-sidebar__nav-btn--active' : ''} ${item.id === 'admin' && activeId !== 'admin' ? 'professional-sidebar__nav-btn--admin-hint' : ''} ${item.id === 'validator' && activeId !== 'validator' ? 'professional-sidebar__nav-btn--validator-hint' : ''}`}
             onClick={() => handleNavigation(item.path)}
           >
             <span className={navIconClass(item)}>
@@ -214,6 +233,7 @@ const ProfessionalSidebar = ({ isCollapsed = false, onToggleCollapse }) => {
             </span>
             {item.label}
             {item.id === 'admin' && <span className="professional-sidebar__nav-admin-tag">ADMIN</span>}
+            {item.id === 'validator' && <span className="professional-sidebar__nav-validator-tag">SCAN</span>}
           </button>
         ))}
       </nav>

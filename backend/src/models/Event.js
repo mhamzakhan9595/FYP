@@ -151,6 +151,9 @@ const eventSchema = new mongoose.Schema({
     replacementEventId: { type: Number, default: null },
     /** Shown on event page / refund exports */
     compensationMessage: { type: String, default: '', maxlength: 2000 },
+ }, validators: {
+    type:      [String],
+    default:   [],
   },
 }, {
   timestamps: true,

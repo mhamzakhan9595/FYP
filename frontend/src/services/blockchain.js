@@ -76,6 +76,7 @@ const BLOCKPASS_NFT_ABI = [
   // Role management (used by admin/organizer setup flows)
   'function grantOrganizerRole(address account) external',
   'function grantEventValidator(uint256 eventId, address validator) external',
+  'function revokeEventValidator(uint256 eventId, address validator) external',
 
   // ── Read functions ────────────────────────────────────────
   'function ownerOf(uint256 tokenId) external view returns (address)',
@@ -326,6 +327,20 @@ async connect() {
       return { success: true, transactionHash: tx.hash, blockNumber: receipt.blockNumber };
     } catch (error) {
       console.error('grantEventValidator error:', error);
+      return { success: false, error: this.formatError(error) };
+    }
+  }
+
+  async revokeEventValidator(eventId, validatorAddress) {
+    try {
+      await this._ensureSigner();
+      const addr = ethers.getAddress(String(validatorAddress).trim());
+      const tx = await this.nftContract.revokeEventValidator(eventId, addr, { gasLimit: 220_000 });
+      const receipt = await tx.wait();
+      pushTxRecord({ kind: 'revoke_event_validator', hash: tx.hash, eventId, validator: addr });
+      return { success: true, transactionHash: tx.hash, blockNumber: receipt.blockNumber };
+    } catch (error) {
+      console.error('revokeEventValidator error:', error);
       return { success: false, error: this.formatError(error) };
     }
   }

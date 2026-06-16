@@ -193,7 +193,7 @@ const EventManagement = () => {
   const handleGrantEventValidator = async (eventId) => {
     const addr = String(validatorInputs[eventId] || '').trim();
     if (!addr) {
-      setMessage('Enter the wallet address that should scan QR codes (e.g. backend VALIDATOR wallet).');
+      setMessage('Enter the wallet address that should scan QR codes.');
       return;
     }
     setValidatorBusyId(eventId);
@@ -201,12 +201,43 @@ const EventManagement = () => {
     try {
       const r = await blockchainService.grantEventValidator(Number(eventId), addr);
       if (r.success) {
+        try {
+          await eventsAPI.addValidator(Number(eventId), addr);
+        } catch (dbErr) {
+          console.error('Failed to sync validator to DB:', dbErr);
+        }
+        setValidatorInputs(p => ({ ...p, [eventId]: '' }));
         setMessage(`Check-in validator granted on-chain. Tx: ${r.transactionHash}`);
+        loadMyEvents();
       } else {
         setMessage(r.error || 'Could not grant validator');
       }
     } catch (e) {
       setMessage(e?.message || 'Could not grant validator');
+    } finally {
+      setValidatorBusyId(null);
+    }
+  };
+
+  const handleRevokeEventValidator = async (eventId, addr) => {
+    if (!window.confirm(`Are you sure you want to revoke validator ${addr}?`)) return;
+    setValidatorBusyId(eventId);
+    setMessage('');
+    try {
+      const r = await blockchainService.revokeEventValidator(Number(eventId), addr);
+      if (r.success) {
+        try {
+          await eventsAPI.removeValidator(Number(eventId), addr);
+        } catch (dbErr) {
+          console.error('Failed to remove validator from DB:', dbErr);
+        }
+        setMessage(`Check-in validator revoked on-chain. Tx: ${r.transactionHash}`);
+        loadMyEvents();
+      } else {
+        setMessage(r.error || 'Could not revoke validator');
+      }
+    } catch (e) {
+      setMessage(e?.message || 'Could not revoke validator');
     } finally {
       setValidatorBusyId(null);
     }
@@ -1472,17 +1503,51 @@ const handleRegisterOnChain = async (event) => {
                     {event.status === 'approved' && event.onChainRegistered && (
                       <div className="organizer-validator-box" style={{ marginTop: 10 }}>
                         <div className="detail-label" style={{ marginBottom: 4 }}>
-                          Check-in validator (grantEventValidator)
+                          Check-in validators
                         </div>
                         <p className="mint-event-combobox-hint" style={{ margin: '0 0 8px' }}>
-                          Grant your scanner wallet permission to call markTicketUsed for this event only. Must match the
-                          wallet your backend uses for /qr/verify if you use server-side finalization.
+                          Grant a wallet permission to scan QR codes and mark tickets as used for this event.
                         </p>
+
+                        {/* Existing validators list */}
+                        {Array.isArray(event.validators) && event.validators.length > 0 && (
+                          <div style={{ marginBottom: 10 }}>
+                            <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                              Assigned ({event.validators.length})
+                            </div>
+                            {event.validators.map((addr) => (
+                              <div
+                                key={addr}
+                                style={{
+                                  display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                                  gap: 8, padding: '5px 10px', marginBottom: 4,
+                                  background: 'var(--surface-secondary, rgba(255,255,255,0.04))',
+                                  borderRadius: 6, border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                                }}
+                              >
+                                <span style={{ fontFamily: 'monospace', fontSize: '0.82rem', wordBreak: 'break-all', color: 'var(--text-primary)' }}>
+                                  {addr}
+                                </span>
+                                <button
+                                  type="button"
+                                  className="btn btn-outline"
+                                  style={{ flexShrink: 0, padding: '2px 10px', fontSize: '0.75rem', color: 'var(--danger, #e05252)' }}
+                                  disabled={validatorBusyId === event.eventId}
+                                  onClick={() => handleRevokeEventValidator(event.eventId, addr)}
+                                >
+                                  Revoke
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {/* Grant new validator */}
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
                           <input
                             className="web3-form-input"
                             style={{ flex: '1 1 220px', minWidth: 180 }}
-                            placeholder="0x… validator address"
+                            placeholder="0x… new validator address"
                             value={validatorInputs[event.eventId] || ''}
                             onChange={(e) =>
                               setValidatorInputs((p) => ({ ...p, [event.eventId]: e.target.value }))

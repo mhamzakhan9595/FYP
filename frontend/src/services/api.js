@@ -56,6 +56,8 @@ export const eventsAPI = {
   /** Active marketplace listings (escrow) for indexed tickets of this event */
   getEventMarketplaceEscrow: (eventId) => apiClient.get(`/events/${eventId}/marketplace-escrow`),
   getOrganizerAnalytics: () => apiClient.get('/events/organizer/analytics'),
+  addValidator: (eventId, address) => apiClient.post(`/events/${eventId}/validators`, { address }),
+  removeValidator: (eventId, address) => apiClient.delete(`/events/${eventId}/validators/${address}`),
 };
 
 export const notificationsAPI = {
@@ -113,6 +115,17 @@ export const marketplaceAPI = {
 export const qrAPI = {
   generateQR: (tokenId) => apiClient.get(CONFIG.api.qr.generate.replace(':tokenId', tokenId)),
   verifyQR:   (qrData)  => apiClient.post(CONFIG.api.qr.verify, qrData),
+};
+
+// ── Validator ─────────────────────────────────────────────────────────────────
+export const validatorAPI = {
+  /** Returns events where the current user is an on-chain validator. */
+  getEvents: () => apiClient.get('/validator/events'),
+  /** Returns tickets for a validator-accessible event. */
+  getTickets: (eventId, params = {}) =>
+    apiClient.get(`/validator/events/${eventId}/tickets`, { params }),
+  /** Returns quick stats (total/used/remaining) for a validator event. */
+  getStats: (eventId) => apiClient.get(`/validator/events/${eventId}/stats`),
 };
 
 // ── Admin ─────────────────────────────────────────────────────────────────────

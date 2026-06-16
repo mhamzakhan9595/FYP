@@ -1,25 +1,27 @@
 // ============================================================
-// WalletConnect.jsx — Fixed
+// WalletConnect.jsx
 //
-// FIX (ISSUE-09 / ISSUE-17): The component displayed
-//   "Hardhat Network (1337)" in the requirements checklist.
-//   Hardhat's local network is chain ID 31337 (hex: 0x7A69).
-//   1337 is the old Ganache convention and is wrong here.
-//   Updated display text and also added the correct hex value
-//   as a comment for developer clarity.
-//
-// No functional changes — only the displayed string was wrong.
+// FIX: Session persistence — each user is redirected to their
+// own role-appropriate default page after login, never to the
+// page a previous user was viewing.
 // ============================================================
 
 import React, { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import AnimatedWalletSignIn from './ui/animated-sign-in';
+
+/** Role → default landing page mapping */
+const DEFAULT_ROUTE_FOR_ROLE = {
+  admin:     '/admin',
+  organizer: '/organizer',
+  validator: '/validator',
+  user:      '/dashboard',
+};
 
 const WalletConnect = () => {
   const { login, loading, backendStatus } = useAuth();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
   const [error, setError] = useState('');
 
   const connectWallet = async () => {
@@ -28,12 +30,12 @@ const WalletConnect = () => {
       const result = await login();
 
       if (result.success) {
-        const from = searchParams.get('from');
-        if (from && from.startsWith('/')) {
-          navigate(from);
-        } else {
-          navigate('/dashboard');
-        }
+        // Always send the user to their own role-specific home page.
+        // Do NOT restore the previous user's "from" path — that is
+        // exactly how cross-user session bleed happens.
+        const role = result.user?.role || 'user';
+        const destination = DEFAULT_ROUTE_FOR_ROLE[role] || '/dashboard';
+        navigate(destination, { replace: true });
       } else {
         setError(result.error || 'Authentication failed');
       }

@@ -178,6 +178,16 @@ class BlockchainService {
         return Boolean(await this.nft.isTicketUsable(id)); 
     }
 
+    /** Check if a wallet is an on-chain validator for the given eventId */
+    async isEventValidator(eventId, walletAddress) {
+        try {
+            return Boolean(await this.nft.eventValidators(Number(eventId), walletAddress));
+        } catch (e) {
+            console.error(`isEventValidator(${eventId}, ${walletAddress}):`, e.message);
+            return false;
+        }
+    }
+
     async ticketUsedOnChain(id) {
         try {
             return Boolean(await this.nft.ticketUsed(id));
@@ -349,7 +359,7 @@ async createEventAsOrganizer(eventId, maxTickets, maxResales, endTime, organizer
     
     async markTicketUsed(tokenId) {
         console.log(`🎫 Marking ticket ${tokenId} as used...`);
-        const signer = _validatorSigner();
+        const signer = _adminSigner();
         const receipt = await this.nonceManager.executeTransaction(
             signer, 
             this.nft, 

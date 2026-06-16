@@ -186,6 +186,19 @@
   font-weight: 700;
 }
 
+.professional-sidebar__nav-btn--validator-hint {
+  outline: 1px solid rgba(108, 99, 255, 0.35);
+  outline-offset: -1px;
+}
+
+.professional-sidebar__nav-validator-tag {
+  margin-left: auto;
+  font-size: 10px;
+  color: #6c63ff;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
 .professional-sidebar__footer {
   padding: 20px;
   border-top: 1px solid var(--bp-sidebar-border);

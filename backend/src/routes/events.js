@@ -15,6 +15,8 @@ import {
   postEventBroadcast,
   getEventMarketplaceEscrow,
   getOrganizerAnalytics,
+  addEventValidator,
+  removeEventValidator,
 } from '../controllers/events.js';
 import { requireAuth, requireOrganizer, requireAdmin } from '../middleware/authMiddleware.js';
 
@@ -35,6 +37,9 @@ router.get('/:eventId',    getEventById);
 router.post('/create',     requireOrganizer, createEvent);
 // Update on-chain tx hash (organizer only)
 router.patch('/:eventId/onchain-tx', requireAuth, updateOnChainTxHash);
+// Validator management (organizer/admin only)
+router.post('/:eventId/validators', requireAuth, addEventValidator);
+router.delete('/:eventId/validators/:address', requireAuth, removeEventValidator);
 // Admin only — approval workflow
 router.get('/admin/pending',          requireAdmin, getPendingEvents);
 router.patch('/:eventId/approve',     requireAdmin, approveEvent);

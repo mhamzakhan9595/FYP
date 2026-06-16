@@ -89,8 +89,7 @@ const ProfessionalNavbar = () => {
   };
 
   const handleLogout = () => {
-    logout();
-    navigate('/connect');
+    logout(true);
   };
 
   const formatAddress = (address) => {

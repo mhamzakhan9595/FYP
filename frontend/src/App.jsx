@@ -25,9 +25,12 @@ import MarketplaceActivity  from './components/marketplace/MarketplaceActivity';
 import EventDetailPage      from './components/EventDetailPage';
 import AdminDashboard        from './components/AdminDashboard';     // NEW
 import AnalyticsDashboard    from './components/AnalyticsDashboard';
-import './App.css';
 import OrganizerApplication from './components/OrganizerApplication';
 import RefundCenter from './components/RefundCenter.jsx';
+import ValidatorDashboard from './components/ValidatorDashboard';
+import ValidatorScanPanel from './components/ValidatorScanPanel';
+import './App.css';
+import './Validator.css';
 
 function LegacyEventDetailRedirect() {
   const { eventId } = useParams();
@@ -244,6 +247,18 @@ function App() {
                   <RoleRoute allowedRoles={['admin']}>
                     <AdminDashboard />
                   </RoleRoute>
+                </MainLayout>
+              } />
+
+              {/* ── Validator ────────────────────────────────────── */}
+              <Route path="/validator" element={
+                <MainLayout isSidebarCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar}>
+                  <ValidatorDashboard />
+                </MainLayout>
+              } />
+              <Route path="/validator/event/:eventId" element={
+                <MainLayout isSidebarCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar}>
+                  <ValidatorScanPanel />
                 </MainLayout>
               } />
 
